@@ -1,13 +1,36 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../core/common/date.dart';
+import '../../core/strength/export_csv.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/stats.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
+
+/// Comparte el historial como CSV (una fila por serie) para abrirlo en una planilla.
+Future<void> exportWorkoutsCsv(BuildContext context, List<Workout> workouts) async {
+  if (kIsWeb) {
+    showToast(context, 'Exportar funciona en el iPhone.');
+    return;
+  }
+  // El iPad necesita saber desde dónde abrir el menú para compartir.
+  final box = context.findRenderObject() as RenderBox?;
+  final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+  await runGuarded(context, () async {
+    final file = File('${(await getTemporaryDirectory()).path}/entrenamientos-${todayKey()}.csv');
+    await file.writeAsString(workoutsCsv(workouts), flush: true);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'text/csv')], sharePositionOrigin: origin));
+  });
+}
 
 class HistoryPage extends ConsumerWidget {
   const HistoryPage({super.key});
@@ -21,7 +44,12 @@ class HistoryPage extends ConsumerWidget {
         (months[w.date.substring(0, 7)] ??= []).add(w);
       }
       return PageBody(children: [
-        const SectionTitle('Historial'),
+        SectionTitle(
+          'Historial',
+          trailing: workouts.isEmpty
+              ? null
+              : TextButton.icon(onPressed: () => exportWorkoutsCsv(context, workouts), icon: const Icon(Icons.ios_share, size: 18), label: const Text('Exportar')),
+        ),
         if (workouts.isEmpty)
           const AppCard(
             child: EmptyState(

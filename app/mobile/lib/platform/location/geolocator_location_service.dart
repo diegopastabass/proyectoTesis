@@ -34,6 +34,9 @@ class GeolocatorLocationService implements LocationService {
     return p == null ? null : _point(p);
   }
 
+  /// Ojo: geolocator abre un solo stream nativo. Mientras haya alguien suscrito,
+  /// las llamadas siguientes reciben ese mismo stream e ignoran su configuración;
+  /// por eso la app pide siempre la misma (ver gpsWarmupProvider).
   @override
   Stream<GeoPoint> track({double distanceFilterMeters = 5, bool background = false}) => geo.Geolocator.getPositionStream(
         locationSettings: geo.AppleSettings(

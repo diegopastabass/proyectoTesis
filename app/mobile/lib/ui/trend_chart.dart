@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app/theme.dart';
 import '../core/common/date.dart';
 import '../core/common/numbers.dart';
+import '../core/common/trend.dart';
 import 'format.dart';
 
 class TrendPoint<T> {
@@ -51,6 +52,7 @@ class TrendChart<T> extends StatefulWidget {
     this.compareLabel = 'vs. registro anterior',
     this.detail,
     this.onSelect,
+    this.showTrend = true,
   });
 
   final List<TrendPoint<T>> points;
@@ -66,13 +68,19 @@ class TrendChart<T> extends StatefulWidget {
   final String? Function(T data)? detail;
   final void Function(T data)? onSelect;
 
+  /// Línea de tendencia (recta de mínimos cuadrados) y su ritmo bajo la gráfica.
+  /// Se muestra desde 3 registros en días distintos.
+  final bool showTrend;
+
   @override
   State<TrendChart<T>> createState() => _TrendChartState<T>();
 }
 
 class _Geometry {
-  _Geometry({required this.xs, required this.ys, required this.ticks, required this.sy, required this.xTicks, required this.left});
+  _Geometry({required this.xs, required this.ys, required this.ticks, required this.sy, required this.xTicks, required this.left, this.trend});
 
+  /// Extremos de la línea de tendencia, ya en pantalla (null = sin tendencia).
+  final (Offset, Offset)? trend;
   final List<double> xs;
   final List<double> ys;
   final List<double> ticks;
@@ -109,7 +117,13 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
     final data = widget.points;
     final axisFormat = widget.axisFormat ?? widget.format;
     final days = data.map((p) => dayIndex(p.date).toDouble()).toList();
-    final values = [...data.map((p) => p.value), if (widget.reference != null) widget.reference!.value];
+    final trend = _trend();
+    final values = [
+      ...data.map((p) => p.value),
+      if (widget.reference != null) widget.reference!.value,
+      // La recta puede salir un poco del rango de los puntos en los extremos.
+      if (trend != null) ...[trend.at(trend.fromDay), trend.at(trend.toDay)],
+    ];
     final lo = values.reduce(math.min);
     final hi = values.reduce(math.max);
     final pad = math.max(widget.minPad, (hi - lo) * 0.15);
@@ -137,7 +151,28 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
           return (sx(day), shortDate(toDateKey(DateTime(date.year, date.month, date.day))));
         }(),
     ];
-    return _Geometry(xs: days.map(sx).toList(), ys: data.map((p) => sy(p.value)).toList(), ticks: ticks, sy: sy, xTicks: xTicks, left: left);
+    return _Geometry(
+      xs: days.map(sx).toList(),
+      ys: data.map((p) => sy(p.value)).toList(),
+      ticks: ticks,
+      sy: sy,
+      xTicks: xTicks,
+      left: left,
+      trend: trend == null ? null : (Offset(sx(trend.fromDay), sy(trend.at(trend.fromDay))), Offset(sx(trend.toDay), sy(trend.at(trend.toDay)))),
+    );
+  }
+
+  LinearTrend? _trend() =>
+      widget.showTrend ? linearTrend([for (final p in widget.points) (dayIndex(p.date).toDouble(), p.value)]) : null;
+
+  /// "Tendencia: +1,2 kg por semana" (por mes si la serie cubre más de dos meses).
+  String? _trendText(LinearTrend? t) {
+    if (t == null) return null;
+    final monthly = t.spanDays > 60;
+    final change = t.slope * (monthly ? 30 : 7);
+    final shown = widget.format(change.abs());
+    final sign = shown == widget.format(0) ? '' : (change > 0 ? '+' : '−');
+    return 'Tendencia: $sign$shown ${widget.unit} por ${monthly ? 'mes' : 'semana'}';
   }
 
   int _nearest(_Geometry g, double x) {
@@ -153,15 +188,17 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
     final c = context.colors;
     final data = widget.points;
     if (data.isEmpty) return const SizedBox(height: _height);
+    final trendText = _trendText(_trend());
     final summary =
-        'Gráfica de ${widget.label}: ${data.length} registros, de ${widget.format(data.first.value)} ${widget.unit} a ${widget.format(data.last.value)} ${widget.unit}.';
+        'Gráfica de ${widget.label}: ${data.length} registros, de ${widget.format(data.first.value)} ${widget.unit} a ${widget.format(data.last.value)} ${widget.unit}.'
+        '${trendText == null ? '' : ' $trendText.'}';
 
     return LayoutBuilder(builder: (context, box) {
       final width = math.max(240.0, box.maxWidth);
       final g = _geometry(width);
       final active = _active != null && _active! < data.length ? _active : null;
 
-      return Semantics(
+      final chart = Semantics(
         label: summary,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -196,6 +233,18 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
           ]),
         ),
       );
+      if (trendText == null) return chart;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        chart,
+        const SizedBox(height: 4),
+        ExcludeSemantics(
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            CustomPaint(size: const Size(18, 8), painter: _DashPainter(c.chartLine.withValues(alpha: 0.7))),
+            const SizedBox(width: 6),
+            Text(trendText, style: TextStyle(fontSize: 11, color: c.muted, fontFeatures: const [FontFeature.tabularFigures()])),
+          ]),
+        ),
+      ]);
     });
   }
 
@@ -333,6 +382,15 @@ class _ChartPainter extends CustomPainter {
       );
     }
 
+    // Línea de tendencia, punteada y detrás de los puntos; aparece al terminar de dibujar la serie.
+    final trend = g.trend;
+    if (trend != null && progress >= 1) {
+      _dashed(canvas, trend.$1, trend.$2, Paint()
+        ..color = colors.chartLine.withValues(alpha: 0.7)
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round);
+    }
+
     final marked = n <= _maxMarked;
     for (var i = 0; i < n; i++) {
       final isLast = i == n - 1;
@@ -353,4 +411,30 @@ class _ChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ChartPainter old) => true;
+}
+
+/// Línea punteada de `a` a `b`.
+void _dashed(Canvas canvas, Offset a, Offset b, Paint paint, {double dash = 5, double gap = 4}) {
+  final length = (b - a).distance;
+  if (length == 0) return;
+  final dir = (b - a) / length;
+  for (var d = 0.0; d < length; d += dash + gap) {
+    canvas.drawLine(a + dir * d, a + dir * math.min(d + dash, length), paint);
+  }
+}
+
+/// Muestra de la línea punteada para la leyenda.
+class _DashPainter extends CustomPainter {
+  _DashPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => _dashed(canvas, Offset(0, size.height / 2), Offset(size.width, size.height / 2), Paint()
+    ..color = color
+    ..strokeWidth = 1.5
+    ..strokeCap = StrokeCap.round);
+
+  @override
+  bool shouldRepaint(_DashPainter old) => old.color != color;
 }

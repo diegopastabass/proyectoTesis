@@ -19,5 +19,13 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "RestTimerPlugin") {
       RestTimerPlugin.register(with: registrar)
     }
+    // Ruta en curso en la pantalla bloqueada y la isla dinámica.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "RouteActivityPlugin") {
+      RouteActivityPlugin.register(with: registrar)
+    }
+    // Resumen del día para los widgets de la pantalla de inicio.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HomeWidgetPlugin") {
+      HomeWidgetPlugin.register(with: registrar)
+    }
   }
 }

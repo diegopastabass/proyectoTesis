@@ -11,6 +11,8 @@ import 'package:asistente_deportivo/app/providers.dart';
 import 'package:asistente_deportivo/app/router.dart';
 import 'package:asistente_deportivo/app/sim_providers.dart';
 import 'package:asistente_deportivo/data/simulated/sim_data.dart';
+import 'package:asistente_deportivo/core/body/progress.dart';
+import 'package:asistente_deportivo/core/cardio/fueling.dart';
 import 'package:asistente_deportivo/core/body/energy.dart';
 import 'package:asistente_deportivo/core/common/date.dart';
 import 'package:asistente_deportivo/core/nutrition/models.dart';
@@ -58,6 +60,19 @@ class _FakeNotifications implements NotificationService {
 
   @override
   Future<void> scheduleRestEnd(DateTime? at) async {}
+
+  List<FuelNotice> fuel = const [];
+  final pendingFuel = <FuelAction>[];
+
+  @override
+  Future<void> scheduleFuel(List<FuelNotice> notices) async => fuel = notices;
+
+  @override
+  Future<List<FuelAction>> drainFuelActions() async {
+    final out = [...pendingFuel];
+    pendingFuel.clear();
+    return out;
+  }
 
   @override
   Future<String?> launchRoute() async => null;
@@ -273,6 +288,8 @@ void main() {
   testWidgets('CU-02: la sesión contada pide elegir lo que no reconoce y se abre como entrenamiento', (tester) async {
     final container = await _boot(tester);
     await _go(tester, container, '/fuerza');
+    // Contar la sesión vive en el botón + de las rutinas.
+    await _tap(tester, find.byTooltip('Nueva rutina'));
     await _tap(tester, find.text('Contar mi sesión'));
     await _tap(tester, find.text('Ver un ejemplo'));
     await _tap(tester, find.text('Ordenar con el asistente'));
@@ -559,12 +576,146 @@ void main() {
     expect(container.read(streakProvider).value!.activeToday, isTrue);
   });
 
+  testWidgets('alimentación en ruta: avisa, anota lo comido, lo suma al diario y sube la meta del día', (tester) async {
+    final gps = _FakeLocation();
+    final notifications = _FakeNotifications();
+    final container = await _boot(tester, location: gps, notifications: notifications, withSampleData: false);
+    final today = todayKey();
+    await tester.runAsync(() => container.read(nutritionActionsProvider).saveWeight(WeightEntry(date: today, kg: 70)));
+    await _go(tester, container, '/cardio');
+
+    expect(find.text('Alimentación en ruta'), findsOneWidget);
+    await _tap(tester, find.byType(Switch));
+    expect(container.read(fuelPrefsProvider(Discipline.running)).enabled, isTrue);
+    await _tap(tester, find.bySemanticsLabel(RegExp('^Iniciar')));
+
+    // Trote de 1–2 h sin historial: 30 g/h, un aviso cada 30 min desde los 40.
+    final fuel = container.read(recordingProvider)!.recording.fuel!;
+    expect(fuel.plan.summary, '30 g/h · cada 30 min');
+    expect(find.textContaining('Comer en'), findsOneWidget);
+    expect(notifications.fuel.first.title, 'Hora de comer');
+    expect(notifications.fuel.first.body, contains('15 g de carbohidratos'));
+
+    final start = DateTime.now();
+    for (var s = 0; s <= 200; s++) {
+      gps.emit(GeoPoint(latitude: -33.45 + s * 3 / 111195, longitude: -70.66, at: start.add(Duration(seconds: s)), altitude: 550, accuracy: 5, speed: 3));
+    }
+    await _settle(tester);
+    await _tap(tester, find.text('Comí'));
+    expect(container.read(recordingProvider)!.recording.fuel!.events.single.units, 15);
+
+    await _tap(tester, find.bySemanticsLabel('Pausar'));
+    // En pausa no suena ningún aviso.
+    expect(notifications.fuel, isEmpty);
+    await _tap(tester, find.text('Terminar'));
+    expect(find.text('Sumar a mi registro (recomendado)'), findsOneWidget);
+    await _tap(tester, find.text('Bien'));
+    await _tap(tester, find.text('Guardar'));
+
+    final saved = container.read(cardioActivitiesProvider).value!.single;
+    expect((saved.fueling!.feeling, saved.fueling!.logged, saved.fueling!.totalMacros.carbs), (FuelFeeling.good, true, 15));
+    final entries = await tester.runAsync(() => container.read(backendProvider).diary.watchDay(demoUser.uid, today).first);
+    final route = entries!.single;
+    expect((route.fromRoute, route.activityId, route.meal, route.macros.kcal), (true, saved.id, MealSlot.snack, 60));
+
+    // La meta del día sube con el gasto neto de la ruta (sobre todo en carbohidratos).
+    // (En la prueba el reloj no avanza, así que se agrega una hora de bici aparte.)
+    await tester.runAsync(() => container.read(goalsProvider.future));
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await tester.runAsync(() => container.read(cardioActivitiesProvider.notifier).add(
+          CardioActivity(
+            id: 'bici',
+            discipline: Discipline.cycling,
+            title: 'Bici',
+            // Empieza "ahora" para que caiga hoy a cualquier hora (las estadísticas dicen 1 h).
+            startedAt: now,
+            finishedAt: now,
+            stats: const CardioStats(distanceM: 25000, durationS: 3600, movingS: 3600),
+            updatedAt: now,
+          ),
+          const CardioTrack([]),
+        ));
+    await _settle(tester);
+    final bonus = container.read(routeBonusKcalProvider(today));
+    // (MET 10,5 a 25 km/h − 1) × 70 kg × 1 h.
+    expect(bonus, 665);
+    expect(bonus, greaterThan(0));
+    final base = container.read(goalsProvider).value!;
+    expect(container.read(dayGoalsProvider(today))!.range(MacroKey.kcal).min, base.range(MacroKey.kcal).min + bonus);
+
+    // La próxima sugerencia recuerda que fue bien.
+    expect(container.read(fuelHistoryProvider(Discipline.running)).single.record.feeling, FuelFeeling.good);
+  });
+
+  testWidgets('al llegar a la meta de peso pregunta si mantener y reajusta las calorías', (tester) async {
+    final container = await _boot(tester, withSampleData: false);
+    final actions = container.read(nutritionActionsProvider);
+    final today = todayKey();
+    await tester.runAsync(() async {
+      await container.read(backendProvider).profile
+          .saveBodyProfile(demoUser.uid, const BodyProfile(heightCm: 178, birthDate: '1990-01-01', sex: Sex.male, activity: ActivityLevel.moderate));
+      await actions.saveWeight(WeightEntry(date: addDays(today, -30), kg: 80));
+      await actions.saveBodyGoal(BodyGoal(type: GoalType.lose, targetKg: 75, startDate: addDays(today, -30)));
+    });
+    await _go(tester, container, '/progreso');
+    expect(find.text('Para llegar a la meta'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, '74,6');
+    await _tap(tester, find.byTooltip('Registrar peso'));
+    expect(find.text('¡Llegaste a tu meta!'), findsOneWidget);
+    await _tap(tester, find.text('Mantener'));
+
+    final goal = container.read(bodyGoalProvider).value!;
+    expect((goal.type, goal.targetKg, goal.startDate), (GoalType.maintain, 75, today));
+    // Calorías de mantención (sin el 15 % de déficit), con el peso nuevo.
+    final tdee = container.read(dailyExpenditureProvider)!;
+    expect(container.read(goalsProvider).value!.range(MacroKey.kcal).min, closeTo(tdee * 0.95, 10));
+    expect(find.textContaining('Tus objetivos se ajustaron'), findsOneWidget);
+    expect(find.text('Diferencia con la meta'), findsOneWidget);
+  });
+
+  testWidgets('rutinas como lista: deslizar edita o elimina con deshacer, y borrar en el editor vuelve a Fuerza', (tester) async {
+    final container = await _boot(tester);
+    await _go(tester, container, '/fuerza');
+    final row = find.byKey(const ValueKey('demo-pecho'));
+    expect(row, findsOneWidget);
+    Future<void> swipe(double dx) async {
+      await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
+      await tester.pump();
+      await tester.drag(row, Offset(dx, 0));
+      await _settle(tester);
+    }
+
+    // Hacia la izquierda: abre el editor y la fila sigue en la lista.
+    await swipe(-300);
+    expect(find.text('Editar rutina'), findsOneWidget);
+    container.read(routerProvider).go('/fuerza');
+    await _settle(tester);
+
+    // Hacia la derecha: elimina, y "Deshacer" la devuelve.
+    await swipe(300);
+    expect(container.read(strengthDataProvider).value!.routines.any((r) => r.name == 'Rutina de pecho'), isFalse);
+    expect(find.text('Rutina «Rutina de pecho» eliminada'), findsOneWidget);
+    await _tap(tester, find.text('Deshacer'));
+    expect(container.read(strengthDataProvider).value!.routines.any((r) => r.name == 'Rutina de pecho'), isTrue);
+    expect(row, findsOneWidget);
+
+    // Borrar desde el editor ya no deja la pantalla vacía: vuelve a Fuerza.
+    await _go(tester, container, '/fuerza/rutinas/demo-pecho');
+    await _tap(tester, find.byTooltip('Eliminar rutina'));
+    expect(container.read(routerProvider).routerDelegate.currentConfiguration.uri.path, '/fuerza');
+    expect(find.text('Rutina no encontrada.'), findsNothing);
+    expect(find.text('Rutina «Rutina de pecho» eliminada'), findsOneWidget);
+  });
+
   testWidgets('el GPS de la pantalla de inicio se apaga al salir de la app y vuelve al regresar', (tester) async {
     final gps = _FakeLocation();
     final container = await _boot(tester, location: gps, withSampleData: false);
     await _go(tester, container, '/cardio');
     expect(gps.listening, isTrue);
-    expect(gps.background, [false]);
+    // Misma configuración que la grabación: el GPS de iOS es un stream compartido
+    // y la grabación que empieza encima recibe la del calentamiento.
+    expect(gps.background, [true]);
 
     Future<void> lifecycle(List<AppLifecycleState> states) async {
       for (final s in states) {
@@ -578,7 +729,7 @@ void main() {
     await lifecycle([AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]);
     expect(gps.listening, isTrue);
 
-    // Solo la grabación sigue con la app en segundo plano.
+    // Solo la grabación sigue con la app en segundo plano (el calentamiento se apagó arriba).
     await _tap(tester, find.bySemanticsLabel(RegExp('^Iniciar')));
     expect(gps.background.last, isTrue);
     await tester.runAsync(() => container.read(recordingProvider.notifier).discard());
@@ -608,7 +759,7 @@ void main() {
   testWidgets('hace un entrenamiento desde la rutina y lo guarda', (tester) async {
     final container = await _boot(tester);
     await _go(tester, container, '/fuerza');
-    await _tap(tester, find.byTooltip('Empezar Rutina de pecho'));
+    await _tap(tester, find.bySemanticsLabel(RegExp('^Empezar Rutina de pecho')));
     expect(find.text('Terminar'), findsOneWidget);
 
     // Marca la primera serie: toma los valores de la sesión anterior.
@@ -728,6 +879,49 @@ void main() {
 
     await _tap(tester, find.text('Empezar'));
     expect(find.textContaining(RegExp('Hoy en tu plan|Hoy descansas')), findsOneWidget);
+
+    // Quien tiene su propio entrenamiento puede dejar el plan (y su programa).
+    await _tap(tester, find.byTooltip('Opciones del plan'));
+    await _tap(tester, find.text('Dejar el plan sugerido'));
+    await _tap(tester, find.text('Dejar el plan'));
+    expect(await tester.runAsync(() => profileRepo.watchWeeklyPlan(demoUser.uid).first), isNull);
+    expect((await tester.runAsync(() => profileRepo.watchTrainingPlan(demoUser.uid).first))!.programId, isNull);
+    expect(find.textContaining(RegExp('Hoy en tu plan|Hoy descansas')), findsNothing);
+    // Y no se le vuelve a sugerir.
+    expect(find.text('¿No sabes qué entrenar?'), findsNothing);
+    expect(await tester.runAsync(() => strengthRepo.watchRoutines(demoUser.uid).first), hasLength(routines.length));
+  });
+
+  testWidgets('Fuerza sin intrusiones: guía de gestos una vez, sugerencia al final y carga en su pestaña', (tester) async {
+    final container = await _boot(tester);
+    await _go(tester, container, '/fuerza');
+
+    // La primera vez se explica cómo usar la lista; "Entendido" la quita para siempre.
+    expect(find.text('Tus rutinas, como una lista de canciones'), findsOneWidget);
+    await _tap(tester, find.text('Entendido'));
+    expect(find.text('Tus rutinas, como una lista de canciones'), findsNothing);
+    expect(container.read(localFlagProvider(UiFlag.routineGesturesSeen)), isTrue);
+
+    // Ya entrena: la sugerencia va discreta al final y se puede cerrar.
+    expect(find.text('Contar mi sesión'), findsNothing);
+    expect(find.text('Carga y fatiga cruzada'), findsNothing);
+    expect(find.text('¿No sabes qué entrenar?'), findsOneWidget);
+    await _tap(tester, find.byTooltip('No mostrar más'));
+    expect(find.text('¿No sabes qué entrenar?'), findsNothing);
+
+    // El botón + ofrece crear desde cero, contar la sesión o tomar un programa.
+    await _tap(tester, find.byTooltip('Nueva rutina'));
+    expect(find.text('Rutina desde cero'), findsOneWidget);
+    expect(find.text('Desde un programa'), findsOneWidget);
+    await _tap(tester, find.text('Rutina desde cero'));
+    expect(find.text('Nueva rutina'), findsWidgets);
+
+    // Carga y fatiga: pestaña con rayo en Fuerza (y en Cardio).
+    await _go(tester, container, '/fuerza/carga');
+    expect(find.text('Carga y fatiga cruzada'), findsOneWidget);
+    expect(find.bySemanticsLabel('Carga'), findsOneWidget);
+    await _go(tester, container, '/cardio/carga');
+    expect(find.text('Lo que dice el asistente'), findsOneWidget);
   });
 
   testWidgets('al terminar sugiere corregir un peso anotado en kg en una máquina en libras', (tester) async {
@@ -759,7 +953,7 @@ void main() {
   testWidgets('el menú del ejercicio cambia a libras y abre la calculadora de discos', (tester) async {
     final container = await _boot(tester);
     await _go(tester, container, '/fuerza');
-    await _tap(tester, find.byTooltip('Empezar Rutina de pecho'));
+    await _tap(tester, find.bySemanticsLabel(RegExp('^Empezar Rutina de pecho')));
     await _tap(tester, find.byTooltip('Opciones de Press de banca con barra'));
     await _tap(tester, find.text('Anotar en libras (lb)'));
     final ex = container.read(activeWorkoutProvider)!.exercises.first;
@@ -778,7 +972,7 @@ void main() {
   testWidgets('al marcar una serie empieza el descanso y se agregan drop sets desde las opciones', (tester) async {
     final container = await _boot(tester);
     await _go(tester, container, '/fuerza');
-    await _tap(tester, find.byTooltip('Empezar Rutina de pecho'));
+    await _tap(tester, find.bySemanticsLabel(RegExp('^Empezar Rutina de pecho')));
 
     await _tap(tester, find.bySemanticsLabel('Marcar serie C como hecha').first);
     final rest = container.read(activeWorkoutProvider)!.rest!;
@@ -812,7 +1006,7 @@ void main() {
   testWidgets('cerrar la pregunta del esfuerzo no termina el entrenamiento', (tester) async {
     final container = await _boot(tester);
     await _go(tester, container, '/fuerza');
-    await _tap(tester, find.byTooltip('Empezar Rutina de pecho'));
+    await _tap(tester, find.bySemanticsLabel(RegExp('^Empezar Rutina de pecho')));
     await _tap(tester, find.bySemanticsLabel('Marcar serie C como hecha').first);
     await _tap(tester, find.text('Terminar'));
     await _tap(tester, find.text('Terminar').last);

@@ -13,9 +13,9 @@ import '../../core/cardio/geo.dart';
 import '../../platform/capability.dart';
 import '../../platform/platform_providers.dart';
 import '../../ui/format.dart';
-import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
 import 'cardio_widgets.dart';
+import 'fueling_widgets.dart';
 
 /// Inicio de cardio: elegir disciplina y un botón grande para empezar a grabar.
 /// Mientras está abierta, el GPS ya busca señal para que "Iniciar" sea inmediato.
@@ -42,7 +42,8 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
     }
     setState(() => _starting = true);
     HapticFeedback.mediumImpact();
-    final status = await ref.read(recordingProvider.notifier).start(_discipline);
+    final fuel = ref.read(fuelPrefsProvider(_discipline)).enabled ? ref.read(fuelSuggestionProvider(_discipline)).plan : null;
+    final status = await ref.read(recordingProvider.notifier).start(_discipline, fuel: fuel);
     if (!mounted) return;
     setState(() => _starting = false);
     if (status.usable) {
@@ -111,6 +112,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
         Center(
           child: DisciplinePicker(value: recording?.recording.discipline ?? _discipline, onChanged: recording == null ? _pick : (_) {}),
         ),
+        if (recording == null) FuelStartCard(discipline: _discipline),
         Center(
           child: Semantics(
             container: true,
@@ -172,7 +174,6 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
               ),
             ],
           ]),
-        EntryCard(icon: Icons.bolt, title: 'Carga y fatiga cruzada', subtitle: 'Cómo va tu fatiga con fuerza y cardio sumados', onTap: () => context.push('/carga')),
         if (recent.isNotEmpty) ...[
           SectionTitle(
             'Últimas actividades',

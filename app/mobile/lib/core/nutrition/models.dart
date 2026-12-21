@@ -270,6 +270,14 @@ enum MealSlot { desayuno, almuerzo, once, cena, snack }
 
 enum EntryKind { food, recipe }
 
+/// Origen de un registro. La web solo conoce las cinco comidas: lo comido en una
+/// ruta se guarda como snack y se distingue con este campo.
+enum EntrySource {
+  route;
+
+  static EntrySource? from(Object? name) => values.where((s) => s.name == name).firstOrNull;
+}
+
 class NewDiaryEntry {
   const NewDiaryEntry({
     required this.kind,
@@ -280,6 +288,8 @@ class NewDiaryEntry {
     required this.macros,
     required this.meal,
     this.rawInput,
+    this.source,
+    this.activityId,
   });
 
   final EntryKind kind;
@@ -291,6 +301,14 @@ class NewDiaryEntry {
   final MealSlot meal;
   final String? rawInput;
 
+  /// null = registro normal.
+  final EntrySource? source;
+
+  /// Actividad de cardio en que se comió (si `source` es ruta).
+  final String? activityId;
+
+  bool get fromRoute => source == EntrySource.route;
+
   Map<String, dynamic> toMap() => {
         'kind': kind.name,
         'refId': refId,
@@ -300,6 +318,8 @@ class NewDiaryEntry {
         'macros': macros.toMap(),
         'meal': meal.name,
         'rawInput': rawInput,
+        'source': ?source?.name,
+        'activityId': ?activityId,
       };
 }
 
@@ -315,6 +335,8 @@ class DiaryEntry extends NewDiaryEntry {
     required super.macros,
     required super.meal,
     super.rawInput,
+    super.source,
+    super.activityId,
   });
 
   final String id;

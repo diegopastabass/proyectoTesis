@@ -190,6 +190,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           GoRoute(path: '/fuerza/progreso', pageBuilder: (_, _) => _section(const StrengthProgressPage())),
+          // Carga y fatiga cruzada: pestaña de Fuerza y de Cardio (suma los dos).
+          GoRoute(path: '/fuerza/carga', pageBuilder: (_, _) => _section(const TrainingLoadPage(section: true))),
           GoRoute(
             path: '/fuerza/ejercicios',
             pageBuilder: (_, _) => _section(const ExercisesPage()),
@@ -201,6 +203,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/comunidad/perfil', pageBuilder: (_, _) => _section(const MyCommunityProfilePage())),
           // Cardio
           GoRoute(path: '/cardio', pageBuilder: (_, _) => _section(const CardioHomePage())),
+          GoRoute(path: '/cardio/carga', pageBuilder: (_, _) => _section(const TrainingLoadPage(section: true))),
           GoRoute(
             path: '/cardio/historial',
             pageBuilder: (_, _) => _section(const CardioHistoryPage()),

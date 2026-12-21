@@ -1,4 +1,5 @@
-// Extensión de widgets: solo la actividad en vivo del temporizador del descanso.
+// Extensión de widgets: las actividades en vivo del temporizador del descanso y de
+// la ruta en curso, y el resumen del día para la pantalla de inicio.
 
 import SwiftUI
 import WidgetKit
@@ -7,5 +8,7 @@ import WidgetKit
 struct RestTimerWidgetBundle: WidgetBundle {
   var body: some Widget {
     RestTimerLiveActivity()
+    RouteLiveActivity()
+    HomeSummaryWidget()
   }
 }

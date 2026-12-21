@@ -17,7 +17,7 @@ const _activityText = {
   ActivityLevel.light: ('Ligera', '1 a 3 entrenamientos por semana'),
   ActivityLevel.moderate: ('Moderada', '3 a 5 entrenamientos por semana'),
   ActivityLevel.high: ('Alta', '6 o 7 entrenamientos por semana, o trabajo físico'),
-  ActivityLevel.veryHigh: ('Muy alta', 'Dobles sesiones (fuerza y cardio) casi a diario'),
+  ActivityLevel.veryHigh: ('Muy alta', 'Dobles sesiones casi a diario, o trabajo muy físico'),
 };
 
 const _goalText = {GoalType.lose: 'bajar de peso', GoalType.maintain: 'mantener el peso', GoalType.gain: 'subir de peso'};
@@ -128,7 +128,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final formula = formulaEnergy(_draft, kg, today);
     final days = ref.watch(loggedDaysProvider).value ?? const [];
     final weights = ref.watch(weightsProvider).value ?? const [];
-    final observed = observedEnergy(days, weights, today);
+    final observed = observedEnergy(days, weights, today, routeKcal: ref.watch(routeWindowKcalProvider));
     final progress = observedProgress(days, weights, today);
     final goal = ref.watch(bodyGoalProvider).value?.type ?? GoalType.maintain;
     final current = ref.watch(goalsProvider).value;
@@ -180,6 +180,13 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
             trailing: Text('× ${plainEs(level.factor)}', style: TextStyle(fontSize: 12, color: c.faint, fontFeatures: tabular)),
           ),
       ]),
+      Text(
+        ref.watch(routeBonusEnabledProvider)
+            ? 'Cuenta tu día a día y tus entrenamientos de fuerza, sin las rutas que grabas en la app: '
+                'el gasto de cada ruta se suma solo a la meta de ese día.'
+            : 'Cuenta todos tus entrenamientos, rutas incluidas (sumar las rutas a la meta del día está desactivado en Ajustes).',
+        style: TextStyle(fontSize: 11, color: c.faint, height: 1.4),
+      ),
       FilledButton(onPressed: _saving || _heightError || _weightError ? null : _save, child: const Text('Guardar perfil')),
       const SectionTitle('Gasto calórico estimado'),
       TileGrid(children: [

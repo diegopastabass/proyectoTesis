@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import '../../core/activity/calendar.dart';
 import '../../core/activity/streak.dart';
 import '../../core/body/energy.dart';
+import '../../core/body/measurements.dart';
 import '../../core/body/progress.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/track.dart';
@@ -191,6 +192,8 @@ class MemoryDiaryRepository implements DiaryRepository {
           macros: e.macros,
           meal: e.meal,
           rawInput: e.rawInput,
+          source: e.source,
+          activityId: e.activityId,
         ),
     ];
     final index = _summary(uid);
@@ -226,6 +229,31 @@ class MemoryDiaryRepository implements DiaryRepository {
     };
   }
 
+  final _water = <String, _Live<double>>{};
+
+  _Live<double> _waterOf(String uid, String date) => _water.putIfAbsent('$uid/$date', () => _Live(0));
+
+  @override
+  Stream<double> watchWater(String uid, String date) => _waterOf(uid, date).stream;
+
+  @override
+  Future<void> addWater(String uid, String date, double ml) async {
+    final w = _waterOf(uid, date);
+    w.value = (w.value + ml).clamp(0, double.infinity).toDouble();
+  }
+
+  @override
+  Future<void> restoreEntry(String uid, String date, DiaryEntry entry) async {
+    final day = _day(uid, date);
+    day.value = [...day.value, entry]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final index = _summary(uid);
+    final previous = index.value[date];
+    index.value = {
+      ...index.value,
+      date: LoggedDay(date: date, entries: day.value.length, kcal: sumMacros(day.value.map((e) => e.macros)).kcal, onTime: previous?.onTime ?? false),
+    };
+  }
+
   @override
   Stream<List<LoggedDay>> watchLoggedDays(String uid) =>
       _summary(uid).stream.map((m) => m.values.where((d) => d.entries > 0).toList()..sort((a, b) => a.date.compareTo(b.date)));
@@ -243,6 +271,17 @@ class MemoryProfileRepository implements ProfileRepository {
 
   final _Live<AthleteProfile?> _athlete;
   final _weekly = _Live<WeeklyPlan?>(null);
+  final _measurements = _Live<List<MeasurementEntry>>([]);
+
+  @override
+  Stream<List<MeasurementEntry>> watchMeasurements(String uid) => _measurements.stream;
+
+  @override
+  Future<void> saveMeasurement(String uid, MeasurementEntry entry) async =>
+      _measurements.value = [..._measurements.value.where((e) => e.date != entry.date), entry]..sort((a, b) => a.date.compareTo(b.date));
+
+  @override
+  Future<void> deleteMeasurement(String uid, String date) async => _measurements.value = _measurements.value.where((e) => e.date != date).toList();
   final _responses = _Live<Map<String, SuggestionResponse>>(const {});
 
   @override
@@ -357,9 +396,29 @@ class MemoryStrengthRepository implements StrengthRepository {
   @override
   Future<void> deleteWorkout(String uid, String id) async => _workouts.value = _workouts.value.where((w) => w.id != id).toList();
 
+  final _notes = _Live<Map<String, String>>({});
+
+  @override
+  Stream<Map<String, String>> watchExerciseNotes(String uid) => _notes.stream;
+
+  @override
+  Future<void> saveExerciseNote(String uid, String exerciseId, String note) async {
+    final next = {..._notes.value};
+    note.trim().isEmpty ? next.remove(exerciseId) : next[exerciseId] = note.trim();
+    _notes.value = next;
+  }
+
+  @override
+  Future<void> restoreWorkout(String uid, Workout workout) async =>
+      _workouts.value = [..._workouts.value.where((w) => w.id != workout.id), workout];
+
   @override
   Future<void> setWorkoutRpe(String uid, String id, int rpe) async =>
       _workouts.value = [for (final w in _workouts.value) w.id == id ? w.withRpe(rpe) : w];
+
+  @override
+  Future<void> setWorkoutExercises(String uid, String id, List<WorkoutExercise> exercises) async =>
+      _workouts.value = [for (final w in _workouts.value) w.id == id ? w.withExercises(exercises) : w];
 
   @override
   Stream<List<Exercise>> watchCustomExercises(String uid) => _custom.stream;

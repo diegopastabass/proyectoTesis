@@ -119,10 +119,11 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
 
   Future<void> _delete() async {
     final recipe = widget.recipe!;
-    if (!await confirm(context, '¿Eliminar la receta "${recipe.name}"?', accept: 'Eliminar', destructive: true)) return;
-    if (!mounted) return;
-    final ok = await runGuarded(context, () => ref.read(nutritionActionsProvider).deleteRecipe(recipe.id), success: 'Receta eliminada');
-    if (ok && mounted) context.go('/recetas');
+    final actions = ref.read(nutritionActionsProvider);
+    final ok = await runGuarded(context, () => actions.deleteRecipe(recipe.id));
+    if (!ok || !mounted) return;
+    showUndo(context, 'Receta «${recipe.name}» eliminada', () => actions.saveRecipe(recipe, id: recipe.id).ignore());
+    context.go('/recetas');
   }
 
   @override

@@ -32,6 +32,19 @@ class FileCardioLocalStore implements CardioLocalStore {
 
   final Directory dir;
 
+  /// Una operación a la vez: el respaldo en la nube corre junto con lo que hace
+  /// el usuario (guardar, editar, borrar) y cada una lee el índice y lo vuelve a
+  /// escribir. Sin esto, un borrado entre la lectura y la escritura de otra
+  /// operación se perdía (la actividad volvía a aparecer).
+  Future<void> _queue = Future.value();
+  int _tmpSeq = 0;
+
+  Future<T> _locked<T>(Future<T> Function() op) {
+    final run = _queue.then((_) => op());
+    _queue = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
+  }
+
   File get _index => File('${dir.path}/index.json');
   File get _recording => File('${dir.path}/recording.json');
   File _track(String id) => File('${dir.path}/tracks/$id.json');
@@ -39,7 +52,8 @@ class FileCardioLocalStore implements CardioLocalStore {
   /// Escribe en un archivo temporal y lo renombra: un cierre a mitad no deja el archivo corrupto.
   Future<void> _write(File f, Object data) async {
     await f.parent.create(recursive: true);
-    final tmp = File('${f.path}.tmp');
+    // Nombre único: dos escrituras del mismo archivo no comparten el temporal.
+    final tmp = File('${f.path}.${++_tmpSeq}.tmp');
     await tmp.writeAsString(jsonEncode(data), flush: true);
     await tmp.rename(f.path);
   }
@@ -71,58 +85,60 @@ class FileCardioLocalStore implements CardioLocalStore {
       });
 
   @override
-  Future<List<CardioActivity>> activities() async => _sorted((await _load()).activities.values);
+  Future<List<CardioActivity>> activities() => _locked(() async => _sorted((await _load()).activities.values));
 
   @override
-  Future<CardioTrack?> track(String id) async {
-    final raw = await _read(_track(id));
-    return raw == null ? null : CardioTrack.fromJson(raw);
-  }
+  Future<CardioTrack?> track(String id) => _locked(() async {
+        final raw = await _read(_track(id));
+        return raw == null ? null : CardioTrack.fromJson(raw);
+      });
 
   @override
-  Future<void> put(CardioActivity activity, [CardioTrack? track]) async {
-    // La ruta primero: si se corta, el resumen aún no apunta a una ruta a medias.
-    if (track != null) await _write(_track(activity.id), track.toJson());
-    final s = await _load();
-    await _save({...s.activities, activity.id: activity}, s.deleted);
-  }
+  Future<void> put(CardioActivity activity, [CardioTrack? track]) => _locked(() async {
+        final s = await _load();
+        // Borrada mientras se respaldaba: no vuelve a aparecer.
+        if (s.deleted.contains(activity.id)) return;
+        // La ruta primero: si se corta, el resumen aún no apunta a una ruta a medias.
+        if (track != null) await _write(_track(activity.id), track.toJson());
+        await _save({...s.activities, activity.id: activity}, s.deleted);
+      });
 
   @override
-  Future<void> remove(String id) async {
-    final s = await _load();
-    await _save({...s.activities}..remove(id), {...s.deleted, id});
-    final f = _track(id);
-    if (await f.exists()) await f.delete();
-  }
+  Future<void> remove(String id) => _locked(() async {
+        final s = await _load();
+        await _save({...s.activities}..remove(id), {...s.deleted, id});
+        final f = _track(id);
+        if (await f.exists()) await f.delete();
+      });
 
   @override
-  Future<Set<String>> deleted() async => (await _load()).deleted;
+  Future<Set<String>> deleted() => _locked(() async => (await _load()).deleted);
 
   @override
-  Future<void> clearDeleted(String id) async {
-    final s = await _load();
-    await _save(s.activities, {...s.deleted}..remove(id));
-  }
+  Future<void> clearDeleted(String id) => _locked(() async {
+        final s = await _load();
+        await _save(s.activities, {...s.deleted}..remove(id));
+      });
 
   @override
-  Future<Recording?> readRecording() async {
-    final raw = await _read(_recording);
-    if (raw is! Map) return null;
-    try {
-      return Recording.fromJson(raw.cast<String, dynamic>());
-    } on Object {
-      return null;
-    }
-  }
+  Future<Recording?> readRecording() => _locked(() async {
+        final raw = await _read(_recording);
+        if (raw is! Map) return null;
+        try {
+          return Recording.fromJson(raw.cast<String, dynamic>());
+        } on Object {
+          return null;
+        }
+      });
 
   @override
-  Future<void> writeRecording(Recording? recording) async {
-    if (recording == null) {
-      if (await _recording.exists()) await _recording.delete();
-    } else {
-      await _write(_recording, recording.toJson());
-    }
-  }
+  Future<void> writeRecording(Recording? recording) => _locked(() async {
+        if (recording == null) {
+          if (await _recording.exists()) await _recording.delete();
+        } else {
+          await _write(_recording, recording.toJson());
+        }
+      });
 }
 
 /// En memoria: modo demostración y pruebas.
@@ -147,6 +163,7 @@ class MemoryCardioLocalStore implements CardioLocalStore {
 
   @override
   Future<void> put(CardioActivity activity, [CardioTrack? track]) async {
+    if (_deleted.contains(activity.id)) return;
     _activities[activity.id] = activity;
     if (track != null) _tracks[activity.id] = track;
   }

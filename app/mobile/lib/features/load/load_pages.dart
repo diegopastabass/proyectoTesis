@@ -37,10 +37,13 @@ String _ratioText(double v) => v.toStringAsFixed(2).replaceAll('.', ',');
 /// Carga y fatiga cruzada: estado, explicación del asistente, alertas, de dónde
 /// viene la carga, evolución de la razón y sesiones de la semana.
 class TrainingLoadPage extends ConsumerWidget {
-  const TrainingLoadPage({super.key, this.showShortHistory = false});
+  const TrainingLoadPage({super.key, this.showShortHistory = false, this.section = false});
 
   /// Fuerza el curso alterno "faltan datos" (lo usa el modo de capturas).
   final bool showShortHistory;
+
+  /// Como pestaña de Fuerza o Cardio (con la barra del módulo): sin barra propia.
+  final bool section;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -72,9 +75,8 @@ class TrainingLoadPage extends ConsumerWidget {
       deficitPct: deficit != null && deficit > 0 ? deficit : null,
     );
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Carga y fatiga cruzada')),
-      body: PageBody(children: [
+    final body = PageBody(children: [
+        if (section) const SectionTitle('Carga y fatiga cruzada'),
         if (!reliable)
           InfoNote(
             icon: Icons.hourglass_bottom,
@@ -171,8 +173,8 @@ class TrainingLoadPage extends ConsumerWidget {
             Text('1,3 es el límite de lo habitual según Gabbett (2016); el valor se ajustará con las pruebas del prototipo.', style: TextStyle(fontSize: 11, color: c.faint)),
           ]),
         ),
-      ]),
-    );
+      ]);
+    return section ? body : Scaffold(appBar: AppBar(title: const Text('Carga y fatiga cruzada')), body: body);
   }
 }
 

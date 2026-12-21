@@ -11,7 +11,10 @@ import '../../core/common/numbers.dart';
 import '../../core/common/units.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/session.dart';
+import '../../core/strength/session_tools.dart';
+import '../../core/strength/stats.dart';
 import '../../core/strength/unit_check.dart';
+import '../../core/strength/unit_history.dart';
 import '../../core/strength/weights.dart';
 import '../../platform/capability.dart';
 import '../../platform/platform_providers.dart';
@@ -20,6 +23,7 @@ import '../../ui/rpe.dart';
 import '../../ui/widgets.dart';
 import 'active_workout_pill.dart';
 import 'exercise_block.dart';
+import 'exercise_note_sheet.dart';
 import 'exercise_widgets.dart';
 import 'set_options.dart';
 import 'unit_sheets.dart';
@@ -66,6 +70,34 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }
   }
 
+  /// Avisa en el momento si la serie recién marcada es un récord del ejercicio.
+  void _checkRecord(DraftExercise ex, DraftSet set, int index, List<Workout> history) {
+    if (set.type == SetType.warmup) return;
+    final kg = parseAmount(set.kg);
+    final reps = parseAmount(set.reps);
+    if (kg == null || reps == null) return;
+    final record = liveRecord(
+      kg: toKg(kg, ex.unit),
+      reps: reps,
+      history: exerciseHistory(history, ex.exerciseId),
+      doneToday: [
+        for (var k = 0; k < ex.sets.length; k++)
+          if (k != index && ex.sets[k].done && ex.sets[k].type != SetType.warmup)
+            StrengthSet(type: ex.sets[k].type, kg: switch (parseAmount(ex.sets[k].kg)) { final v? => toKg(v, ex.unit), null => null }, reps: parseAmount(ex.sets[k].reps)),
+      ],
+    );
+    if (record == null) return;
+    HapticFeedback.heavyImpact();
+    final name = ref.read(strengthDataProvider).value?.nameOf(ex.exerciseId) ?? 'este ejercicio';
+    showToast(
+      context,
+      record.kind == RecordKind.weight
+          ? '¡Nuevo récord de peso en $name! ${formatWeight(record.kg, ex.unit)} (antes ${formatWeight(record.previousKg, ex.unit)})'
+          : '¡Nuevo récord en $name! 1RM estimado ${formatWeight(round1(record.kg), ex.unit)} (antes ${formatWeight(round1(record.previousKg), ex.unit)})',
+      icon: Icons.emoji_events,
+    );
+  }
+
   /// Cambia kg ↔ lb. Si ya hay pesos escritos, pregunta si convertirlos o mantenerlos.
   Future<void> _switchUnit(DraftExercise ex, WeightUnit to) async {
     var convert = false;
@@ -93,7 +125,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (!mounted) return;
     // ¿Algún peso parece anotado en la otra unidad (kg en una máquina en libras)?
-    final suspicions = suspectUnits(active, data.workouts);
+    final suspicions = suspectUnits(active, withUnitFixes(data.workouts, ref.read(unitIssuesProvider)));
     if (suspicions.isNotEmpty) {
       final fixes = await reviewUnits(context, suspicions, data.nameOf);
       if (fixes == null || !mounted) return;
@@ -122,11 +154,31 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }
   }
 
-  Future<void> _discard() async {
-    if (!await confirm(context, '¿Descartar este entrenamiento? Se perderán las series registradas.', accept: 'Descartar', destructive: true)) return;
-    if (!mounted) return;
+  void _discard() {
+    // El aviso puede tocarse con esta pantalla ya cerrada: se usa el contenedor, no `ref`.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final before = container.read(activeWorkoutProvider);
     _ctrl.set(null);
+    if (before != null) {
+      showUndo(context, 'Entrenamiento descartado', () {
+        // Solo si mientras tanto no se empezó otro.
+        if (container.read(activeWorkoutProvider) == null) container.read(activeWorkoutProvider.notifier).set(before);
+      });
+    }
     context.go('/fuerza');
+  }
+
+  /// Quita algo de la sesión con "Deshacer": se vuelve a la sesión como estaba.
+  void _removeWithUndo(String message, ActiveWorkout Function(ActiveWorkout w) fn) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final before = container.read(activeWorkoutProvider);
+    if (before == null) return;
+    _ctrl.set(fn(before));
+    showUndo(context, message, () {
+      final now = container.read(activeWorkoutProvider);
+      // Se recupera lo quitado sin perder lo que se marcó después (descanso incluido).
+      if (now != null && now.startedAt == before.startedAt) container.read(activeWorkoutProvider.notifier).set(now.copyWith(exercises: before.exercises));
+    });
   }
 
   @override
@@ -179,6 +231,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   Widget _body(ActiveWorkout active, StrengthData data, double volume, int done, {required bool resting}) {
     final c = context.colors;
+    // La última sesión de cada ejercicio, sin arrastrar registros en la unidad equivocada.
+    final history = withUnitFixes(data.workouts, ref.watch(unitIssuesProvider));
     // Con el descanso a la vista, el final de la lista queda sobre la barra.
     return PageBody(gap: 12, bottomPadding: resting ? 130 : 48, children: [
       AppCard(
@@ -224,7 +278,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       for (var i = 0; i < active.exercises.length; i++)
         () {
           final ex = active.exercises[i];
-          final prev = previousFor(ex, data.workouts, active.startedAt);
+          final labels = groupLabels([for (final e in active.exercises) e.group]);
+          final prev = previousFor(ex, history, active.startedAt);
           final progress = progressionKg(ex, prev, step: progressionStepIn(data.exercise(ex.exerciseId), ex.unit));
           final range = ex.sets.where((s) => s.type != SetType.warmup && s.targetRepsMax != null).firstOrNull;
           return ExerciseBlock(
@@ -251,7 +306,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             onChange: (j, p) => _updateExercise(ex.key, (e) => e.withSets([
                   for (var k = 0; k < e.sets.length; k++) k == j ? e.sets[k].copyWith(type: p.type, kg: p.kg, reps: p.reps) : e.sets[k],
                 ])),
-            onRemoveSet: (j) => _updateExercise(ex.key, (e) => e.withSets([...e.sets]..removeAt(j))),
+            onRemoveSet: (j) => _removeWithUndo(
+                  'Serie quitada',
+                  (w) => w.copyWith(exercises: [for (final e in w.exercises) e.key == ex.key ? e.withSets([...e.sets]..removeAt(j)) : e]),
+                ),
             onAddSet: () => _updateExercise(ex.key, (e) => e.withSets(appendSet(e.sets))),
             onAddDrop: (j) => _updateExercise(ex.key, (e) => e.withSets(insertDrop(e.sets, j, fromKg: suggestion(e.sets[j], prev[j], progressKg: progress).kg, unit: e.unit))),
             restSec: ex.restSec,
@@ -264,22 +322,44 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               }
               if (next.done) HapticFeedback.lightImpact();
               _updateExercise(ex.key, (e) => e.withSets([for (var k = 0; k < e.sets.length; k++) k == j ? next : e.sets[k]]));
-              final rest = next.done ? restAfter(ex, j) : null;
+              if (next.done) _checkRecord(ex, next, j, history);
+              // En una superserie el descanso va al terminar la vuelta.
+              final after = ref.read(activeWorkoutProvider)?.exercises ?? const <DraftExercise>[];
+              final at = after.indexWhere((e) => e.key == ex.key);
+              final rest = next.done && at >= 0 ? restAfterInWorkout(after, at, j) : null;
               if (rest != null) unawaited(_startRest(rest));
             },
+            userNote: ref.watch(exerciseNotesProvider).value?[ex.exerciseId],
+            onEditNote: () => editExerciseNote(context, ref, exerciseId: ex.exerciseId, name: data.nameOf(ex.exerciseId)),
+            onAddWarmup: () {
+              final work = workWeight(ex, prev, progressKg: progress);
+              if (work == null) {
+                showToast(context, 'Escribe el peso de la primera serie para calcular el calentamiento', error: true);
+                return;
+              }
+              final updated = withWarmups(ex, work, barbell: usesPlates(data.exercise(ex.exerciseId)?.equipment));
+              final added = updated.sets.where((s) => s.type == SetType.warmup && !s.done).length;
+              if (added == 0) {
+                showToast(context, 'Con ${plainEs(work)} ${ex.unit.symbol} no hace falta calentamiento aparte');
+                return;
+              }
+              HapticFeedback.selectionClick();
+              _updateExercise(ex.key, (_) => updated);
+              showToast(context, '$added ${added == 1 ? 'serie' : 'series'} de calentamiento hacia ${plainEs(work)} ${ex.unit.symbol}');
+            },
+            groupLabel: labels[i],
+            onJoinNext: () => _ctrl.update((w) => w.copyWith(exercises: joinWithNext(w.exercises, i))),
+            onLeaveGroup: () => _ctrl.update((w) => w.copyWith(exercises: leaveGroup(w.exercises, i))),
             onMove: (d) => _ctrl.update((w) {
               final list = [...w.exercises];
               final item = list.removeAt(i);
               list.insert(i + d, item);
               return w.copyWith(exercises: list);
             }),
-            onRemove: () async {
-              if (ex.sets.any((s) => s.done) &&
-                  !await confirm(context, '¿Quitar ${data.nameOf(ex.exerciseId)} y sus series?', accept: 'Quitar', destructive: true)) {
-                return;
-              }
-              _ctrl.update((w) => w.copyWith(exercises: w.exercises.where((e) => e.key != ex.key).toList()));
-            },
+            onRemove: () => _removeWithUndo(
+                  '${data.nameOf(ex.exerciseId)} quitado',
+                  (w) => w.copyWith(exercises: w.exercises.where((e) => e.key != ex.key).toList()),
+                ),
           );
         }(),
       OutlinedButton.icon(

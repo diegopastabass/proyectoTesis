@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/activity/streak.dart';
 import '../data/repositories.dart';
+import '../features/cardio/recording_pill.dart';
 import '../features/strength/active_workout_pill.dart';
 import '../ui/widgets.dart';
 import 'modules.dart';
@@ -76,13 +77,16 @@ class AppShell extends ConsumerWidget {
       ),
       body: Stack(children: [
         Positioned.fill(child: child),
-        if (module.id == ModuleId.fuerza && location != '/fuerza' && location != '/fuerza/entrenar')
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 12 + (sections.isEmpty ? 0 : tabBarHeight) + bottomInset,
-            child: const Center(child: ActiveWorkoutPill()),
-          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 12 + (sections.isEmpty ? 0 : tabBarHeight) + bottomInset,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            // La grabación de cardio se ve desde cualquier módulo (menos en su propia pantalla).
+            if (location != '/cardio') const Padding(padding: EdgeInsets.only(bottom: 8), child: Center(child: ActiveRecordingPill())),
+            if (module.id == ModuleId.fuerza && location != '/fuerza' && location != '/fuerza/entrenar') const Center(child: ActiveWorkoutPill()),
+          ]),
+        ),
       ]),
       bottomNavigationBar: sections.isEmpty
           ? null

@@ -11,6 +11,7 @@ import '../../core/cardio/activity.dart';
 import '../../core/cardio/geo.dart';
 import '../../ui/widgets.dart';
 import 'cardio_widgets.dart';
+import 'fueling_widgets.dart';
 
 /// Pantalla de grabación: tiempo grande, métricas de la disciplina y el mapa.
 class RecordingPage extends ConsumerStatefulWidget {
@@ -99,6 +100,12 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
                       child: DisciplinePicker(value: r.discipline, onChanged: ctrl.setDiscipline, compact: true),
                     ),
                   ),
+                  if (r.fuel == null)
+                    IconButton(
+                      tooltip: 'Activar alimentación en ruta',
+                      onPressed: () => showFuelPlanSheet(context, discipline: r.discipline, live: true),
+                      icon: Icon(Icons.restaurant_outlined, size: 20, color: c.muted),
+                    ),
                   Icon(Icons.gps_fixed, size: 16, color: !fresh ? c.danger : (fix.accuracy != null && fix.accuracy! <= 20 ? c.success : c.warning)),
                   const SizedBox(width: 4),
                   Text(!fresh ? 'Sin señal' : '±${fix.accuracy?.round() ?? '?'} m', style: TextStyle(fontSize: 11, color: c.muted)),
@@ -158,6 +165,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
                 ],
               ),
             ),
+            if (r.fuel case final fuel?) FuelLiveBar(session: fuel, activeS: r.activeMs(now) ~/ 1000, discipline: r.discipline),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),

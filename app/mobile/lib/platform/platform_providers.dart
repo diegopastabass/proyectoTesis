@@ -22,7 +22,9 @@ import 'location/location_service.dart';
 import 'motion/pedometer_service.dart';
 import 'notifications/local_notification_service.dart';
 import 'notifications/notification_service.dart';
+import 'home_widget/home_widget_service.dart';
 import 'rest_timer/rest_timer_service.dart';
+import 'route_activity/route_activity_service.dart';
 
 bool get _isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
@@ -48,6 +50,12 @@ final restTimerServiceProvider = Provider<RestTimerService>((ref) {
   final notifications = ref.watch(notificationServiceProvider);
   return _isIos ? IosRestTimerService(notifications) : NotificationRestTimerService(notifications);
 });
+
+/// Ruta en curso en la pantalla bloqueada y la isla dinámica (solo iOS).
+final routeActivityServiceProvider = Provider<RouteActivityService>((ref) => _isIos ? IosRouteActivityService() : const NoRouteActivityService());
+
+/// Widgets de la pantalla de inicio (solo iOS).
+final homeWidgetServiceProvider = Provider<HomeWidgetService>((ref) => _isIos ? IosHomeWidgetService() : const NoHomeWidgetService());
 
 final notificationStatusProvider = FutureProvider<CapabilityStatus>((ref) => ref.watch(notificationServiceProvider).status());
 

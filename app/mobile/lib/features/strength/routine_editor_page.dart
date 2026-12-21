@@ -8,11 +8,14 @@ import '../../core/common/numbers.dart';
 import '../../core/common/units.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/session.dart';
+import '../../core/strength/session_tools.dart';
 import '../../core/strength/stats.dart';
 import '../../core/strength/weights.dart';
 import '../../ui/widgets.dart';
 import 'exercise_block.dart';
+import 'exercise_note_sheet.dart';
 import 'exercise_widgets.dart';
+import 'routine_list.dart';
 import 'unit_sheets.dart';
 
 class RoutineEditorPage extends ConsumerWidget {
@@ -25,14 +28,23 @@ class RoutineEditorPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return AsyncView(ref.watch(strengthDataProvider), builder: (data) {
       final routine = id == 'nueva' ? null : data.routines.where((r) => r.id == id).firstOrNull;
-      if (id != 'nueva' && routine == null) return const LoadingView(text: 'Rutina no encontrada.');
+      // Borrada (aquí o en otro dispositivo): de vuelta a Fuerza, nunca una pantalla vacía.
+      if (id != 'nueva' && routine == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) context.go('/fuerza');
+        });
+        return const Scaffold(body: LoadingView(text: 'Rutina no encontrada.'));
+      }
       return _RoutineEditor(key: ValueKey(routine?.id ?? 'nueva'), routine: routine, data: data);
     });
   }
 }
 
 class _Block {
-  _Block(this.exerciseId, this.sets, this.restSec, this.unit, {this.explicitUnit = false}) : key = newKey();
+  _Block(this.exerciseId, this.sets, this.restSec, this.unit, {this.explicitUnit = false, this.group}) : key = newKey();
+
+  /// Superserie (ver RoutineExercise.group).
+  String? group;
 
   final String key;
   final String exerciseId;
@@ -80,6 +92,7 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
           e.restSec ?? defaultRestSec,
           unit,
           explicitUnit: e.unit != null,
+          group: e.group,
         );
       }(),
   ];
@@ -95,7 +108,13 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
 
   List<RoutineExercise> _toExercises() => [
         for (final b in _blocks)
-          RoutineExercise(exerciseId: b.exerciseId, restSec: b.restSec, unit: b.explicitUnit || b.unit != _preferred ? b.unit : null, sets: [
+          RoutineExercise(
+              exerciseId: b.exerciseId,
+              restSec: b.restSec,
+              unit: b.explicitUnit || b.unit != _preferred ? b.unit : null,
+              // Un grupo de uno no es superserie.
+              group: b.group != null && _blocks.where((x) => x.group == b.group).length > 1 ? b.group : null,
+              sets: [
             for (final s in b.sets)
               () {
                 final reps = parseRepsRange(s.reps);
@@ -153,14 +172,14 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
     });
   }
 
+  /// Primero se vuelve a Fuerza y después se borra: si se borrara antes, la
+  /// rutina desaparece de los datos mientras el editor sigue abierto y la
+  /// pantalla quedaba vacía (en negro) sin volver.
   Future<void> _delete() async {
     final r = widget.routine!;
-    if (!await confirm(context, '¿Eliminar la rutina "${r.name}"? Los entrenamientos ya hechos se conservan.', accept: 'Eliminar', destructive: true)) {
-      return;
-    }
-    if (!mounted) return;
-    final ok = await runGuarded(context, () => ref.read(strengthActionsProvider).deleteRoutine(r.id), success: 'Rutina eliminada');
-    if (ok && mounted) context.go('/fuerza');
+    final del = deleteRoutineWithUndo(context, ref, r);
+    context.go('/fuerza');
+    await del;
   }
 
   @override
@@ -199,6 +218,7 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
       for (var i = 0; i < _blocks.length; i++)
         () {
           final b = _blocks[i];
+          final labels = groupLabels([for (final x in _blocks) x.group]);
           final last = lastSetsFor(data.workouts, b.exerciseId);
           final types = b.sets.map((s) => s.type).toList();
           return ExerciseBlock(
@@ -230,6 +250,25 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
             onRestChange: (sec) => setState(() => b.restSec = sec),
             onMove: (d) => setState(() => _blocks.insert(i + d, _blocks.removeAt(i))),
             onRemove: () => setState(() => _blocks.removeAt(i)),
+            userNote: ref.watch(exerciseNotesProvider).value?[b.exerciseId],
+            onEditNote: () => editExerciseNote(context, ref, exerciseId: b.exerciseId, name: data.nameOf(b.exerciseId)),
+            groupLabel: labels[i],
+            onJoinNext: () => setState(() {
+              final next = _blocks[i + 1];
+              final group = b.group ?? next.group ?? newKey();
+              final old = next.group;
+              for (final x in _blocks) {
+                if (old != null && x.group == old) x.group = group;
+              }
+              b.group = group;
+              next.group = group;
+            }),
+            onLeaveGroup: () => setState(() {
+              final group = b.group;
+              b.group = null;
+              final rest = _blocks.where((x) => x.group == group).toList();
+              if (rest.length == 1) rest.single.group = null;
+            }),
           );
         }(),
       OutlinedButton.icon(

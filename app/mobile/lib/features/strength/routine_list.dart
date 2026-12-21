@@ -1,0 +1,368 @@
+/// Lista de rutinas como una lista de canciones: tocar una la empieza, deslizar
+/// hacia la izquierda la edita y hacia la derecha la elimina (con "Deshacer").
+/// El menú ⋮ tiene las mismas acciones y otras (y es el camino con VoiceOver).
+///
+/// Van ordenadas por la probabilidad de hacerlas hoy (ver core/strength/routine_rank).
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/providers.dart';
+import '../../app/theme.dart';
+import '../../core/common/date.dart';
+import '../../core/strength/models.dart';
+import '../../core/strength/routine_rank.dart';
+import '../../ui/format.dart';
+import '../../ui/widgets.dart';
+import 'strength_home_page.dart';
+
+/// Elimina la rutina y ofrece deshacer. Funciona aunque la pantalla que la llamó
+/// se cierre enseguida (el editor vuelve a Fuerza antes de borrar). Los
+/// entrenamientos ya hechos se conservan.
+Future<void> deleteRoutineWithUndo(BuildContext context, WidgetRef ref, Routine r, {VoidCallback? onUndo, VoidCallback? onError}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final colors = context.colors;
+  final actions = ref.read(strengthActionsProvider);
+  try {
+    await actions.deleteRoutine(r.id);
+  } on Object catch (e) {
+    onError?.call();
+    messenger.showSnackBar(SnackBar(content: Text(errorMessage(e)), backgroundColor: colors.danger));
+    return;
+  }
+  showUndoOn(messenger, colors, 'Rutina «${r.name}» eliminada', () {
+    onUndo?.call();
+    actions.saveRoutine(name: r.name, exercises: r.exercises, id: r.id).ignore();
+  });
+}
+
+Future<void> _duplicate(BuildContext context, WidgetRef ref, Routine r) async {
+  await runGuarded(
+    context,
+    () => ref.read(strengthActionsProvider).saveRoutine(name: '${r.name} (copia)', exercises: r.exercises),
+    success: 'Rutina duplicada',
+  );
+}
+
+enum _Action { start, edit, duplicate, delete }
+
+class RoutineList extends ConsumerStatefulWidget {
+  const RoutineList({super.key, required this.data});
+
+  final StrengthData data;
+
+  @override
+  ConsumerState<RoutineList> createState() => _RoutineListState();
+}
+
+class _RoutineListState extends ConsumerState<RoutineList> {
+  /// Eliminadas con el gesto que aún no desaparecen de los datos: un Dismissible
+  /// deslizado no puede seguir en pantalla.
+  final _gone = <String>{};
+
+  void _seen() => ref.read(localFlagProvider(UiFlag.routineGesturesSeen).notifier).set(true);
+
+  void _edit(Routine r) {
+    _seen();
+    context.push('/fuerza/rutinas/${r.id}');
+  }
+
+  void _delete(Routine r) {
+    _seen();
+    setState(() => _gone.add(r.id));
+    void back() {
+      if (mounted) setState(() => _gone.remove(r.id));
+    }
+
+    deleteRoutineWithUndo(context, ref, r, onUndo: back, onError: back);
+  }
+
+  void _act(_Action a, Routine r) {
+    switch (a) {
+      case _Action.start:
+        startWorkout(context, ref, r);
+      case _Action.edit:
+        _edit(r);
+      case _Action.duplicate:
+        _duplicate(context, ref, r);
+      case _Action.delete:
+        _delete(r);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.data;
+    final today = todayKey();
+    final ranks = rankRoutines(s.routines, s.workouts, today, programNext: ref.watch(nextRoutineProvider)?.id).where((r) => !_gone.contains(r.routine.id)).toList();
+    final lastByRoutine = <String, String>{};
+    for (final w in s.workouts) {
+      if (w.routineId != null) {
+        final prev = lastByRoutine[w.routineId!];
+        if (prev == null || w.date.compareTo(prev) > 0) lastByRoutine[w.routineId!] = w.date;
+      }
+    }
+    final guide = !ref.watch(localFlagProvider(UiFlag.routineGesturesSeen));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (guide && ranks.isNotEmpty) _GestureGuide(onDone: _seen),
+      for (final (i, rank) in ranks.indexed)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _SwipeRow(
+            key: ValueKey(rank.routine.id),
+            // La primera vez, la primera rutina se asoma a cada lado para mostrar el gesto.
+            peek: guide && i == 0,
+            onEdit: () => _edit(rank.routine),
+            onDelete: () => _delete(rank.routine),
+            child: _RoutineTile(
+              rank: rank,
+              summary: () {
+                final names = rank.routine.exercises.map((e) => s.nameOf(e.exerciseId)).toList();
+                return '${names.take(3).join(', ')}${names.length > 3 ? ' y ${names.length - 3} más' : ''}';
+              }(),
+              last: lastByRoutine[rank.routine.id],
+              onTap: () => startWorkout(context, ref, rank.routine),
+              onAction: (a) => _act(a, rank.routine),
+            ),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// Primera vez en la lista: cómo se usa, en tres líneas.
+class _GestureGuide extends StatelessWidget {
+  const _GestureGuide({required this.onDone});
+
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget row(IconData icon, Color color, String gesture, String what) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, size: 20, color: color),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: '$gesture ', style: TextStyle(fontWeight: FontWeight.w600, color: c.fgStrong)),
+                TextSpan(text: what, style: TextStyle(color: c.muted)),
+              ]), style: const TextStyle(fontSize: 13)),
+            ),
+          ]),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: AppCard(
+        borderColor: c.primary.withValues(alpha: 0.4),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Tus rutinas, como una lista de canciones', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.fgStrong)),
+          row(Icons.touch_app_outlined, c.primary, 'Toca', 'una rutina para empezarla.'),
+          row(Icons.swipe_left_alt, c.primary, 'Desliza a la izquierda', 'para editarla.'),
+          row(Icons.swipe_right_alt, c.danger, 'Desliza a la derecha', 'para eliminarla (puedes deshacerlo).'),
+          row(Icons.more_vert, c.muted, 'El menú ⋮', 'tiene lo mismo y más, como duplicar.'),
+          const SizedBox(height: 4),
+          Text('Arriba queda la que sueles hacer este día de la semana.', style: TextStyle(fontSize: 11, color: c.faint)),
+          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: onDone, child: const Text('Entendido'))),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Fila deslizable: a la izquierda edita (y vuelve a su lugar), a la derecha elimina.
+/// Con `peek`, se asoma una vez a cada lado para enseñar el gesto.
+class _SwipeRow extends StatefulWidget {
+  const _SwipeRow({super.key, required this.child, required this.onEdit, required this.onDelete, this.peek = false});
+
+  final Widget child;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final bool peek;
+
+  @override
+  State<_SwipeRow> createState() => _SwipeRowState();
+}
+
+class _SwipeRowState extends State<_SwipeRow> with SingleTickerProviderStateMixin {
+  /// Cuánto se asoma (puntos).
+  static const _peekDistance = 72.0;
+
+  late final _peek = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+  late final Animation<double> _offset = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 0.0, end: -_peekDistance).chain(CurveTween(curve: Curves.easeOutCubic)), weight: 2),
+    TweenSequenceItem(tween: ConstantTween(-_peekDistance), weight: 1.5),
+    TweenSequenceItem(tween: Tween(begin: -_peekDistance, end: 0.0).chain(CurveTween(curve: Curves.easeInOutCubic)), weight: 2),
+    TweenSequenceItem(tween: Tween(begin: 0.0, end: _peekDistance).chain(CurveTween(curve: Curves.easeOutCubic)), weight: 2),
+    TweenSequenceItem(tween: ConstantTween(_peekDistance), weight: 1.5),
+    TweenSequenceItem(tween: Tween(begin: _peekDistance, end: 0.0).chain(CurveTween(curve: Curves.easeInOutCubic)), weight: 2),
+  ]).animate(_peek);
+
+  @override
+  void initState() {
+    super.initState();
+    _schedulePeek();
+  }
+
+  @override
+  void didUpdateWidget(_SwipeRow old) {
+    super.didUpdateWidget(old);
+    if (widget.peek && !old.peek) _schedulePeek();
+    if (!widget.peek && _peek.isAnimating) _peek.reset();
+  }
+
+  void _schedulePeek() {
+    if (!widget.peek) return;
+    // Sin animaciones (Reducir movimiento), la tarjeta de ayuda basta.
+    Future.delayed(const Duration(milliseconds: 700), () {
+      if (!mounted || !widget.peek || MediaQuery.of(context).disableAnimations) return;
+      _peek.forward(from: 0);
+    });
+  }
+
+  @override
+  void dispose() {
+    _peek.dispose();
+    super.dispose();
+  }
+
+  Widget _side(Color color, IconData icon, String label, Alignment align) => Container(
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        alignment: align,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: Colors.white),
+          const SizedBox(height: 2),
+          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final delete = _side(c.danger, Icons.delete_outline, 'Eliminar', Alignment.centerLeft);
+    final edit = _side(c.primary, Icons.edit_outlined, 'Editar', Alignment.centerRight);
+    final row = Dismissible(
+      key: ValueKey(('deslizar', widget.key)),
+      // Hacia la derecha (deja ver el lado izquierdo): eliminar.
+      background: delete,
+      // Hacia la izquierda: editar.
+      secondaryBackground: edit,
+      dismissThresholds: const {DismissDirection.startToEnd: 0.4, DismissDirection.endToStart: 0.3},
+      confirmDismiss: (direction) async {
+        HapticFeedback.mediumImpact();
+        if (direction == DismissDirection.endToStart) {
+          // Editar no saca la fila de la lista: vuelve a su lugar y se abre el editor.
+          widget.onEdit();
+          return false;
+        }
+        return true;
+      },
+      onDismissed: (_) => widget.onDelete(),
+      child: widget.child,
+    );
+    // La estructura no cambia durante la animación: si cambiara, un arrastre que
+    // empieza a mitad del asomo perdería el gesto. Al tocar, el asomo se detiene.
+    return Listener(
+      onPointerDown: (_) {
+        if (_peek.isAnimating || _peek.value != 0) _peek.reset();
+      },
+      child: AnimatedBuilder(
+        animation: _peek,
+        child: row,
+        builder: (context, child) {
+          final dx = _offset.value;
+          return Stack(children: [
+            Positioned.fill(child: Opacity(opacity: dx == 0 ? 0 : 1, child: dx < 0 ? edit : delete)),
+            Transform.translate(offset: Offset(dx, 0), child: child),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+class _RoutineTile extends StatelessWidget {
+  const _RoutineTile({required this.rank, required this.summary, required this.last, required this.onTap, required this.onAction});
+
+  final RoutineRank rank;
+  final String summary;
+  final String? last;
+  final VoidCallback onTap;
+  final ValueChanged<_Action> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final r = rank.routine;
+    final sets = r.exercises.fold<int>(0, (n, e) => n + e.sets.length);
+    final detail = rank.reason ?? (last != null ? 'Última vez ${relativeDay(last!)}' : 'Aún no la haces');
+    return Semantics(
+      button: true,
+      label: 'Empezar ${r.name}',
+      child: AppCard(
+        padding: const EdgeInsets.fromLTRB(10, 10, 0, 10),
+        borderColor: rank.likely ? c.primary.withValues(alpha: 0.5) : null,
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
+        child: Row(children: [
+          // Como la portada de una lista: el ícono dice de un vistazo cuál es la de hoy.
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              gradient: rank.likely ? c.gradient : null,
+              color: rank.likely ? null : c.bgHard,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              rank.doneToday ? Icons.check : (rank.likely ? Icons.play_arrow_rounded : Icons.fitness_center),
+              color: rank.likely ? c.onPrimary : c.muted,
+              size: rank.likely ? 30 : 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: rank.doneToday ? c.muted : c.fgStrong)),
+              Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted)),
+              const SizedBox(height: 2),
+              Text(
+                '$detail · ${r.exercises.length} ejerc. · $sets series',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, fontWeight: rank.likely ? FontWeight.w600 : FontWeight.w400, color: rank.likely ? c.primary : c.faint),
+              ),
+            ]),
+          ),
+          PopupMenuButton<_Action>(
+            tooltip: 'Opciones de ${r.name}',
+            icon: Icon(Icons.more_vert, color: c.muted),
+            onSelected: onAction,
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: _Action.start, child: ListTile(leading: Icon(Icons.play_arrow), title: Text('Empezar'), contentPadding: EdgeInsets.zero)),
+              const PopupMenuItem(value: _Action.edit, child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Editar'), contentPadding: EdgeInsets.zero)),
+              const PopupMenuItem(value: _Action.duplicate, child: ListTile(leading: Icon(Icons.copy_outlined), title: Text('Duplicar'), contentPadding: EdgeInsets.zero)),
+              PopupMenuItem(
+                value: _Action.delete,
+                child: ListTile(leading: Icon(Icons.delete_outline, color: c.danger), title: Text('Eliminar', style: TextStyle(color: c.danger)), contentPadding: EdgeInsets.zero),
+              ),
+            ],
+          ),
+        ]),
+      ),
+    );
+  }
+}

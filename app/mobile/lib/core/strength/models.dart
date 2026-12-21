@@ -93,7 +93,11 @@ const defaultRestSec = 90;
 int? restFrom(Object? v) => (v as num?)?.toInt();
 
 class RoutineExercise {
-  const RoutineExercise({required this.exerciseId, required this.sets, this.restSec, this.unit});
+  const RoutineExercise({required this.exerciseId, required this.sets, this.restSec, this.unit, this.group});
+
+  /// Superserie: los ejercicios con el mismo grupo se hacen seguidos y el
+  /// descanso va al terminar la vuelta. null = ejercicio suelto.
+  final String? group;
 
   final String exerciseId;
   final List<StrengthSet> sets;
@@ -106,7 +110,7 @@ class RoutineExercise {
   final WeightUnit? unit;
 
   Map<String, dynamic> toMap() =>
-      {'exerciseId': exerciseId, 'sets': sets.map((s) => s.toMap()).toList(), 'restSec': ?restSec, 'unit': ?unit?.name};
+      {'exerciseId': exerciseId, 'sets': sets.map((s) => s.toMap()).toList(), 'restSec': ?restSec, 'unit': ?unit?.name, 'group': ?group};
 }
 
 /// Plantilla reutilizable: "Rutina de pecho", "Pierna A"…
@@ -120,7 +124,10 @@ class Routine {
 }
 
 class WorkoutExercise {
-  const WorkoutExercise({required this.exerciseId, required this.name, required this.sets, this.restSec, this.unit = WeightUnit.kg});
+  const WorkoutExercise({required this.exerciseId, required this.name, required this.sets, this.restSec, this.unit = WeightUnit.kg, this.group});
+
+  /// Superserie con la que se hizo (ver [RoutineExercise.group]).
+  final String? group;
 
   final String exerciseId;
 
@@ -141,6 +148,7 @@ class WorkoutExercise {
         'restSec': ?restSec,
         // Solo se escribe si no es kg: los documentos de siempre no cambian.
         if (unit != WeightUnit.kg) 'unit': unit.name,
+        'group': ?group,
       };
 
   @override
@@ -150,6 +158,7 @@ class WorkoutExercise {
       other.name == name &&
       other.restSec == restSec &&
       other.unit == unit &&
+      other.group == group &&
       _listEquals(other.sets, sets);
 
   @override
@@ -224,6 +233,17 @@ class Workout extends NewWorkout {
       );
 
   final String id;
+
+  Workout withExercises(List<WorkoutExercise> exercises) => Workout(
+        id: id,
+        routineId: routineId,
+        name: name,
+        date: date,
+        startedAt: startedAt,
+        finishedAt: finishedAt,
+        exercises: exercises,
+        rpe: rpe,
+      );
 
   Workout withRpe(int rpe) => Workout(
         id: id,

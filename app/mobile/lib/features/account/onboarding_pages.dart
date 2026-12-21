@@ -19,6 +19,7 @@ import '../../core/suggestions/reason.dart';
 import '../../core/suggestions/weekly_plan.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
+import '../strength/strength_home_page.dart';
 
 const _termsVersion = '1.0';
 
@@ -328,6 +329,7 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
     final ok = await runGuarded(context, () async => created = await ref.read(strengthActionsProvider).acceptWeeklyPlan(plan));
     if (!mounted) return;
     setState(() => _saving = false);
+    if (ok) ref.read(localFlagProvider(UiFlag.weeklyPlanCardHidden).notifier).set(false);
     if (ok) showToast(context, created > 0 ? 'Plan listo: $created rutinas de fuerza creadas' : 'Plan listo');
   }
 
@@ -364,9 +366,27 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Tu plan semanal')),
       bottomNavigationBar: BottomActions(children: [
-        if (isCurrent)
-          FilledButton(onPressed: () => context.go('/fuerza'), child: const Text('Empezar'))
-        else ...[
+        if (isCurrent) ...[
+          FilledButton(onPressed: () => context.go('/fuerza'), child: const Text('Empezar')),
+          Row(children: [
+            if (ref.watch(localFlagProvider(UiFlag.weeklyPlanCardHidden)))
+              Expanded(
+                child: TextButton(
+                  onPressed: () => ref.read(localFlagProvider(UiFlag.weeklyPlanCardHidden).notifier).set(false),
+                  child: const Text('Mostrar en Fuerza'),
+                ),
+              ),
+            if (saved != null)
+              Expanded(
+                child: TextButton(
+                  onPressed: () async {
+                    if (await confirmDeclineWeeklyPlan(context, ref, saved) && context.mounted) context.go('/fuerza');
+                  },
+                  child: Text('Dejar el plan sugerido', style: TextStyle(color: c.danger)),
+                ),
+              ),
+          ]),
+        ] else ...[
           FilledButton(onPressed: _saving ? null : () => _accept(plan), child: Text(saved == null ? 'Aceptar el plan' : 'Reemplazar mi plan')),
           Row(children: [
             Expanded(child: OutlinedButton(onPressed: () => context.push('/bienvenida/cuestionario'), child: const Text('Mis respuestas'))),

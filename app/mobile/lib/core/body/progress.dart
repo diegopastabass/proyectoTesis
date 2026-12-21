@@ -32,8 +32,20 @@ class WeightEntry {
   final double kg;
 }
 
+/// La meta de perder o ganar ya se cumplió con el último peso (o se pasó de largo).
+/// Mantener no se "cumple": es sostener un rango.
+bool goalReached(BodyGoal? goal, double? currentKg) {
+  final target = goal?.targetKg;
+  if (goal == null || target == null || currentKg == null) return false;
+  return switch (goal.type) {
+    GoalType.lose => currentKg <= target,
+    GoalType.gain => currentKg >= target,
+    GoalType.maintain => false,
+  };
+}
+
 class ProgressStats {
-  const ProgressStats({this.start, this.current, this.change, this.remaining, this.percent, this.ratePerWeek, this.eta});
+  const ProgressStats({this.start, this.current, this.change, this.remaining, this.percent, this.ratePerWeek, this.eta, this.reached = false});
 
   final WeightEntry? start;
   final WeightEntry? current;
@@ -52,6 +64,9 @@ class ProgressStats {
 
   /// Fecha estimada para alcanzar la meta con la tendencia actual.
   final String? eta;
+
+  /// Ya se llegó a la meta de perder o ganar (ver [goalReached]).
+  final bool reached;
 }
 
 const _trendWindowDays = 28;
@@ -100,8 +115,9 @@ ProgressStats progressStats(List<WeightEntry> entries, BodyGoal? goal) {
     percent = total == 0 ? 100 : (((current.kg - start.kg) / total) * 100).clamp(0, 100).toDouble();
   }
 
+  final reached = goalReached(goal, current?.kg);
   String? eta;
-  if (remaining != null && slope != null && current != null && remaining.abs() >= 0.1 && _sign(slope) == _sign(remaining)) {
+  if (!reached && remaining != null && slope != null && current != null && remaining.abs() >= 0.1 && _sign(slope) == _sign(remaining)) {
     final days = (remaining / slope).ceil();
     if (days > 0 && days < 365 * 3) eta = addDays(current.date, days);
   }
@@ -114,5 +130,6 @@ ProgressStats progressStats(List<WeightEntry> entries, BodyGoal? goal) {
     percent: percent == null ? null : jsRound(percent),
     ratePerWeek: ratePerWeek,
     eta: eta,
+    reached: reached,
   );
 }

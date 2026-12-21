@@ -59,7 +59,27 @@ class ExerciseBlock extends StatelessWidget {
     this.highlight,
     this.unit = WeightUnit.kg,
     this.onUnitChange,
+    this.userNote,
+    this.onEditNote,
+    this.onAddWarmup,
+    this.groupLabel,
+    this.onJoinNext,
+    this.onLeaveGroup,
   });
+
+  /// Nota propia del ejercicio ("asiento en 4"); se edita con [onEditNote].
+  final String? userNote;
+  final VoidCallback? onEditNote;
+
+  /// Agrega series de calentamiento hacia el peso de trabajo.
+  final VoidCallback? onAddWarmup;
+
+  /// "A1", "A2"… si está en una superserie.
+  final String? groupLabel;
+
+  /// Une con el ejercicio siguiente en una superserie / lo saca de la suya.
+  final VoidCallback? onJoinNext;
+  final VoidCallback? onLeaveGroup;
 
   final int index;
   final int total;
@@ -109,11 +129,24 @@ class ExerciseBlock extends StatelessWidget {
     final c = context.colors;
     final done = rows.where((r) => r.done == true).length;
     final muscles = exercise != null && exercise!.primary.isNotEmpty ? ' · ${exercise!.primary.map(muscleLabel).join(', ')}' : '';
+    final userText = userNote?.trim() ?? '';
     return AppCard(
+      borderColor: groupLabel != null ? c.primary.withValues(alpha: 0.6) : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
           child: Row(children: [
+            if (groupLabel != null) ...[
+              Tooltip(
+                message: 'Superserie: se hace seguido de los otros ejercicios del grupo; el descanso va al terminar la vuelta',
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(color: c.primarySoft, borderRadius: BorderRadius.circular(6)),
+                  child: Text(groupLabel!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.primary)),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             Expanded(
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
@@ -143,9 +176,17 @@ class ExerciseBlock extends StatelessWidget {
                 'down' => onMove(1),
                 'unit' => onUnitChange?.call(unit.other),
                 'plates' => showPlateCalculator(context, unit: unit, initial: _plateStart),
+                'note' => onEditNote?.call(),
+                'warmup' => onAddWarmup?.call(),
+                'join' => onJoinNext?.call(),
+                'leave' => onLeaveGroup?.call(),
                 _ => onRemove(),
               },
               itemBuilder: (_) => [
+                if (onEditNote != null) PopupMenuItem(value: 'note', child: Text(userText.isEmpty ? 'Agregar nota' : 'Editar nota')),
+                if (onAddWarmup != null) const PopupMenuItem(value: 'warmup', child: Text('Agregar calentamiento')),
+                if (onLeaveGroup != null && groupLabel != null) const PopupMenuItem(value: 'leave', child: Text('Quitar de la superserie')),
+                if (onJoinNext != null && index < total - 1) const PopupMenuItem(value: 'join', child: Text('Superserie con el siguiente')),
                 if (onUnitChange != null) PopupMenuItem(value: 'unit', child: Text('Anotar en ${unit.other.plural} (${unit.other.symbol})')),
                 if (usesPlates(exercise?.equipment)) const PopupMenuItem(value: 'plates', child: Text('Calcular discos')),
                 PopupMenuItem(value: 'up', enabled: index > 0, child: const Text('Subir')),
@@ -155,6 +196,20 @@ class ExerciseBlock extends StatelessWidget {
             ),
           ]),
         ),
+        if (userText.isNotEmpty)
+          InkWell(
+            onTap: onEditNote,
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(color: c.warning.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.sticky_note_2_outlined, size: 16, color: c.warning),
+                const SizedBox(width: 8),
+                Expanded(child: Text(userText, style: TextStyle(fontSize: 12, color: c.fgStrong, height: 1.3))),
+              ]),
+            ),
+          ),
         if (highlight != null)
           Container(
             margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),

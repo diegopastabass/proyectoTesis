@@ -51,7 +51,7 @@ class _DayTargetsPageState extends ConsumerState<DayTargetsPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final base = ref.watch(goalsProvider).value ?? defaultGoals;
+    final base = ref.watch(dayGoalsProvider(todayKey())) ?? defaultGoals;
     final goals = _adjusted(base, _training);
     final totals = sumMacros((ref.watch(dayEntriesProvider(todayKey())).value ?? const <DiaryEntry>[]).map((e) => e.macros));
     final score = dailyScore(totals, goals);

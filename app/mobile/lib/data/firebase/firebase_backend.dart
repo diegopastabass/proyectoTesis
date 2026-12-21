@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/activity/calendar.dart';
 import '../../core/activity/streak.dart';
 import '../../core/body/energy.dart';
+import '../../core/body/measurements.dart';
 import '../../core/body/progress.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/common/date.dart';
@@ -226,6 +227,8 @@ class FirestoreDiaryRepository implements DiaryRepository {
                 macros: Macros.fromMap(d.data()['macros']),
                 meal: MealSlot.values.where((m) => m.name == d.data()['meal']).firstOrNull ?? MealSlot.snack,
                 rawInput: d.data()['rawInput'] as String?,
+                source: EntrySource.from(d.data()['source']),
+                activityId: d.data()['activityId'] as String?,
                 // Mientras la escritura está pendiente, el servidor aún no fija la hora.
                 createdAt: _millis(d.data()['createdAt']),
               ),
@@ -267,6 +270,33 @@ class FirestoreDiaryRepository implements DiaryRepository {
       ..set(
         _day(uid, date),
         {'entries': FieldValue.increment(-1), 'kcal': FieldValue.increment(-entry.macros.kcal), 'updatedAt': FieldValue.serverTimestamp()},
+        SetOptions(merge: true),
+      );
+    await _sent(batch.commit());
+  }
+
+  @override
+  Stream<double> watchWater(String uid, String date) => _day(uid, date).snapshots().map((s) => (s.data()?['waterMl'] as num?)?.toDouble() ?? 0);
+
+  @override
+  Future<void> addWater(String uid, String date, double ml) async {
+    final day = _day(uid, date);
+    if (ml < 0) {
+      // Restar sin pasar de cero: se lee lo que hay (de la copia local si no hay red).
+      final current = ((await day.get()).data()?['waterMl'] as num?)?.toDouble() ?? 0;
+      ml = -(current < -ml ? current : -ml);
+      if (ml == 0) return;
+    }
+    await _sent(day.set({'waterMl': FieldValue.increment(ml)}, SetOptions(merge: true)));
+  }
+
+  @override
+  Future<void> restoreEntry(String uid, String date, DiaryEntry entry) async {
+    final batch = _db.batch()
+      ..set(_entries(uid, date).doc(entry.id), {...entry.toMap(), 'position': 0, 'createdAt': Timestamp.fromMillisecondsSinceEpoch(entry.createdAt)})
+      ..set(
+        _day(uid, date),
+        {'entries': FieldValue.increment(1), 'kcal': FieldValue.increment(entry.macros.kcal), 'updatedAt': FieldValue.serverTimestamp()},
         SetOptions(merge: true),
       );
     await _sent(batch.commit());
@@ -354,6 +384,20 @@ class FirestoreProfileRepository implements ProfileRepository {
   Future<void> saveWeight(String uid, WeightEntry entry) =>
       _sent(_weights(uid).doc(entry.date).set({'kg': entry.kg, 'updatedAt': FieldValue.serverTimestamp()}));
 
+  CollectionReference<Map<String, dynamic>> _measurements(String uid) => _user(uid).collection('measurements');
+
+  @override
+  Stream<List<MeasurementEntry>> watchMeasurements(String uid) => _measurements(uid)
+      .snapshots()
+      .map((s) => [for (final d in s.docs) MeasurementEntry.fromMap(d.id, d.data())]..sort((a, b) => a.date.compareTo(b.date)));
+
+  @override
+  Future<void> saveMeasurement(String uid, MeasurementEntry entry) =>
+      _sent(_measurements(uid).doc(entry.date).set({...entry.toMap(), 'updatedAt': FieldValue.serverTimestamp()}));
+
+  @override
+  Future<void> deleteMeasurement(String uid, String date) => _sent(_measurements(uid).doc(date).delete());
+
   @override
   Future<void> deleteWeight(String uid, String date) => _sent(_weights(uid).doc(date).delete());
 
@@ -427,6 +471,7 @@ class FirestoreStrengthRepository implements StrengthRepository {
             sets: setsFrom(e['sets']),
             restSec: restFrom(e['restSec']),
             unit: WeightUnit.from(e['unit']),
+            group: e['group'] as String?,
           ),
       ];
 
@@ -443,6 +488,7 @@ class FirestoreStrengthRepository implements StrengthRepository {
                   sets: setsFrom(e['sets']),
                   restSec: restFrom(e['restSec']),
                   unit: WeightUnit.tryParse(e['unit']),
+                  group: e['group'] as String?,
                 ),
             ],
             updatedAt: d.data()['updatedAt'] is Timestamp ? (d.data()['updatedAt'] as Timestamp).millisecondsSinceEpoch : 0,
@@ -491,7 +537,28 @@ class FirestoreStrengthRepository implements StrengthRepository {
   Future<void> deleteWorkout(String uid, String id) => _sent(_col(uid, 'workouts').doc(id).delete());
 
   @override
+  Future<void> restoreWorkout(String uid, Workout workout) =>
+      _sent(_col(uid, 'workouts').doc(workout.id).set({...workout.toMap(), 'createdAt': FieldValue.serverTimestamp()}));
+
+  @override
   Future<void> setWorkoutRpe(String uid, String id, int rpe) => _sent(_col(uid, 'workouts').doc(id).update({'rpe': rpe}));
+
+  @override
+  Future<void> setWorkoutExercises(String uid, String id, List<WorkoutExercise> exercises) =>
+      _sent(_col(uid, 'workouts').doc(id).update({'exercises': exercises.map((e) => e.toMap()).toList()}));
+
+  DocumentReference<Map<String, dynamic>> _userDoc(String uid) => _db.collection('users').doc(uid);
+
+  @override
+  Stream<Map<String, String>> watchExerciseNotes(String uid) => _userDoc(uid).snapshots().map((s) {
+        final raw = s.data()?['exerciseNotes'];
+        return raw is Map ? {for (final e in raw.entries) if (e.value is String) e.key as String: e.value as String} : const <String, String>{};
+      });
+
+  @override
+  Future<void> saveExerciseNote(String uid, String exerciseId, String note) => _sent(_userDoc(uid).set({
+        'exerciseNotes': {exerciseId: note.trim().isEmpty ? FieldValue.delete() : note.trim()},
+      }, SetOptions(merge: true)));
 
   @override
   Stream<List<Exercise>> watchCustomExercises(String uid) => _col(uid, 'exercises').snapshots().map((s) => [
@@ -549,11 +616,15 @@ class FirestoreCardioRepository implements CardioRepository {
 
   @override
   Future<({CardioActivity activity, CardioTrack track})?> loadActivity(String uid, String id) async {
-    final doc = await _col(uid).doc(id).get();
+    // Del servidor: sin red, la copia local tiene el resumen (quedó al leer el
+    // índice) pero no la ruta, y se guardaría como bajada con la ruta vacía. Si
+    // falla, se reintenta en el próximo respaldo.
+    const server = GetOptions(source: Source.server);
+    final doc = await _col(uid).doc(id).get(server);
     final data = doc.data();
     if (data == null) return null;
     final activity = CardioActivity.fromMap(id, data).copyWith(syncState: SyncState.synced);
-    final chunks = (await _track(uid, id).get()).docs.toList()..sort((a, b) => int.parse(a.id).compareTo(int.parse(b.id)));
+    final chunks = (await _track(uid, id).get(server)).docs.toList()..sort((a, b) => int.parse(a.id).compareTo(int.parse(b.id)));
     return (activity: activity, track: trackFromChunks([for (final c in chunks) c.data()], activity.startedAt));
   }
 

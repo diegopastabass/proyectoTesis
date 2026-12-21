@@ -1,4 +1,5 @@
 import '../../core/activity/reminders.dart';
+import '../../core/cardio/fueling.dart';
 import '../capability.dart';
 
 /// Notificaciones locales (programadas en el teléfono, sin servidor).
@@ -13,6 +14,12 @@ abstract interface class NotificationService {
 
   /// Aviso de fin del descanso entre series (hay uno a la vez); null lo cancela.
   Future<void> scheduleRestEnd(DateTime? at);
+
+  /// Avisos de comer durante la ruta (reemplaza los anteriores; vacío los cancela).
+  Future<void> scheduleFuel(List<FuelNotice> notices);
+
+  /// Botones tocados en los avisos de comer desde la última vez (se vacían al leerlos).
+  Future<List<FuelAction>> drainFuelActions();
 
   /// Ruta del aviso con que se abrió la app, si se abrió así.
   Future<String?> launchRoute();
@@ -36,6 +43,12 @@ class UnavailableNotificationService implements NotificationService {
 
   @override
   Future<void> scheduleRestEnd(DateTime? at) async {}
+
+  @override
+  Future<void> scheduleFuel(List<FuelNotice> notices) async {}
+
+  @override
+  Future<List<FuelAction>> drainFuelActions() async => const [];
 
   @override
   Future<String?> launchRoute() async => null;

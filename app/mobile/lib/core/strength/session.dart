@@ -73,7 +73,14 @@ class DraftSet {
 }
 
 class DraftExercise {
-  const DraftExercise({required this.key, required this.exerciseId, required this.sets, this.restSec = defaultRestSec, this.unit = WeightUnit.kg});
+  const DraftExercise({
+    required this.key,
+    required this.exerciseId,
+    required this.sets,
+    this.restSec = defaultRestSec,
+    this.unit = WeightUnit.kg,
+    this.group,
+  });
 
   factory DraftExercise.fromJson(Map<String, dynamic> j) => DraftExercise(
         key: j['key'] as String? ?? newKey(),
@@ -81,7 +88,11 @@ class DraftExercise {
         sets: [for (final s in j['sets'] as List? ?? const []) DraftSet.fromJson((s as Map).cast<String, dynamic>())],
         restSec: restFrom(j['restSec']) ?? defaultRestSec,
         unit: WeightUnit.from(j['unit']),
+        group: j['group'] as String?,
       );
+
+  /// Superserie (ver [RoutineExercise.group]). null = ejercicio suelto.
+  final String? group;
 
   final String key;
   final String exerciseId;
@@ -93,14 +104,22 @@ class DraftExercise {
   /// Unidad en que se escriben los pesos de este ejercicio (la de la máquina).
   final WeightUnit unit;
 
-  DraftExercise withSets(List<DraftSet> sets) => DraftExercise(key: key, exerciseId: exerciseId, sets: sets, restSec: restSec, unit: unit);
+  DraftExercise withSets(List<DraftSet> sets) => DraftExercise(key: key, exerciseId: exerciseId, sets: sets, restSec: restSec, unit: unit, group: group);
 
-  DraftExercise withRest(int restSec) => DraftExercise(key: key, exerciseId: exerciseId, sets: sets, restSec: restSec, unit: unit);
+  DraftExercise withRest(int restSec) => DraftExercise(key: key, exerciseId: exerciseId, sets: sets, restSec: restSec, unit: unit, group: group);
 
-  DraftExercise withUnit(WeightUnit unit) => DraftExercise(key: key, exerciseId: exerciseId, sets: sets, restSec: restSec, unit: unit);
+  DraftExercise withUnit(WeightUnit unit) => DraftExercise(key: key, exerciseId: exerciseId, sets: sets, restSec: restSec, unit: unit, group: group);
 
-  Map<String, dynamic> toJson() =>
-      {'key': key, 'exerciseId': exerciseId, 'sets': sets.map((s) => s.toJson()).toList(), 'restSec': restSec, 'unit': unit.name};
+  DraftExercise withGroup(String? group) => DraftExercise(key: key, exerciseId: exerciseId, sets: sets, restSec: restSec, unit: unit, group: group);
+
+  Map<String, dynamic> toJson() => {
+        'key': key,
+        'exerciseId': exerciseId,
+        'sets': sets.map((s) => s.toJson()).toList(),
+        'restSec': restSec,
+        'unit': unit.name,
+        'group': ?group,
+      };
 }
 
 /// Descanso en curso: termina en `endsAt` (ms) y dura `seconds` en total (para la
@@ -200,6 +219,7 @@ ActiveWorkout workoutFromRoutine(Routine routine, int now, {WeightUnit Function(
             sets: [for (final s in e.sets) _draftSet(s.type, s.kg, s.reps, s.repsMax)],
             restSec: e.restSec ?? defaultRestSec,
             unit: e.unit ?? unitFor?.call(e.exerciseId) ?? WeightUnit.kg,
+            group: e.group,
           ),
       ],
     );
@@ -378,7 +398,7 @@ NewWorkout finishWorkout(ActiveWorkout w, int now, String Function(String exerci
         StrengthSet(type: s.type, kg: switch (parseAmount(s.kg)) { final v? => toKg(v, e.unit), null => null }, reps: parseAmount(s.reps)),
     ].where((s) => (s.reps ?? 0) > 0).toList();
     if (sets.isNotEmpty) {
-      exercises.add(WorkoutExercise(exerciseId: e.exerciseId, name: nameOf(e.exerciseId), sets: sets, restSec: e.restSec, unit: e.unit));
+      exercises.add(WorkoutExercise(exerciseId: e.exerciseId, name: nameOf(e.exerciseId), sets: sets, restSec: e.restSec, unit: e.unit, group: e.group));
     }
   }
   return NewWorkout(
@@ -399,7 +419,12 @@ List<RoutineExercise> routineExercisesFrom(Workout w, [Routine? routine]) {
   final before = {for (final e in routine?.exercises ?? const <RoutineExercise>[]) e.exerciseId: e.sets};
   return [
     for (final e in w.exercises)
-      RoutineExercise(exerciseId: e.exerciseId, restSec: e.restSec ?? routine?.exercises.where((x) => x.exerciseId == e.exerciseId).firstOrNull?.restSec, unit: e.unit, sets: [
+      RoutineExercise(
+          exerciseId: e.exerciseId,
+          restSec: e.restSec ?? routine?.exercises.where((x) => x.exerciseId == e.exerciseId).firstOrNull?.restSec,
+          unit: e.unit,
+          group: e.group,
+          sets: [
         for (var i = 0; i < e.sets.length; i++)
           () {
             final s = e.sets[i];

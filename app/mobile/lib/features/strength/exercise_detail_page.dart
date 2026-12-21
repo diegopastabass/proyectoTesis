@@ -16,6 +16,8 @@ import '../../ui/format.dart';
 import '../../ui/trend_chart.dart';
 import '../../ui/widgets.dart';
 import 'exercise_widgets.dart';
+import 'exercise_note_sheet.dart';
+import 'unit_history_widgets.dart';
 import '../../data/ai/ai_service.dart';
 
 enum _Metric {
@@ -91,6 +93,25 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
 
     return PageBody(children: [
       PageHeader(title: widget.name, onBack: () => context.canPop() ? context.pop() : context.go('/fuerza/ejercicios')),
+      UnitIssuesBanner(exerciseId: widget.id),
+      () {
+        final note = ref.watch(exerciseNotesProvider).value?[widget.id] ?? '';
+        return AppCard(
+          onTap: () => editExerciseNote(context, ref, exerciseId: widget.id, name: widget.name),
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            Icon(Icons.sticky_note_2_outlined, size: 18, color: note.isEmpty ? c.muted : c.warning),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                note.isEmpty ? 'Agregar una nota (ajuste de la máquina, agarre…)' : note,
+                style: TextStyle(fontSize: 13, color: note.isEmpty ? c.muted : c.fgStrong, height: 1.3),
+              ),
+            ),
+            Icon(Icons.edit_outlined, size: 16, color: c.faint),
+          ]),
+        );
+      }(),
       if (exercise != null)
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (!exercise.custom) ...[ExerciseAnimation(exercise), const SizedBox(height: 10)],
@@ -199,6 +220,8 @@ class _InstructionsState extends ConsumerState<_Instructions> {
     final steps = ref.read(lookupProvider).exerciseInstructions(widget.id);
     final ai = ref.read(aiServiceProvider);
     final store = ref.read(localStoreProvider);
+    // Se lee antes de esperar: tras la descarga la pantalla puede estar cerrada.
+    final nameEn = ref.read(exercisesProvider).value?.byId[widget.id]?.nameEn;
     setState(() {
       _steps = steps;
       _spanish = ai.mode == AiMode.off
@@ -207,7 +230,7 @@ class _InstructionsState extends ConsumerState<_Instructions> {
               if (en.isEmpty) return en;
               final cached = store.translatedSteps(widget.id);
               if (cached != null) return cached;
-              final name = ref.read(exercisesProvider).value?.byId[widget.id]?.nameEn ?? widget.id.replaceAll('_', ' ');
+              final name = nameEn ?? widget.id.replaceAll('_', ' ');
               final es = await ai.translateSteps(name, en);
               // El ejemplo del modo demostración no se guarda como traducción.
               if (ai.mode == AiMode.gemini) await store.setTranslatedSteps(widget.id, es);

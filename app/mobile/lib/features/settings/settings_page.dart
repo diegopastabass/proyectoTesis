@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/cardio_providers.dart';
 import '../../app/providers.dart';
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
@@ -134,6 +135,27 @@ class SettingsPage extends ConsumerWidget {
           'Unidad para los ejercicios nuevos y los totales de Fuerza. Si una máquina está en la otra unidad, cámbiala en el '
           'menú del ejercicio (⋮) durante el entrenamiento: la app la recuerda para la próxima vez. Todo se guarda en kg, '
           'así que cambiar de unidad no altera tu historial.',
+          style: TextStyle(fontSize: 11, color: c.faint, height: 1.4),
+        ),
+        const SectionTitle('Rutas'),
+        CardList(children: [
+          SwitchListTile.adaptive(
+            value: ref.watch(routeBonusEnabledProvider),
+            onChanged: (on) => ref.read(routeBonusEnabledProvider.notifier).set(on),
+            secondary: Icon(Icons.bolt, color: c.primary),
+            title: Text('Sumar las rutas a la meta del día', style: TextStyle(fontSize: 14, color: c.fgStrong)),
+            subtitle: Text('El gasto de cada ruta sube tus calorías y carbohidratos de ese día', style: TextStyle(fontSize: 12, color: c.muted)),
+          ),
+          SwitchListTile.adaptive(
+            value: ref.watch(routeLiveActivityEnabledProvider),
+            onChanged: (on) => ref.read(routeLiveActivityEnabledProvider.notifier).set(on),
+            secondary: Icon(Icons.lock_clock, color: c.primary),
+            title: Text('Ruta en la pantalla bloqueada', style: TextStyle(fontSize: 14, color: c.fgStrong)),
+            subtitle: Text('Tiempo, distancia y cuándo comer, también en la isla dinámica', style: TextStyle(fontSize: 12, color: c.muted)),
+          ),
+        ]),
+        Text(
+          'Si sumas las rutas, elige tu nivel de actividad en Perfil corporal sin contarlas, para no sumar dos veces el mismo gasto.',
           style: TextStyle(fontSize: 11, color: c.faint, height: 1.4),
         ),
         const SectionTitle('Asistente de IA'),

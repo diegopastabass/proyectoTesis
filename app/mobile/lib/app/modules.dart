@@ -67,6 +67,7 @@ const modules = [
       Section('/fuerza/historial', Icons.history, 'Historial'),
       Section('/fuerza/progreso', Icons.show_chart, 'Progreso'),
       Section('/fuerza/ejercicios', Icons.library_books_outlined, 'Ejercicios'),
+      Section('/fuerza/carga', Icons.bolt, 'Carga'),
     ],
   ),
   AppModule(
@@ -79,6 +80,7 @@ const modules = [
     sections: [
       Section('/cardio', Icons.radio_button_checked, 'Grabar', exact: true),
       Section('/cardio/historial', Icons.history, 'Historial'),
+      Section('/cardio/carga', Icons.bolt, 'Carga'),
     ],
   ),
   AppModule(

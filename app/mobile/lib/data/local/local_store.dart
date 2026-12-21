@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/activity/reminders.dart';
+import '../../core/nutrition/quick_foods.dart';
 import '../../core/strength/session.dart';
 
 /// Datos que viven solo en el dispositivo: la sesión de fuerza en curso, los
@@ -33,6 +34,33 @@ class LocalStore {
     }
   }
 
+  List<QuickFood> _quickFoods(String key) {
+    final raw = _prefs.getString(key);
+    if (raw == null) return const [];
+    try {
+      return [for (final e in jsonDecode(raw) as List) QuickFood.fromJson((e as Map).cast<String, dynamic>())];
+    } on Object {
+      return const [];
+    }
+  }
+
+  /// Alimentos registrados hace poco (para agregarlos de un toque).
+  List<QuickFood> recentFoods(String uid) => _quickFoods('comidas-recientes:$uid');
+
+  Future<void> setRecentFoods(String uid, List<QuickFood> list) => _prefs.setString('comidas-recientes:$uid', jsonEncode([for (final q in list) q.toJson()]));
+
+  /// Alimentos marcados como favoritos.
+  List<QuickFood> favoriteFoods(String uid) => _quickFoods('comidas-favoritas:$uid');
+
+  Future<void> setFavoriteFoods(String uid, List<QuickFood> list) => _prefs.setString('comidas-favoritas:$uid', jsonEncode([for (final q in list) q.toJson()]));
+
+  /// Ejercicios de sesiones guardadas que el usuario revisó y dio por bien
+  /// anotados (ver `findHistoricUnitIssues`): no se vuelven a sugerir.
+  Set<String> reviewedUnitIssues(String uid) => {...?_prefs.getStringList('unidades-revisadas:$uid')};
+
+  Future<void> addReviewedUnitIssues(String uid, Iterable<String> ids) =>
+      _prefs.setStringList('unidades-revisadas:$uid', {...reviewedUnitIssues(uid), ...ids}.toList());
+
   /// Si ya se mostró la hoja de permisos de Apple Salud (iOS no dice si se aceptó).
   bool get healthRequested => _prefs.getBool('health-requested') ?? false;
 
@@ -57,6 +85,24 @@ class LocalStore {
   Future<void> setReminders(ReminderSettings r) => _prefs.setString('reminders', jsonEncode(r.toJson()));
 
   /// Última disciplina de cardio usada (se propone al abrir el módulo).
+  /// Marcas simples del teléfono (avisos vistos, tarjetas ocultas…).
+  bool flag(String key) => _prefs.getBool('flag:$key') ?? false;
+
+  Future<void> setFlag(String key, bool value) => _prefs.setBool('flag:$key', value);
+
+  bool? get routeLiveActivity => _prefs.getBool('route-live-activity');
+
+  Future<void> setRouteLiveActivity(bool on) => _prefs.setBool('route-live-activity', on);
+
+  bool? get routeBonus => _prefs.getBool('route-bonus');
+
+  Future<void> setRouteBonus(bool on) => _prefs.setBool('route-bonus', on);
+
+  /// Alimentación en ruta por disciplina: activada y último plan elegido (JSON).
+  String? fuelPrefs(String discipline) => _prefs.getString('fuel:$discipline');
+
+  Future<void> setFuelPrefs(String discipline, String json) => _prefs.setString('fuel:$discipline', json);
+
   String? get cardioDiscipline => _prefs.getString('cardio-discipline');
 
   Future<void> setCardioDiscipline(String name) => _prefs.setString('cardio-discipline', name);
@@ -79,6 +125,11 @@ class LocalStore {
   }
 
   Future<void> setTranslatedSteps(String exerciseId, List<String> steps) => _prefs.setStringList('instrucciones-es:$exerciseId', steps);
+
+  /// Meta diaria de agua (ml).
+  int? get waterGoal => _prefs.getInt('water-goal');
+
+  Future<void> setWaterGoal(int ml) => _prefs.setInt('water-goal', ml);
 
   /// Meta diaria de pasos.
   int? get stepsGoal => _prefs.getInt('steps-goal');

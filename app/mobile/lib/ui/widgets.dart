@@ -604,20 +604,57 @@ class NumberField extends StatelessWidget {
 }
 
 /// Aviso breve flotante, como cápsula sobre la barra inferior.
-void showToast(BuildContext context, String message, {bool error = false}) {
+void showToast(BuildContext context, String message, {bool error = false, IconData? icon}) {
   final c = context.colors;
   if (error) HapticFeedback.heavyImpact();
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Row(children: [
-        Icon(error ? Icons.error_outline : Icons.check_circle, size: 20, color: error ? c.onPrimary : c.primary),
+        Icon(icon ?? (error ? Icons.error_outline : Icons.check_circle), size: 20, color: error ? c.onPrimary : (icon != null ? c.warning : c.primary)),
         const SizedBox(width: 10),
         Expanded(child: Text(message, style: TextStyle(color: error ? c.onPrimary : c.fgStrong))),
       ]),
       backgroundColor: error ? c.danger : c.surface2,
       duration: const Duration(seconds: 3),
     ));
+}
+
+/// Aviso con "Deshacer": la acción ya se hizo y se puede revertir durante unos
+/// segundos. Más rápido que preguntar antes (sobre todo con una mano en el
+/// gimnasio) y protege igual de un toque accidental.
+void showUndo(BuildContext context, String message, VoidCallback onUndo, {IconData icon = Icons.delete_outline}) =>
+    showUndoOn(ScaffoldMessenger.of(context), context.colors, message, onUndo, icon: icon);
+
+/// Como [showUndo], con el aviso y los colores tomados antes: sirve cuando la
+/// pantalla que hizo la acción ya se cerró (por ejemplo, al borrar desde un editor).
+void showUndoOn(ScaffoldMessengerState messenger, AppColors c, String message, VoidCallback onUndo, {IconData icon = Icons.delete_outline}) {
+  HapticFeedback.lightImpact();
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Row(children: [
+        Icon(icon, size: 20, color: c.muted),
+        const SizedBox(width: 10),
+        Expanded(child: Text(message, style: TextStyle(color: c.fgStrong))),
+      ]),
+      backgroundColor: c.surface2,
+      duration: const Duration(seconds: 5),
+      // Sin esto, el aviso con acción no se cierra solo cuando VoiceOver está activo.
+      persist: false,
+      action: SnackBarAction(label: 'Deshacer', textColor: c.primary, onPressed: onUndo),
+    ));
+}
+
+/// Botón de un diálogo adaptable (acción nativa en iOS).
+Widget adaptiveDialogAction(BuildContext context, String text, VoidCallback onPressed, {bool primary = false}) {
+  final c = context.colors;
+  return Theme.of(context).platform == TargetPlatform.iOS
+      ? CupertinoDialogAction(isDefaultAction: primary, onPressed: onPressed, child: Text(text))
+      : TextButton(
+          onPressed: onPressed,
+          child: Text(text, style: TextStyle(color: primary ? c.primary : c.muted, fontWeight: FontWeight.w600)),
+        );
 }
 
 /// Diálogo de confirmación (alerta nativa en iOS); devuelve true si el usuario acepta.

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/activity/reminders.dart';
+import '../platform/home_widget/home_widget_service.dart';
 import '../platform/platform_providers.dart';
+import 'cardio_providers.dart';
 import 'providers.dart';
 import 'router.dart';
 
@@ -24,6 +26,8 @@ class NotificationHost extends ConsumerStatefulWidget {
 class _NotificationHostState extends ConsumerState<NotificationHost> {
   StreamSubscription<String>? _taps;
   ProviderSubscription<List<PlannedReminder>?>? _plan;
+  ProviderSubscription<HomeWidgetData?>? _widget;
+  Timer? _widgetDebounce;
   late final AppLifecycleListener _lifecycle;
   Timer? _debounce;
 
@@ -37,9 +41,21 @@ class _NotificationHostState extends ConsumerState<NotificationHost> {
     }).ignore();
     _lifecycle = AppLifecycleListener(onResume: () {
       ref.read(reminderClockProvider.notifier).tick();
+      // Los permisos pudieron cambiar en Ajustes mientras la app no estaba a la vista.
       ref.invalidate(notificationStatusProvider);
+      ref.invalidate(locationStatusProvider);
+      ref.invalidate(healthStatusProvider);
     });
+    // Si iOS cerró la app a mitad de una grabación de cardio, el GPS se retoma al
+    // abrirla, aunque no se entre a Cardio.
+    ref.read(recordingProvider);
     _plan = ref.listenManual(reminderPlanProvider, (_, plan) => _schedule(plan), fireImmediately: true);
+    // Widgets de la pantalla de inicio: se actualizan cuando cambia el resumen del día.
+    _widget = ref.listenManual(homeWidgetDataProvider, (before, data) {
+      if (data == null || data == before) return;
+      _widgetDebounce?.cancel();
+      _widgetDebounce = Timer(const Duration(seconds: 1), () => ref.read(homeWidgetServiceProvider).update(data));
+    }, fireImmediately: true);
   }
 
   void _open(String route) {
@@ -58,8 +74,10 @@ class _NotificationHostState extends ConsumerState<NotificationHost> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _widgetDebounce?.cancel();
     _taps?.cancel();
     _plan?.close();
+    _widget?.close();
     _lifecycle.dispose();
     super.dispose();
   }

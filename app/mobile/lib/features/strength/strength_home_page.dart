@@ -15,10 +15,10 @@ import '../../data/ai/ai_service.dart';
 import '../../core/suggestions/weekly_plan.dart';
 import '../load/load_pages.dart';
 import '../../ui/format.dart';
-import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
 import 'active_workout_pill.dart';
 import 'programs_page.dart';
+import 'routine_list.dart';
 
 const _weekDays = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -35,6 +35,112 @@ Future<void> startWorkout(BuildContext context, WidgetRef ref, [Routine? routine
       ? workoutFromRoutine(routine, now, unitFor: (id) => unitForExercise(id, workouts, fallback: preferred))
       : emptyWorkout(now));
   if (context.mounted) context.push('/fuerza/entrenar');
+}
+
+/// Deja el plan semanal sugerido, tras confirmar. Devuelve true si se quitó.
+Future<bool> confirmDeclineWeeklyPlan(BuildContext context, WidgetRef ref, WeeklyPlan plan) async {
+  if (!await confirm(
+    context,
+    'Se quita el plan semanal sugerido${plan.programId != null ? ' y su programa de fuerza' : ''}. Tus rutinas y entrenamientos se conservan.',
+    accept: 'Dejar el plan',
+    destructive: true,
+  )) {
+    return false;
+  }
+  if (!context.mounted) return false;
+  final flags = ref.read(localFlagProvider(UiFlag.strengthSuggestionDismissed).notifier);
+  final ok = await runGuarded(context, () => ref.read(strengthActionsProvider).declineWeeklyPlan(), success: 'Plan sugerido quitado');
+  // Quien lo rechaza ya sabe qué entrenar: no se vuelve a sugerir.
+  if (ok) flags.set(true);
+  return ok;
+}
+
+/// "¿No sabes qué entrenar?" deja de aparecer después de estos entrenamientos.
+const _suggestUntilWorkouts = 10;
+
+/// Botón +: rutina desde cero, contar una sesión con el asistente o tomar un programa.
+Future<void> _showNewRoutine(BuildContext context, WidgetRef ref) {
+  final ai = ref.read(aiServiceProvider).mode != AiMode.off;
+  return showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    showDragHandle: true,
+    builder: (sheet) {
+      final c = sheet.colors;
+      Widget option(IconData icon, String title, String subtitle, String route) => ListTile(
+            leading: GradientIcon(icon, size: 40),
+            title: Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+            subtitle: Text(subtitle, style: TextStyle(fontSize: 12, color: c.muted)),
+            onTap: () {
+              Navigator.pop(sheet);
+              context.push(route);
+            },
+          );
+      return SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          option(Icons.playlist_add, 'Rutina desde cero', 'Eliges los ejercicios y sus series', '/fuerza/rutinas/nueva'),
+          if (ai) option(Icons.auto_awesome, 'Contar mi sesión', 'Escríbela o díctala con tus palabras y el asistente la ordena', '/ia/fuerza'),
+          option(Icons.view_week_outlined, 'Desde un programa', 'Rutinas armadas para 2 a 6 días por semana', '/fuerza/programas'),
+          const SizedBox(height: 8),
+        ]),
+      );
+    },
+  );
+}
+
+/// "¿No sabes qué entrenar?": arriba y destacada solo para quien recién llega;
+/// después, al final y discreta, hasta que la cierre o entrene varias veces.
+class _SuggestCard extends ConsumerWidget {
+  const _SuggestCard({required this.prominent});
+
+  final bool prominent;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final answered = ref.watch(athleteProfileProvider).value != null;
+    void open() => context.push(answered ? '/bienvenida/plan' : '/bienvenida/cuestionario');
+    void dismiss() => ref.read(localFlagProvider(UiFlag.strengthSuggestionDismissed).notifier).set(true);
+    final text = answered ? 'Tu semana sugerida de fuerza y cardio está lista.' : 'Responde 10 preguntas y te armamos una semana de fuerza y cardio.';
+    if (!prominent) {
+      return AppCard(
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        onTap: open,
+        child: Row(children: [
+          Icon(Icons.auto_awesome, size: 20, color: c.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('¿No sabes qué entrenar?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong)),
+              Text(text, style: TextStyle(fontSize: 11, color: c.muted)),
+            ]),
+          ),
+          IconButton(tooltip: 'No mostrar más', onPressed: dismiss, icon: Icon(Icons.close, size: 18, color: c.faint)),
+        ]),
+      );
+    }
+    return AppCard(
+      padding: const EdgeInsets.all(12),
+      onTap: open,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const GradientIcon(Icons.auto_awesome, size: 36),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('¿No sabes qué entrenar?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+              Text(text, style: TextStyle(fontSize: 12, color: c.muted)),
+            ]),
+          ),
+          Icon(Icons.chevron_right, color: c.faint),
+        ]),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(onPressed: dismiss, child: const Text('Ya tengo mis rutinas')),
+        ),
+      ]),
+    );
+  }
 }
 
 class StrengthHomePage extends ConsumerWidget {
@@ -56,10 +162,9 @@ class StrengthHomePage extends ConsumerWidget {
       final monday = weekStart(today);
       final trainedDays = s.workouts.map((w) => w.date).toSet();
       final streak = weeklyStreak(trainedDays, today);
-      final lastByRoutine = <String, String>{};
-      for (final w in s.workouts) {
-        if (w.routineId != null) lastByRoutine.putIfAbsent(w.routineId!, () => w.date);
-      }
+      final newUser = s.workouts.isEmpty && s.routines.isEmpty;
+      final following = program != null && (plan?.hasProgram ?? false);
+      final showSuggest = weekly == null && !following && !ref.watch(localFlagProvider(UiFlag.strengthSuggestionDismissed));
 
       return PageBody(children: [
         if (active != null)
@@ -136,7 +241,7 @@ class StrengthHomePage extends ConsumerWidget {
             ]),
           ]),
         ),
-        if (weekly != null) _TodayInPlan(weekly),
+        if (weekly != null && !ref.watch(localFlagProvider(UiFlag.weeklyPlanCardHidden))) _TodayInPlan(weekly),
         if (program != null && plan!.hasProgram)
           AppCard(
             padding: const EdgeInsets.fromLTRB(12, 10, 4, 12),
@@ -198,38 +303,11 @@ class StrengthHomePage extends ConsumerWidget {
                 ),
             ]),
           )
-        else
-          AppCard(
-            padding: const EdgeInsets.all(12),
-            onTap: () => context.push(ref.read(athleteProfileProvider).value == null ? '/bienvenida/cuestionario' : '/bienvenida/plan'),
-            child: Row(children: [
-              const GradientIcon(Icons.auto_awesome, size: 36),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('¿No sabes qué entrenar?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
-                  Text(
-                    ref.watch(athleteProfileProvider).value == null
-                        ? 'Responde 10 preguntas y te armamos una semana de fuerza y cardio.'
-                        : 'Tu semana sugerida de fuerza y cardio está lista.',
-                    style: TextStyle(fontSize: 12, color: c.muted),
-                  ),
-                ]),
-              ),
-              Icon(Icons.chevron_right, color: c.faint),
-            ]),
-          ),
+        // Recién llegado (sin rutinas ni entrenamientos): la sugerencia va arriba.
+        else if (showSuggest && newUser)
+          const _SuggestCard(prominent: true),
         // La alerta más importante, arriba de todo lo demás del módulo.
         if (ref.watch(fatigueAlertsProvider).value?.where((a) => a.severity != Severity.info).firstOrNull case final alert?) AlertCard(alert: alert),
-        if (ref.watch(aiServiceProvider).mode != AiMode.off)
-          EntryCard(icon: Icons.auto_awesome, title: 'Contar mi sesión', subtitle: 'Escríbela o díctala con tus palabras', onTap: () => context.push('/ia/fuerza')),
-        EntryCard(
-          icon: Icons.bolt,
-          title: 'Carga y fatiga cruzada',
-          subtitle: 'Cómo va tu fatiga con fuerza y cardio sumados',
-          badge: switch (ref.watch(fatigueAlertsProvider).value?.length ?? 0) { 0 => null, final n => '$n' },
-          onTap: () => context.push('/carga'),
-        ),
         SectionTitle(
           'Rutinas',
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -239,7 +317,7 @@ class StrengthHomePage extends ConsumerWidget {
               label: const Text('Libre'),
             ),
             const SizedBox(width: 6),
-            IconButton.filled(tooltip: 'Nueva rutina', onPressed: () => context.push('/fuerza/rutinas/nueva'), icon: const Icon(Icons.add)),
+            IconButton.filled(tooltip: 'Nueva rutina', onPressed: () => _showNewRoutine(context, ref), icon: const Icon(Icons.add)),
           ]),
         ),
         if (s.routines.isEmpty)
@@ -250,33 +328,7 @@ class StrengthHomePage extends ConsumerWidget {
               message: 'Por ejemplo "Rutina de pecho": eliges los ejercicios y sus series una vez y después solo la empiezas y la rellenas.',
             ),
           ),
-        for (final r in s.routines)
-          AppCard(
-            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
-                  Text(
-                    () {
-                      final names = r.exercises.map((e) => s.nameOf(e.exerciseId)).toList();
-                      return '${names.take(3).join(', ')}${names.length > 3 ? ' y ${names.length - 3} más' : ''}';
-                    }(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: c.muted),
-                  ),
-                  Text(
-                    '${r.exercises.length} ejercicios · ${r.exercises.fold<int>(0, (n, e) => n + e.sets.length)} series'
-                    '${lastByRoutine[r.id] != null ? ' · última vez ${relativeDay(lastByRoutine[r.id]!)}' : ' · aún no la haces'}',
-                    style: TextStyle(fontSize: 11, color: c.faint),
-                  ),
-                ]),
-              ),
-              IconButton(tooltip: 'Editar ${r.name}', onPressed: () => context.push('/fuerza/rutinas/${r.id}'), icon: const Icon(Icons.edit_outlined)),
-              IconButton.filled(tooltip: 'Empezar ${r.name}', onPressed: () => startWorkout(context, ref, r), icon: const Icon(Icons.play_arrow)),
-            ]),
-          ),
+        if (s.routines.isNotEmpty) RoutineList(data: s),
         if (s.workouts.isNotEmpty) ...[
           SectionTitle(
             'Últimos entrenamientos',
@@ -295,19 +347,21 @@ class StrengthHomePage extends ConsumerWidget {
               ),
           ]),
         ],
+        // Con el tiempo deja de aparecer: quien ya entrena con lo suyo no la necesita.
+        if (showSuggest && !newUser && s.workouts.length < _suggestUntilWorkouts) const _SuggestCard(prominent: false),
       ]);
     });
   }
 }
 
 /// Lo que el plan semanal sugiere para hoy (y, si hoy es descanso, lo próximo).
-class _TodayInPlan extends StatelessWidget {
+class _TodayInPlan extends ConsumerWidget {
   const _TodayInPlan(this.plan);
 
   final WeeklyPlan plan;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final today = DateTime.now().weekday;
     var day = today;
@@ -318,7 +372,7 @@ class _TodayInPlan extends StatelessWidget {
     }
     final label = day == today ? 'Hoy en tu plan' : 'Hoy descansas · ${weekdayShort[day - 1].toLowerCase()}';
     return AppCard(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
       onTap: () => context.push('/bienvenida/plan'),
       child: Row(children: [
         const GradientIcon(Icons.insights, size: 36),
@@ -335,7 +389,26 @@ class _TodayInPlan extends StatelessWidget {
               ),
           ]),
         ),
-        Icon(Icons.chevron_right, color: c.faint),
+        PopupMenuButton<String>(
+          tooltip: 'Opciones del plan',
+          icon: Icon(Icons.more_vert, color: c.muted),
+          onSelected: (v) async {
+            switch (v) {
+              case 'see':
+                context.push('/bienvenida/plan');
+              case 'hide':
+                ref.read(localFlagProvider(UiFlag.weeklyPlanCardHidden).notifier).set(true);
+                showToast(context, 'Listo. El plan sigue activo: lo ves en Ajustes › Mi plan semanal.', icon: Icons.visibility_off_outlined);
+              case 'decline':
+                await confirmDeclineWeeklyPlan(context, ref, plan);
+            }
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'see', child: Text('Ver el plan')),
+            PopupMenuItem(value: 'hide', child: Text('Ocultar de esta pantalla')),
+            PopupMenuItem(value: 'decline', child: Text('Dejar el plan sugerido')),
+          ],
+        ),
       ]),
     );
   }

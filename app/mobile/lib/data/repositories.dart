@@ -11,6 +11,7 @@ import '../core/activity/calendar.dart';
 import '../core/activity/streak.dart';
 import '../core/body/energy.dart';
 import '../core/cardio/activity.dart';
+import '../core/body/measurements.dart';
 import '../core/body/progress.dart';
 import '../core/nutrition/models.dart';
 import '../core/nutrition/open_food_facts.dart';
@@ -80,6 +81,15 @@ abstract interface class DiaryRepository {
   Future<void> addEntries(String uid, String date, List<NewDiaryEntry> entries);
   Future<void> deleteEntry(String uid, String date, DiaryEntry entry);
 
+  /// Agua tomada en el día (ml).
+  Stream<double> watchWater(String uid, String date);
+
+  /// Suma (o resta, con ml negativos) agua al día. Nunca queda bajo cero.
+  Future<void> addWater(String uid, String date, double ml);
+
+  /// Vuelve a poner un registro borrado, con su id y su hora (para "Deshacer").
+  Future<void> restoreEntry(String uid, String date, DiaryEntry entry);
+
   /// Días con al menos un registro (para el calendario, la racha y el gasto real).
   Stream<List<LoggedDay>> watchLoggedDays(String uid);
 
@@ -93,6 +103,13 @@ abstract interface class ProfileRepository {
   Future<void> saveGoals(String uid, Goals goals);
   Stream<BodyGoal?> watchBodyGoal(String uid);
   Future<void> saveBodyGoal(String uid, BodyGoal goal);
+
+  /// Medidas corporales, un registro por día.
+  Stream<List<MeasurementEntry>> watchMeasurements(String uid);
+
+  /// Guarda las medidas del día (reemplaza las de esa fecha).
+  Future<void> saveMeasurement(String uid, MeasurementEntry entry);
+  Future<void> deleteMeasurement(String uid, String date);
 
   /// Un registro por día, ordenados por fecha.
   Stream<List<WeightEntry>> watchWeights(String uid);
@@ -141,8 +158,21 @@ abstract interface class StrengthRepository {
   Future<String> saveWorkout(String uid, NewWorkout workout);
   Future<void> deleteWorkout(String uid, String id);
 
+  /// Vuelve a guardar una sesión borrada con su mismo id (para "Deshacer").
+  Future<void> restoreWorkout(String uid, Workout workout);
+
   /// Cambia el esfuerzo percibido de una sesión ya guardada.
   Future<void> setWorkoutRpe(String uid, String id, int rpe);
+
+  /// Reemplaza los ejercicios de una sesión ya guardada (por ejemplo, para
+  /// corregir la unidad con que se anotó uno).
+  Future<void> setWorkoutExercises(String uid, String id, List<WorkoutExercise> exercises);
+
+  /// Notas propias de cada ejercicio ("asiento en 4", "agarre cerrado"), por id.
+  Stream<Map<String, String>> watchExerciseNotes(String uid);
+
+  /// Guarda la nota del ejercicio; vacía la borra.
+  Future<void> saveExerciseNote(String uid, String exerciseId, String note);
 
   Stream<List<Exercise>> watchCustomExercises(String uid);
   Future<Exercise> createCustomExercise(String uid, {required String name, String? equipment, required List<String> primary});

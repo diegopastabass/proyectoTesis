@@ -183,7 +183,7 @@ class _AddRecipePageState extends ConsumerState<AddRecipePage> {
     final post = findPost(ref, widget.id);
     if (post == null || post.macros == null) return const Scaffold(body: EmptyState(icon: Icons.search_off, title: 'Receta no encontrada'));
     final author = simUser(post.authorId);
-    final goals = ref.watch(goalsProvider).value ?? defaultGoals;
+    final goals = ref.watch(dayGoalsProvider(todayKey())) ?? defaultGoals;
     final today = todayKey();
     final totals = sumMacros((ref.watch(dayEntriesProvider(today)).value ?? const <DiaryEntry>[]).map((e) => e.macros));
     double remaining(MacroKey k) {

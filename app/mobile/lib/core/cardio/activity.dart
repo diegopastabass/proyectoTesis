@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import '../common/date.dart';
 import '../common/numbers.dart';
+import 'fueling.dart';
 import 'geo.dart';
 import 'track.dart';
 
@@ -112,6 +113,7 @@ class CardioActivity {
     required this.updatedAt,
     this.syncState = SyncState.pending,
     this.rpe,
+    this.fueling,
   });
 
   factory CardioActivity.fromMap(String id, Map<String, dynamic> m) => CardioActivity(
@@ -126,6 +128,7 @@ class CardioActivity {
         updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
         syncState: m['syncState'] == SyncState.synced.name ? SyncState.synced : SyncState.pending,
         rpe: (m['rpe'] as num?)?.toInt(),
+        fueling: m['fueling'] is Map ? FuelRecord.fromMap(m['fueling']) : null,
       );
 
   final String id;
@@ -148,10 +151,14 @@ class CardioActivity {
   /// Esfuerzo percibido de la sesión (escala CR-10 de Foster, 1–10). null = no se indicó.
   final int? rpe;
 
+  /// Alimentación en ruta (null si no se activó).
+  final FuelRecord? fueling;
+
   /// Día local en que empezó (YYYY-MM-DD).
   String get date => toDateKey(DateTime.fromMillisecondsSinceEpoch(startedAt));
 
-  CardioActivity copyWith({Discipline? discipline, String? title, String? description, int? updatedAt, SyncState? syncState, int? rpe}) => CardioActivity(
+  CardioActivity copyWith({Discipline? discipline, String? title, String? description, int? updatedAt, SyncState? syncState, int? rpe, FuelRecord? fueling}) =>
+      CardioActivity(
         id: id,
         discipline: discipline ?? this.discipline,
         title: title ?? this.title,
@@ -163,6 +170,7 @@ class CardioActivity {
         updatedAt: updatedAt ?? this.updatedAt,
         syncState: syncState ?? this.syncState,
         rpe: rpe ?? this.rpe,
+        fueling: fueling ?? this.fueling,
       );
 
   /// Campos guardados. `local` agrega el estado del respaldo (no se sube a la nube).
@@ -177,6 +185,7 @@ class CardioActivity {
         'preview': preview,
         'updatedAt': updatedAt,
         'rpe': ?rpe,
+        'fueling': ?fueling?.toMap(),
         if (local) 'syncState': syncState.name,
       };
 }
@@ -247,7 +256,8 @@ class Recording {
   factory Recording.fromJson(Map<String, dynamic> j) {
     final r = Recording(id: j['id'] as String, discipline: Discipline.from(j['discipline']), startedAt: (j['startedAt'] as num).toInt())
       ..pausedMs = (j['pausedMs'] as num?)?.toInt() ?? 0
-      ..pausedAt = (j['pausedAt'] as num?)?.toInt();
+      ..pausedAt = (j['pausedAt'] as num?)?.toInt()
+      ..fuel = j['fuel'] is Map ? FuelSession.fromJson(j['fuel']) : null;
     r.segments
       ..clear()
       ..addAll(CardioTrack.fromJson(j['segments']).segments);
@@ -263,6 +273,9 @@ class Recording {
   final segments = <List<TrackPoint>>[[]];
   int pausedMs = 0;
   int? pausedAt;
+
+  /// Alimentación en ruta (null si no se activó).
+  FuelSession? fuel;
   TrackAccumulator _acc = TrackAccumulator();
 
   TrackAccumulator get metrics => _acc;
@@ -305,6 +318,7 @@ class Recording {
         'pausedMs': pausedMs,
         'pausedAt': pausedAt,
         'segments': CardioTrack(segments).toJson(),
+        'fuel': ?fuel?.toJson(),
       };
 }
 
@@ -321,7 +335,8 @@ String defaultTitle(Discipline d, int startedAt) {
 }
 
 /// Actividad lista para guardar a partir de la grabación terminada.
-({CardioActivity activity, CardioTrack track}) finishRecording(Recording r, {required int now, String? title, String description = '', int? rpe}) {
+({CardioActivity activity, CardioTrack track}) finishRecording(Recording r,
+    {required int now, String? title, String description = '', int? rpe, FuelRecord? fueling}) {
   final end = r.pausedAt ?? now;
   final segments = [for (final s in r.segments) if (s.isNotEmpty) s];
   final acc = TrackAccumulator.replay(segments);
@@ -338,6 +353,7 @@ String defaultTitle(Discipline d, int startedAt) {
       preview: encodePolyline(simplifyTo(all, 200)),
       updatedAt: now,
       rpe: rpe,
+      fueling: fueling,
     ),
     track: CardioTrack(segments),
   );
@@ -392,4 +408,11 @@ double metFor(Discipline d, double kmh) {
 int? estimateKcal(Discipline d, CardioStats s, double? kg) {
   if (kg == null || kg <= 0 || s.movingS <= 0) return null;
   return jsRound(metFor(d, s.avgSpeedMs * 3.6) * kg * s.movingS / 3600);
+}
+
+/// Gasto neto de la actividad: (MET − 1) × peso × horas. Se resta el reposo, que
+/// ya está contado en el gasto diario. Es lo que se suma a la meta del día.
+int? estimateNetKcal(Discipline d, CardioStats s, double? kg) {
+  if (kg == null || kg <= 0 || s.movingS <= 0) return null;
+  return jsRound((metFor(d, s.avgSpeedMs * 3.6) - 1) * kg * s.movingS / 3600);
 }

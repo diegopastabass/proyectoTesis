@@ -6,6 +6,7 @@ import '../../app/cardio_providers.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
+import '../../core/cardio/fueling.dart';
 import '../../core/cardio/track.dart' as tr show Split;
 import '../../core/common/numbers.dart';
 import '../../core/training/load.dart';
@@ -140,6 +141,35 @@ class ActivityDetailPage extends ConsumerWidget {
                 tooltip: 'Carga de la sesión: esfuerzo percibido (1–10) × minutos. Sirve para comparar fuerza y cardio.',
               ),
             ]),
+            if (a.fueling case final f?)
+              CardList(
+                header: CardHeader('Alimentación en ruta', icon: Icons.restaurant, trailing: Text(f.plan.summary, style: TextStyle(fontSize: 11, color: c.faint))),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(
+                        '${f.totalMacros.carbs.round()} g de carbohidratos · ${f.carbsPerHourEaten(a.stats.durationS).round()} g/h'
+                        '${f.events.isEmpty ? '' : ' · comiste ${f.eaten.length} de ${f.events.length} veces'}',
+                        style: TextStyle(fontSize: 13, color: c.fgStrong, fontFeatures: tabular),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, runSpacing: 6, children: [
+                        for (final feel in FuelFeeling.values)
+                          ChoiceChip(
+                            label: Text(feel.label),
+                            selected: f.feeling == feel,
+                            onSelected: (on) => runGuarded(
+                              context,
+                              () => ref.read(cardioActivitiesProvider.notifier).edit(a.copyWith(fueling: on ? f.copyWith(feeling: feel) : f.copyWith(clearFeeling: true))),
+                            ),
+                          ),
+                      ]),
+                      if (f.logged) Text('Sumado a tu registro del día.', style: TextStyle(fontSize: 11, color: c.faint)),
+                    ]),
+                  ),
+                ],
+              ),
             if (profile.length > 1)
               CardList(
                 header: const CardHeader('Perfil de altura', icon: Icons.terrain),

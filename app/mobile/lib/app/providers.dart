@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,12 +13,16 @@ import '../core/activity/reminders.dart';
 import '../core/activity/steps.dart';
 import '../core/activity/streak.dart';
 import '../core/body/energy.dart';
+import '../core/body/measurements.dart';
 import '../core/body/progress.dart';
+import '../core/cardio/activity.dart';
 import '../core/common/date.dart';
 import '../core/common/units.dart';
 import '../core/nutrition/copy.dart';
+import '../core/nutrition/macros.dart';
 import '../core/nutrition/matcher.dart';
 import '../core/nutrition/models.dart';
+import '../core/nutrition/quick_foods.dart';
 import '../core/nutrition/recipe.dart';
 import '../core/nutrition/resolve.dart';
 import '../core/nutrition/seed.dart';
@@ -27,6 +32,7 @@ import '../core/strength/plan.dart';
 import '../core/strength/programs.dart';
 import '../core/strength/rest_sync.dart';
 import '../core/strength/session.dart';
+import '../core/strength/unit_history.dart';
 import '../core/suggestions/alerts.dart';
 import '../core/suggestions/profile.dart';
 import '../core/suggestions/reason.dart';
@@ -37,7 +43,9 @@ import '../data/ai/ai_service.dart';
 import '../data/ai/demo_ai_service.dart';
 import '../data/ai/gemini_ai_service.dart';
 import '../data/local/local_store.dart';
+import '../data/local/photo_store.dart';
 import '../data/repositories.dart';
+import '../platform/home_widget/home_widget_service.dart';
 import '../platform/platform_providers.dart';
 import 'cardio_providers.dart';
 import 'config.dart';
@@ -97,6 +105,48 @@ final recipesProvider = StreamProvider<List<Recipe>>((ref) => _forUser(ref, ref.
 
 final goalsProvider = StreamProvider<Goals>((ref) => _forUser(ref, ref.watch(backendProvider).profile.watchGoals));
 
+/// Recientes y favoritos para registrar de un toque (se guardan en el teléfono).
+class QuickFoodsState {
+  const QuickFoodsState({this.recent = const [], this.favorites = const []});
+
+  final List<QuickFood> recent;
+  final List<QuickFood> favorites;
+
+  bool isFavorite(String key) => favorites.any((f) => f.key == key);
+}
+
+class QuickFoodsController extends Notifier<QuickFoodsState> {
+  @override
+  QuickFoodsState build() {
+    final uid = ref.watch(sessionUserProvider)?.uid;
+    if (uid == null) return const QuickFoodsState();
+    final store = ref.read(localStoreProvider);
+    return QuickFoodsState(recent: store.recentFoods(uid), favorites: store.favoriteFoods(uid));
+  }
+
+  String? get _uid => ref.read(sessionUserProvider)?.uid;
+
+  void recordUse(List<NewDiaryEntry> entries) {
+    final uid = _uid;
+    if (uid == null) return;
+    final recent = recordRecentFoods(state.recent, entries, DateTime.now().millisecondsSinceEpoch);
+    state = QuickFoodsState(recent: recent, favorites: state.favorites);
+    ref.read(localStoreProvider).setRecentFoods(uid, recent);
+  }
+
+  /// Marca o desmarca un favorito. Devuelve true si quedó como favorito.
+  bool toggleFavorite(QuickFood food) {
+    final uid = _uid;
+    if (uid == null) return false;
+    final favorites = toggleFavoriteFood(state.favorites, food);
+    state = QuickFoodsState(recent: state.recent, favorites: favorites);
+    ref.read(localStoreProvider).setFavoriteFoods(uid, favorites);
+    return favorites.any((f) => f.key == food.key);
+  }
+}
+
+final quickFoodsProvider = NotifierProvider<QuickFoodsController, QuickFoodsState>(QuickFoodsController.new);
+
 class NutritionData {
   NutritionData({required this.foods, required this.recipes, required this.goals})
       : ctx = ResolveContext.build(foods, recipes),
@@ -114,11 +164,15 @@ class NutritionData {
 }
 
 /// Combina varios AsyncValue: error si alguno falla, cargando si falta alguno.
+///
+/// Un valor que se recalcula porque cambió algo de lo que depende (`isReloading`:
+/// por ejemplo, se cambió de cuenta) cuenta como cargando: Riverpod conserva el
+/// valor anterior mientras tanto, y eran los datos de la otra cuenta.
 AsyncValue<T> combineAsync<T>(List<AsyncValue<Object?>> parts, T Function() build) {
   for (final p in parts) {
     if (p case AsyncError(:final error, :final stackTrace)) return AsyncError(error, stackTrace);
   }
-  if (parts.any((p) => !p.hasValue)) return const AsyncLoading();
+  if (parts.any((p) => !p.hasValue || p.isReloading)) return const AsyncLoading();
   return AsyncData(build());
 }
 
@@ -133,6 +187,56 @@ final nutritionDataProvider = Provider<AsyncValue<NutritionData>>((ref) {
     final r = [for (final rec in recipes.requireValue) refreshRecipe(rec, byId)];
     return NutritionData(foods: f, recipes: r, goals: goals.requireValue);
   });
+});
+
+/// Sumar el gasto de las rutas a la meta del día (en el teléfono; activado por defecto).
+class RouteBonusController extends Notifier<bool> {
+  @override
+  bool build() => ref.read(localStoreProvider).routeBonus ?? true;
+
+  void set(bool on) {
+    state = on;
+    ref.read(localStoreProvider).setRouteBonus(on);
+  }
+}
+
+final routeBonusEnabledProvider = NotifierProvider<RouteBonusController, bool>(RouteBonusController.new);
+
+/// Una actividad de cardio que suma a la meta del día.
+typedef RouteBonus = ({CardioActivity activity, int kcal});
+
+/// Gasto neto de las rutas de cada día (con el último peso), para sumar a la meta.
+final routeBonusesProvider = Provider<Map<String, List<RouteBonus>>>((ref) {
+  final activities = ref.watch(cardioActivitiesProvider).value ?? const [];
+  final kg = ref.watch(weightsProvider).value?.lastOrNull?.kg;
+  final out = <String, List<RouteBonus>>{};
+  for (final a in activities) {
+    final kcal = estimateNetKcal(a.discipline, a.stats, kg);
+    if (kcal != null && kcal > 0) out.putIfAbsent(a.date, () => []).add((activity: a, kcal: kcal));
+  }
+  return out;
+});
+
+/// Gasto de las rutas que se suma a la meta de `date` (0 si está desactivado).
+final routeBonusKcalProvider = Provider.family<int, String>((ref, date) {
+  if (!ref.watch(routeBonusEnabledProvider)) return 0;
+  return (ref.watch(routeBonusesProvider)[date] ?? const []).fold(0, (s, b) => s + b.kcal);
+});
+
+/// Gasto de las rutas de las últimas 4 semanas, que se descuenta del gasto medido
+/// con los registros (ver [observedEnergy]).
+final routeWindowKcalProvider = Provider<double>((ref) {
+  if (!ref.watch(routeBonusEnabledProvider)) return 0;
+  final today = todayKey();
+  final from = addDays(today, -observedWindowDays);
+  return ref.watch(routeBonusesProvider).entries.where((e) => e.key.compareTo(from) >= 0 && e.key.compareTo(today) < 0).fold(0.0, (s, e) => s + e.value.fold(0, (t, b) => t + b.kcal));
+});
+
+/// Objetivos de un día: los propios más el gasto de las rutas de ese día.
+final dayGoalsProvider = Provider.family<Goals?, String>((ref, date) {
+  final base = ref.watch(goalsProvider).value;
+  if (base == null) return null;
+  return addRouteBonus(base, ref.watch(routeBonusKcalProvider(date)));
 });
 
 final dayEntriesProvider = StreamProvider.autoDispose.family<List<DiaryEntry>, String>(
@@ -163,6 +267,72 @@ final bodyGoalProvider = StreamProvider<BodyGoal?>((ref) => _forUser(ref, ref.wa
 
 final bodyProfileProvider = StreamProvider<BodyProfile>((ref) => _forUser(ref, ref.watch(backendProvider).profile.watchBodyProfile));
 
+/// Medidas corporales (perímetros), de la más antigua a la más reciente.
+final measurementsProvider = StreamProvider<List<MeasurementEntry>>((ref) => _forUser(ref, ref.watch(backendProvider).profile.watchMeasurements));
+
+/// Agua tomada en un día (ml).
+final waterProvider = StreamProvider.autoDispose.family<double, String>((ref, date) => _forUser(ref, (uid) => ref.watch(backendProvider).diary.watchWater(uid, date)));
+
+/// Meta diaria de agua (ml), en el teléfono.
+class WaterGoalController extends Notifier<int> {
+  @override
+  int build() => ref.read(localStoreProvider).waterGoal ?? defaultWaterGoalMl;
+
+  void set(int ml) {
+    state = ml;
+    ref.read(localStoreProvider).setWaterGoal(ml);
+  }
+}
+
+/// 2 litros: la referencia general para adultos (incluye lo que se toma en otras bebidas).
+const defaultWaterGoalMl = 2000;
+
+final waterGoalProvider = NotifierProvider<WaterGoalController, int>(WaterGoalController.new);
+
+/// Crea el almacén de fotos de progreso de cada usuario. En main.dart se
+/// reemplaza por archivos; por defecto (modo demostración y pruebas) vive en memoria.
+final photoStoreFactoryProvider = Provider<ProgressPhotoStore Function(String uid)>((ref) {
+  final stores = <String, ProgressPhotoStore>{};
+  return (uid) => stores.putIfAbsent(uid, MemoryProgressPhotoStore.new);
+});
+
+/// Fotos de progreso del usuario (solo en el teléfono).
+class ProgressPhotosController extends AsyncNotifier<List<ProgressPhoto>> {
+  ProgressPhotoStore? get _store {
+    final uid = ref.read(sessionUserProvider)?.uid;
+    return uid == null ? null : ref.read(photoStoreFactoryProvider)(uid);
+  }
+
+  @override
+  Future<List<ProgressPhoto>> build() async {
+    final uid = ref.watch(sessionUserProvider)?.uid;
+    if (uid == null) return const [];
+    return ref.watch(photoStoreFactoryProvider)(uid).list();
+  }
+
+  Future<void> _reload() async {
+    final store = _store;
+    if (store != null) state = AsyncData(await store.list());
+  }
+
+  Future<void> add(String date, Uint8List bytes) async {
+    await _store?.add(date, bytes);
+    await _reload();
+  }
+
+  /// Borra la foto y devuelve sus bytes (para "Deshacer").
+  Future<Uint8List?> remove(String id) async {
+    final store = _store;
+    if (store == null) return null;
+    final bytes = await store.read(id);
+    await store.remove(id);
+    await _reload();
+    return bytes;
+  }
+}
+
+final progressPhotosProvider = AsyncNotifierProvider<ProgressPhotosController, List<ProgressPhoto>>(ProgressPhotosController.new);
+
 // ---------------------------------------------------------------------------
 // Fuerza
 // ---------------------------------------------------------------------------
@@ -176,6 +346,9 @@ final customExercisesProvider =
 final routinesProvider = StreamProvider<List<Routine>>((ref) => _forUser(ref, ref.watch(backendProvider).strength.watchRoutines));
 
 final workoutsProvider = StreamProvider<List<Workout>>((ref) => _forUser(ref, ref.watch(backendProvider).strength.watchWorkouts));
+
+/// Notas propias de cada ejercicio, por id (se muestran al entrenar).
+final exerciseNotesProvider = StreamProvider<Map<String, String>>((ref) => _forUser(ref, ref.watch(backendProvider).strength.watchExerciseNotes));
 
 class ExerciseCatalog {
   ExerciseCatalog(this.exercises)
@@ -216,6 +389,34 @@ final strengthDataProvider = Provider<AsyncValue<StrengthData>>((ref) {
     [routines, workouts, catalog],
     () => StrengthData(routines: routines.requireValue, workouts: workouts.requireValue, catalog: catalog.requireValue),
   );
+});
+
+/// Ejercicios de sesiones guardadas que el usuario revisó y dio por bien anotados.
+class ReviewedUnitIssues extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    final uid = ref.watch(sessionUserProvider)?.uid;
+    return uid == null ? const {} : ref.read(localStoreProvider).reviewedUnitIssues(uid);
+  }
+
+  void add(Iterable<String> ids) {
+    final uid = ref.read(sessionUserProvider)?.uid;
+    if (uid == null) return;
+    state = {...state, ...ids};
+    ref.read(localStoreProvider).addReviewedUnitIssues(uid, ids);
+  }
+}
+
+final reviewedUnitIssuesProvider = NotifierProvider<ReviewedUnitIssues, Set<String>>(ReviewedUnitIssues.new);
+
+/// Ejercicios del historial que parecen anotados en la otra unidad (100 "kg" en
+/// una máquina en libras) y que el usuario aún no revisa. Arruinan las curvas de
+/// progreso hasta corregirlos, por eso se muestran donde están esas curvas.
+final unitIssuesProvider = Provider<List<HistoricUnitIssue>>((ref) {
+  final workouts = ref.watch(workoutsProvider).value;
+  if (workouts == null) return const [];
+  final reviewed = ref.watch(reviewedUnitIssuesProvider);
+  return [for (final i in findHistoricUnitIssues(workouts)) if (!reviewed.contains(i.id)) i];
 });
 
 /// Sesión en curso: vive en el dispositivo y sobrevive a cerrar la app.
@@ -385,6 +586,8 @@ final activityProvider = Provider<AsyncValue<Map<String, DayActivity>>>((ref) {
 final streakRestDaysProvider = StreamProvider<Set<int>>((ref) => _forUser(ref, ref.watch(backendProvider).profile.watchStreakRestDays));
 
 final streakProvider = Provider<AsyncValue<StreakInfo>>((ref) {
+  // Depende de la fecha de hoy: se recalcula al volver a la app (pudo cambiar el día).
+  ref.watch(reminderClockProvider);
   final activity = ref.watch(activityProvider);
   final rest = ref.watch(streakRestDaysProvider);
   return combineAsync(
@@ -463,7 +666,7 @@ final dailyExpenditureProvider = Provider<int?>((ref) {
   final today = todayKey();
   final days = ref.watch(loggedDaysProvider).value ?? const [];
   final weights = ref.watch(weightsProvider).value ?? const [];
-  final observed = observedEnergy(days, weights, today);
+  final observed = observedEnergy(days, weights, today, routeKcal: ref.watch(routeWindowKcalProvider));
   if (observed != null) return observed.tdee;
   final body = ref.watch(bodyProfileProvider).value ?? const BodyProfile();
   return formulaEnergy(body, weights.lastOrNull?.kg, today)?.tdee;
@@ -544,9 +747,74 @@ final reminderPlanProvider = Provider<List<PlannedReminder>?>((ref) {
   return [...reminders, ...fatigueReminders(alerts, now: now, trainingAt: settings.trainingAt)]..sort((a, b) => a.at.compareTo(b.at));
 });
 
+/// Resumen del día para los widgets de la pantalla de inicio (null mientras cargan los datos).
+final homeWidgetDataProvider = Provider<HomeWidgetData?>((ref) {
+  ref.watch(reminderClockProvider);
+  if (ref.watch(sessionUserProvider) == null) return null;
+  final today = todayKey();
+  final entries = ref.watch(dayEntriesProvider(today)).value;
+  final streak = ref.watch(streakProvider).value;
+  final goals = ref.watch(dayGoalsProvider(today));
+  if (entries == null || streak == null || goals == null) return null;
+  final totals = sumMacros(entries.map((e) => e.macros));
+  return HomeWidgetData(
+    date: today,
+    streak: streak.current,
+    activeToday: streak.activeToday,
+    kcal: totals.kcal,
+    kcalMin: goals.range(MacroKey.kcal).min,
+    kcalMax: goals.range(MacroKey.kcal).max,
+    protein: totals.protein,
+    proteinMin: goals.range(MacroKey.protein).min,
+    waterMl: ref.watch(waterProvider(today)).value ?? 0,
+    waterGoalMl: ref.watch(waterGoalProvider),
+    nextRoutine: ref.watch(nextRoutineProvider)?.name,
+    carbs: totals.carbs,
+    carbsMin: goals.range(MacroKey.carbs).min,
+    fat: totals.fat,
+    fatMax: goals.range(MacroKey.fat).max,
+    fiber: totals.fiber,
+    fiberMin: goals.range(MacroKey.fiber).min,
+    steps: ref.watch(weekStepsProvider(today)).value?.where((d) => d.date == today).firstOrNull?.steps,
+    stepsGoal: ref.watch(stepsGoalProvider),
+    routeBonusKcal: ref.watch(routeBonusKcalProvider(today)),
+    updatedAt: DateTime.now().millisecondsSinceEpoch,
+  );
+});
+
 // ---------------------------------------------------------------------------
 // Preferencias
 // ---------------------------------------------------------------------------
+
+/// Marca del teléfono que la interfaz escucha (ver [UiFlag]).
+class LocalFlagController extends Notifier<bool> {
+  LocalFlagController(this.key);
+
+  final UiFlag key;
+
+  @override
+  bool build() => ref.read(localStoreProvider).flag(key.name);
+
+  void set(bool value) {
+    if (state == value) return;
+    state = value;
+    ref.read(localStoreProvider).setFlag(key.name, value);
+  }
+}
+
+/// Avisos vistos y tarjetas ocultadas por el usuario (viven en el teléfono).
+enum UiFlag {
+  /// Ya vio cómo se usan los gestos de la lista de rutinas.
+  routineGesturesSeen,
+
+  /// Cerró "¿No sabes qué entrenar?".
+  strengthSuggestionDismissed,
+
+  /// Ocultó "Hoy en tu plan" de la pantalla de Fuerza.
+  weeklyPlanCardHidden,
+}
+
+final localFlagProvider = NotifierProvider.family<LocalFlagController, bool, UiFlag>(LocalFlagController.new);
 
 class ThemeModeController extends Notifier<ThemeMode> {
   @override
@@ -634,9 +902,14 @@ class NutritionActions {
 
   Future<void> deleteRecipe(String id) => _b.recipes.deleteRecipe(id);
 
-  Future<void> addEntries(String date, List<NewDiaryEntry> entries) => _b.diary.addEntries(uid, date, entries);
+  Future<void> addEntries(String date, List<NewDiaryEntry> entries) async {
+    await _b.diary.addEntries(uid, date, entries);
+    _ref.read(quickFoodsProvider.notifier).recordUse(entries);
+  }
 
   Future<void> deleteEntry(String date, DiaryEntry entry) => _b.diary.deleteEntry(uid, date, entry);
+
+  Future<void> restoreEntry(String date, DiaryEntry entry) => _b.diary.restoreEntry(uid, date, entry);
 
   /// Copia registros de otro día a `date`, con los macros del catálogo actual.
   Future<int> repeatEntries(String date, List<DiaryEntry> source) async {
@@ -652,7 +925,27 @@ class NutritionActions {
 
   Future<void> deleteWeight(String date) => _b.profile.deleteWeight(uid, date);
 
+  Future<void> saveMeasurement(MeasurementEntry entry) => _b.profile.saveMeasurement(uid, entry);
+
+  Future<void> deleteMeasurement(String date) => _b.profile.deleteMeasurement(uid, date);
+
+  Future<void> addWater(String date, double ml) => _b.diary.addWater(uid, date, ml);
+
   Future<void> saveBodyGoal(BodyGoal goal) => _b.profile.saveBodyGoal(uid, goal);
+
+  /// Guarda la meta corporal y reajusta los objetivos diarios a ella (calorías y
+  /// macros con el gasto estimado). Devuelve los objetivos anteriores y los nuevos
+  /// para poder deshacer; `next` es null si faltan datos para calcular el gasto.
+  Future<({Goals? previous, Goals? next})> saveBodyGoalAndRetarget(BodyGoal goal) async {
+    await saveBodyGoal(goal);
+    final previous = _ref.read(goalsProvider).value;
+    final tdee = _ref.read(dailyExpenditureProvider);
+    final kg = _ref.read(weightsProvider).value?.lastOrNull?.kg;
+    if (previous == null || tdee == null || kg == null) return (previous: previous, next: null);
+    final next = suggestGoals(tdee: tdee, kg: kg, goal: goal.type, current: previous);
+    await saveGoals(next);
+    return (previous: previous, next: next);
+  }
 
   Future<void> saveBodyProfile(BodyProfile profile) => _b.profile.saveBodyProfile(uid, profile);
 
@@ -694,7 +987,28 @@ class StrengthActions {
 
   Future<void> deleteWorkout(String id) => _repo.deleteWorkout(_uid, id);
 
+  Future<void> restoreWorkout(Workout w) => _repo.restoreWorkout(_uid, w);
+
+  Future<void> saveExerciseNote(String exerciseId, String note) => _repo.saveExerciseNote(_uid, exerciseId, note);
+
   Future<void> setWorkoutRpe(String id, int rpe) => _repo.setWorkoutRpe(_uid, id, rpe);
+
+  /// Corrige la unidad de ejercicios ya guardados: los números anotados se
+  /// mantienen y cambian los kg (100 "kg" pasa a 100 lb = 45,4 kg).
+  Future<void> fixUnits(Iterable<HistoricUnitIssue> issues) async {
+    final workouts = {for (final w in _ref.read(workoutsProvider).value ?? const <Workout>[]) w.id: w};
+    final byWorkout = <String, Map<int, WeightUnit>>{};
+    for (final i in issues) {
+      byWorkout.putIfAbsent(i.workoutId, () => {})[i.exerciseIndex] = i.likely;
+    }
+    for (final MapEntry(key: id, value: units) in byWorkout.entries) {
+      final w = workouts[id];
+      if (w != null) await _repo.setWorkoutExercises(_uid, id, fixedExercises(w, units));
+    }
+  }
+
+  /// Cambia a mano la unidad con que se anotó un ejercicio de una sesión guardada.
+  Future<void> setExerciseUnit(Workout w, int index, WeightUnit to) => _repo.setWorkoutExercises(_uid, w.id, fixedExercises(w, {index: to}));
 
   Future<Exercise> createCustomExercise({required String name, String? equipment, required List<String> primary}) =>
       _repo.createCustomExercise(_uid, name: name, equipment: equipment, primary: primary);
@@ -744,6 +1058,15 @@ class StrengthActions {
         _uid,
         SuggestionResponse(id: alert.id, kind: alert.kind.name, response: response, date: todayKey(), title: alert.title),
       );
+
+  /// Deja el plan semanal sugerido. Si se había sumado su programa de fuerza,
+  /// también se deja (las rutinas creadas y los entrenamientos se conservan).
+  Future<void> declineWeeklyPlan() async {
+    final weekly = _ref.read(weeklyPlanProvider).value;
+    final training = _ref.read(trainingPlanProvider).value;
+    await _ref.read(backendProvider).profile.saveWeeklyPlan(_uid, null);
+    if (weekly?.programId != null && training?.programId == weekly!.programId) await leaveProgram();
+  }
 
   /// Deja de seguir el programa; las rutinas y los días de entrenamiento se conservan.
   Future<void> leaveProgram() async {

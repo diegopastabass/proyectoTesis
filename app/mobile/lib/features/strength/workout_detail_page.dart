@@ -19,6 +19,7 @@ import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
 import 'exercise_widgets.dart';
 import 'set_options.dart';
+import 'unit_history_widgets.dart';
 
 const _insightIcon = {
   InsightKind.first: Icons.auto_awesome,
@@ -99,15 +100,17 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
           IconButton(
             tooltip: 'Eliminar entrenamiento',
             onPressed: () async {
-              if (!await confirm(context, '¿Eliminar este entrenamiento del historial?', accept: 'Eliminar', destructive: true)) return;
-              if (!context.mounted) return;
-              final ok = await runGuarded(context, () => ref.read(strengthActionsProvider).deleteWorkout(w.id), success: 'Entrenamiento eliminado');
-              if (ok && context.mounted) context.go('/fuerza/historial');
+              final actions = ref.read(strengthActionsProvider);
+              final ok = await runGuarded(context, () => actions.deleteWorkout(w.id));
+              if (!ok || !context.mounted) return;
+              showUndo(context, 'Entrenamiento eliminado', () => actions.restoreWorkout(w).ignore());
+              context.go('/fuerza/historial');
             },
             icon: Icon(Icons.delete_outline, color: c.danger),
           ),
         ],
       ),
+      UnitIssuesBanner(workoutId: w.id),
       if (widget.isNew)
         Column(children: [
           TweenAnimationBuilder<double>(
@@ -210,7 +213,7 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
             ),
           ]),
         ),
-      for (final e in w.exercises)
+      for (final (index, e) in w.exercises.indexed)
         () {
           final labels = setLabels(e.sets.map((s) => s.type).toList());
           final best = e.sets.where(isEffective).fold(0.0, (m, s) => math.max(m, estimate1RM(s.kg ?? 0, s.reps ?? 0)));
@@ -228,6 +231,13 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.primary)),
                     ),
                     if (best > 0) Text('1RM est. ${formatWeight(round1(best), e.unit)}', style: TextStyle(fontSize: 11, color: c.faint)),
+                    // Corregir a mano la unidad con que quedó anotado (máquina en libras anotada en kg).
+                    if (e.sets.any((s) => (s.kg ?? 0) > 0))
+                      TextButton(
+                        style: TextButton.styleFrom(minimumSize: const Size(40, 32), padding: const EdgeInsets.symmetric(horizontal: 8), visualDensity: VisualDensity.compact),
+                        onPressed: () => askSavedExerciseUnit(context, ref, w, index),
+                        child: Text(e.unit.symbol, semanticsLabel: 'Unidad anotada: ${e.unit.plural}. Cambiar'),
+                      ),
                   ]),
                 ),
               ),

@@ -10,6 +10,8 @@ import '../../core/common/numbers.dart';
 import '../../core/nutrition/macros.dart';
 import '../../core/nutrition/matcher.dart';
 import '../../core/nutrition/models.dart';
+import '../../core/nutrition/quick_foods.dart';
+import '../../core/nutrition/units.dart';
 import '../../core/nutrition/resolve.dart';
 import '../../core/nutrition/rule_parser.dart';
 import '../../ui/format.dart';
@@ -66,6 +68,29 @@ class _LogPageState extends ConsumerState<LogPage> {
       setState(() => _items = [for (final it in _items ?? const <ResolvedItem>[]) it.key == key ? fn(it) : it]);
 
   Candidate _forced(Food food) => Candidate(kind: EntryKind.food, id: food.id, name: food.name, confidence: 1);
+
+  /// Agrega un reciente o favorito con su última cantidad.
+  void _addQuick(QuickFood q, ResolveContext ctx) {
+    final exists = q.kind == EntryKind.food ? ctx.foods.containsKey(q.refId) : ctx.recipes.containsKey(q.refId);
+    if (!exists) {
+      showToast(context, '${q.name} ya no está en el catálogo', error: true);
+      return;
+    }
+    HapticFeedback.selectionClick();
+    final parsed = ParsedItem(raw: '${q.name} ${plain(q.grams)} g', query: q.name, quantity: q.grams, unit: Unit.g);
+    final candidate = Candidate(kind: q.kind, id: q.refId, name: q.name, confidence: 1);
+    final item = withGrams(resolveItem(parsed, ctx, 'quick-${q.key}-${DateTime.now().microsecondsSinceEpoch}', forced: candidate), q.grams, ctx);
+    setState(() => _items = [...?_items, item]);
+  }
+
+  /// Estrella de un ítem de la lista: lo guarda como favorito con la cantidad escrita.
+  void _toggleFavorite(ResolvedItem item) {
+    final m = item.match;
+    if (m == null) return;
+    final fav = ref.read(quickFoodsProvider.notifier).toggleFavorite(QuickFood(kind: m.kind, refId: m.id, name: m.name, grams: item.grams));
+    HapticFeedback.selectionClick();
+    showToast(context, fav ? '${m.name} en favoritos (${plain(item.grams)} g)' : '${m.name} quitado de favoritos');
+  }
 
   /// Agrega un alimento escaneado con su porción por defecto, para que el usuario la ajuste.
   void _addScanned(Food food, String code, ResolveContext ctx) {
@@ -213,6 +238,7 @@ class _LogPageState extends ConsumerState<LogPage> {
           ]),
         ]),
       ),
+      if (ctx != null) _QuickAdd(onAdd: (q) => _addQuick(q, ctx)),
       if (items != null && ctx != null)
         AppCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -230,6 +256,8 @@ class _LogPageState extends ConsumerState<LogPage> {
                 onCreate: () => _create(items[i], items[i].parsed.query, ctx),
                 onGrams: (g) => _update(items[i].key, (x) => withGrams(x, g, ctx)),
                 onRemove: () => setState(() => _items = items.where((x) => x.key != items[i].key).toList()),
+                favorite: items[i].match != null && ref.watch(quickFoodsProvider).isFavorite('${items[i].match!.kind.name}:${items[i].match!.id}'),
+                onFavorite: () => _toggleFavorite(items[i]),
               ),
             ],
             if (items.isNotEmpty) ...[
@@ -260,8 +288,73 @@ class _LogPageState extends ConsumerState<LogPage> {
   }
 }
 
+/// Recientes y favoritos: un toque agrega el alimento con su última cantidad;
+/// mantener presionado lo marca o desmarca como favorito.
+class _QuickAdd extends ConsumerWidget {
+  const _QuickAdd({required this.onAdd});
+
+  final ValueChanged<QuickFood> onAdd;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final quick = ref.watch(quickFoodsProvider);
+    final recent = recentsWithoutFavorites(quick.recent, quick.favorites);
+    if (quick.favorites.isEmpty && recent.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+
+    Widget chip(QuickFood q, {required bool favorite}) => Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: GestureDetector(
+            onLongPress: () {
+              final fav = ref.read(quickFoodsProvider.notifier).toggleFavorite(q);
+              HapticFeedback.mediumImpact();
+              showToast(context, fav ? '${q.name} en favoritos' : '${q.name} quitado de favoritos');
+            },
+            child: ActionChip(
+              avatar: Icon(favorite ? Icons.star_rounded : (q.kind == EntryKind.recipe ? Icons.menu_book_outlined : Icons.history), size: 16, color: favorite ? c.warning : c.muted),
+              label: Text('${q.name} · ${plain(q.grams)} g', overflow: TextOverflow.ellipsis),
+              tooltip: 'Agregar ${q.name}, ${plain(q.grams)} g. Mantén presionado para ${favorite ? 'quitar de' : 'agregar a'} favoritos',
+              onPressed: () => onAdd(q),
+            ),
+          ),
+        );
+
+    Widget row(String title, List<QuickFood> list, {required bool favorite}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.muted)),
+          const SizedBox(height: 4),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [for (final q in list) chip(q, favorite: favorite)]),
+          ),
+        ]);
+
+    return AppCard(
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (quick.favorites.isNotEmpty) row('Favoritos', quick.favorites, favorite: true),
+        if (quick.favorites.isNotEmpty && recent.isNotEmpty) const SizedBox(height: 10),
+        if (recent.isNotEmpty) row('Recientes', recent, favorite: false),
+        const SizedBox(height: 6),
+        Text('Toca para agregar con la última cantidad · mantén presionado para marcar favorito', style: TextStyle(fontSize: 11, color: c.faint)),
+      ]),
+    );
+  }
+}
+
 class _ItemRow extends StatelessWidget {
-  const _ItemRow({super.key, required this.item, required this.onPick, required this.onCreate, required this.onGrams, required this.onRemove});
+  const _ItemRow({
+    super.key,
+    required this.item,
+    required this.onPick,
+    required this.onCreate,
+    required this.onGrams,
+    required this.onRemove,
+    this.favorite = false,
+    this.onFavorite,
+  });
+
+  final bool favorite;
+  final VoidCallback? onFavorite;
 
   final ResolvedItem item;
   final VoidCallback onPick;
@@ -315,6 +408,12 @@ class _ItemRow extends StatelessWidget {
               ]),
           ]),
         ),
+        if (match != null && onFavorite != null)
+          IconButton(
+            tooltip: favorite ? 'Quitar de favoritos' : 'Agregar a favoritos',
+            onPressed: onFavorite,
+            icon: Icon(favorite ? Icons.star_rounded : Icons.star_outline_rounded, size: 20, color: favorite ? c.warning : c.muted),
+          ),
         IconButton(tooltip: 'Quitar de la lista', onPressed: onRemove, icon: Icon(Icons.close, size: 18, color: c.muted)),
       ]),
     );

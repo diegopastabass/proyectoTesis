@@ -16,6 +16,7 @@ import '../../ui/macros.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
 import '../activity/steps_card.dart';
+import 'water_card.dart';
 
 /// Diario del día: puntaje, macros contra objetivos y comidas registradas.
 class DiaryPage extends ConsumerStatefulWidget {
@@ -30,6 +31,30 @@ class DiaryPage extends ConsumerStatefulWidget {
 class _DiaryPageState extends ConsumerState<DiaryPage> {
   late String _date = isDateKey(widget.initialDate) ? widget.initialDate! : todayKey();
 
+  /// Si se miraba "hoy" al salir de la app, al volver al día siguiente se pasa al
+  /// nuevo hoy: si no, lo que se registra en la mañana quedaba anotado en el día anterior.
+  String? _todayWhenHidden;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onHide: () => _todayWhenHidden = _date == todayKey() ? _date : null,
+      onShow: () {
+        final today = todayKey();
+        if (_todayWhenHidden != null && _todayWhenHidden != today && mounted) setState(() => _date = today);
+        _todayWhenHidden = null;
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(DiaryPage old) {
     super.didUpdateWidget(old);
@@ -39,7 +64,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final goals = ref.watch(goalsProvider).value ?? defaultGoals;
+    final goals = ref.watch(dayGoalsProvider(_date)) ?? defaultGoals;
+    final bonus = ref.watch(routeBonusKcalProvider(_date));
     final entries = ref.watch(dayEntriesProvider(_date));
     final list = entries.value;
     final totals = sumMacros((list ?? const <DiaryEntry>[]).map((e) => e.macros));
@@ -47,7 +73,10 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
     final isEmpty = list != null && list.isEmpty;
     final previous = addDays(_date, -1);
     final previousList = ref.watch(dayEntriesProvider(previous)).value;
-    final repeat = list != null && previousList != null ? mealsToRepeat(previousList, list) : const <MealSlot>[];
+    // Lo comido en una ruta no se repite: era de ese día.
+    final previousMeals = previousList?.where((e) => !e.fromRoute).toList();
+    final repeat = list != null && previousMeals != null ? mealsToRepeat(previousMeals, list) : const <MealSlot>[];
+    final routeItems = list?.where((e) => e.fromRoute).toList() ?? const <DiaryEntry>[];
 
     return PageBody(children: [
       Row(children: [
@@ -78,17 +107,19 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
           ),
         ]),
       ),
+      if (bonus > 0) RouteBonusNote(date: _date, kcal: bonus),
       if (ref.watch(previewEnabledProvider) && _date == todayKey())
         EntryCard(icon: Icons.track_changes, title: 'Metas de hoy', subtitle: 'Según tu entrenamiento, y cuándo conviene comer', onTap: () => context.push('/metas')),
       StepsCard(date: _date),
+      WaterCard(date: _date),
       if (entries is AsyncError) ErrorView(entries.error!),
       if (list == null && entries is! AsyncError) const LoadingView(),
       if (repeat.isNotEmpty)
         _RepeatCard(
           title: _date == todayKey() ? 'Repetir de ayer' : 'Repetir del ${weekdayDate(previous)}',
           meals: repeat,
-          source: previousList!,
-          onCopy: (slots) => _copy(previousList.where((e) => slots.contains(e.meal)).toList()),
+          source: previousMeals!,
+          onCopy: (slots) => _copy(previousMeals.where((e) => slots.contains(e.meal)).toList()),
         ),
       if (isEmpty)
         const AppCard(
@@ -100,17 +131,26 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
         ),
       if (list != null)
         for (final slot in MealSlot.values)
-          if (list.any((e) => e.meal == slot))
+          if (list.any((e) => e.meal == slot && !e.fromRoute))
             _MealCard(
               slot: slot,
               date: _date,
               preview: ref.watch(previewEnabledProvider),
-              items: list.where((e) => e.meal == slot).toList(),
-              onDelete: (e) => runGuarded(context, () => ref.read(nutritionActionsProvider).deleteEntry(_date, e)),
+              items: list.where((e) => e.meal == slot && !e.fromRoute).toList(),
+              onDelete: _delete,
             ),
+      if (routeItems.isNotEmpty) _MealCard(slot: MealSlot.snack, route: true, items: routeItems, onDelete: _delete),
       if (list != null && list.isNotEmpty)
         Text('Total del día: ${formatMacro(MacroKey.kcal, totals.kcal)} kcal', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
     ]);
+  }
+
+  Future<void> _delete(DiaryEntry e) async {
+    final actions = ref.read(nutritionActionsProvider);
+    final date = _date;
+    if (await runGuarded(context, () => actions.deleteEntry(date, e)) && mounted) {
+      showUndo(context, '«${e.name}» eliminado', () => actions.restoreEntry(date, e).ignore());
+    }
   }
 
   Future<void> _copy(List<DiaryEntry> source) async {
@@ -282,9 +322,12 @@ class _CopyMealsSheetState extends ConsumerState<CopyMealsSheet> {
 }
 
 class _MealCard extends StatelessWidget {
-  const _MealCard({required this.slot, required this.items, required this.onDelete, this.date, this.preview = false});
+  const _MealCard({required this.slot, required this.items, required this.onDelete, this.date, this.preview = false, this.route = false});
 
   final MealSlot slot;
+
+  /// Lo comido en rutas (se guarda como snack, pero va aparte).
+  final bool route;
   final List<DiaryEntry> items;
   final void Function(DiaryEntry) onDelete;
 
@@ -295,11 +338,11 @@ class _MealCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final meta = mealMeta[slot]!;
+    final meta = route ? const MealMeta('En ruta', Icons.route) : mealMeta[slot]!;
     return CardList(
       header: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: preview ? () => context.push('/diario/comida/${slot.name}${date == null ? '' : '?d=$date'}') : null,
+        onTap: preview && !route ? () => context.push('/diario/comida/${slot.name}${date == null ? '' : '?d=$date'}') : null,
         child: CardHeader(meta.label, icon: meta.icon, trailing: MacroInline(sumMacros(items.map((i) => i.macros)), fontSize: 11)),
       ),
       children: [
@@ -330,6 +373,52 @@ class _MealCard extends StatelessWidget {
             ]),
           ),
       ],
+    );
+  }
+}
+
+/// La meta del día subió por una ruta: lo dice con tacto y explica por qué al tocarlo.
+class RouteBonusNote extends ConsumerWidget {
+  const RouteBonusNote({super.key, required this.date, required this.kcal});
+
+  final String date;
+  final int kcal;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final routes = ref.watch(routeBonusesProvider)[date] ?? const [];
+    final what = routes.length == 1 ? 'tu ${routes.first.activity.discipline.titleBase.toLowerCase()}' : 'tus ${routes.length} rutas';
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      onTap: () => showSheet<void>(
+        context,
+        title: 'Meta con tu ruta',
+        builder: (_) => PageBody(gap: 12, children: [
+          for (final r in routes)
+            Row(children: [
+              Icon(Icons.route, size: 18, color: c.primary),
+              const SizedBox(width: 10),
+              Expanded(child: Text(r.activity.title, style: TextStyle(fontSize: 14, color: c.fgStrong))),
+              Text('+${formatNumber(r.kcal)} kcal', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: tabular)),
+            ]),
+          Text(
+            'Lo que gastaste en la ruta se suma a tu meta de hoy, sobre todo en carbohidratos: son el combustible del ejercicio '
+            'y de la recuperación. Lo que comiste en ruta ya está contado dentro de esa energía, así que no se descuenta de tu día.\n\n'
+            'Se cuenta el gasto neto (sin el reposo, que ya está en tu gasto diario), estimado con tu peso y la velocidad de la ruta. '
+            'Puedes desactivarlo en Ajustes › Rutas.',
+            style: TextStyle(fontSize: 13, color: c.fg, height: 1.5),
+          ),
+        ]),
+      ),
+      child: Row(children: [
+        Icon(Icons.bolt, size: 18, color: c.primary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text('Tu meta sube +${formatNumber(kcal)} kcal por $what', style: TextStyle(fontSize: 13, color: c.fgStrong)),
+        ),
+        Icon(Icons.info_outline, size: 18, color: c.faint),
+      ]),
     );
   }
 }

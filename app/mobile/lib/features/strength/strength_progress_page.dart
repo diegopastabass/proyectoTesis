@@ -17,6 +17,7 @@ import '../../ui/format.dart';
 import '../../ui/trend_chart.dart';
 import '../../ui/widgets.dart';
 import 'exercise_widgets.dart';
+import 'unit_history_widgets.dart';
 
 /// Rutina de cada sesión: su id o, si fue libre, su nombre.
 String _groupKey(Workout w) => w.routineId ?? 'nombre:${w.name}';
@@ -67,6 +68,7 @@ class _StrengthProgressPageState extends ConsumerState<StrengthProgressPage> {
       final frequent = exerciseFrequency(workouts);
 
       return PageBody(children: [
+        const UnitIssuesBanner(),
         TileGrid(columns: 3, children: [
           StatTile(
             icon: Icons.calendar_month,

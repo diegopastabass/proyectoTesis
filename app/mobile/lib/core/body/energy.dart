@@ -148,14 +148,18 @@ ObservedProgress observedProgress(Iterable<LoggedDay> days, List<WeightEntry> we
 }
 
 /// Gasto real estimado con las últimas 4 semanas; null si aún faltan datos.
-ObservedEnergy? observedEnergy(Iterable<LoggedDay> days, List<WeightEntry> weights, String today) {
+///
+/// `routeKcal`: gasto neto de las rutas registradas en la ventana. Se descuenta
+/// porque ese gasto se suma aparte a la meta del día en que se hizo la ruta (si no,
+/// se contaría dos veces).
+ObservedEnergy? observedEnergy(Iterable<LoggedDay> days, List<WeightEntry> weights, String today, {double routeKcal = 0}) {
   final logged = _windowDays(days, today);
   final w = _windowWeights(weights, today);
   if (logged.length < minObservedDays || w.length < 3 || daysBetween(w.first.date, w.last.date) < minWeightSpanDays) return null;
   final slope = trendPerDay(w);
   if (slope == null) return null;
   final avg = logged.fold<double>(0, (s, d) => s + d.kcal) / logged.length;
-  final tdee = avg - slope * kcalPerKg;
+  final tdee = avg - slope * kcalPerKg - routeKcal / observedWindowDays;
   // Un resultado fuera de rango indica registros incompletos, no un gasto real.
   if (tdee < 1200 || tdee > 6000) return null;
   return ObservedEnergy(tdee: _round10(tdee), avgIntake: jsRound(avg), days: logged.length, ratePerWeek: round2(slope * 7));
@@ -197,3 +201,26 @@ Goals suggestGoals({required int tdee, required double kg, required GoalType goa
 int _round10(double v) => jsRound(v / 10) * 10;
 
 double _round5(double v) => (jsRound(v / 5) * 5).toDouble();
+
+/// Parte del gasto de una ruta que va a carbohidratos en la meta del día: son el
+/// combustible del ejercicio y de la recuperación del glucógeno.
+const routeCarbShare = 0.7;
+
+/// Objetivos del día con el gasto de las rutas sumado: suben las calorías y los
+/// carbohidratos; proteína, grasa y fibra no cambian.
+Goals addRouteBonus(Goals base, int bonusKcal) {
+  if (bonusKcal <= 0) return base;
+  final carbs = _round5(bonusKcal * routeCarbShare / 4);
+  Range plus(Range r, double v) => Range(r.min + v, r.max + v);
+  return Goals(
+    ranges: {
+      for (final k in MacroKey.values)
+        k: switch (k) {
+          MacroKey.kcal => plus(base.range(k), bonusKcal.toDouble()),
+          MacroKey.carbs => plus(base.range(k), carbs),
+          _ => base.range(k),
+        },
+    },
+    weights: base.weights,
+  );
+}

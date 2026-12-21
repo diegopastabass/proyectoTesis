@@ -6,9 +6,11 @@ import '../../app/cardio_providers.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
+import '../../core/cardio/fueling.dart';
 import '../../ui/rpe.dart';
 import '../../ui/widgets.dart';
 import 'cardio_widgets.dart';
+import 'fueling_widgets.dart';
 
 /// Al terminar: título, descripción y disciplina antes de guardar.
 class SaveActivityPage extends ConsumerStatefulWidget {
@@ -24,6 +26,10 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
   int? _rpe;
   bool _saving = false;
 
+  /// Lo comido en la ruta (se inicia con lo respondido en los avisos).
+  FuelRecord? _fuel;
+  bool _logFuel = true;
+
   @override
   void dispose() {
     _title.dispose();
@@ -35,7 +41,7 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
     setState(() => _saving = true);
     CardioActivity? saved;
     final ok = await runGuarded(context, () async {
-      saved = await ref.read(recordingProvider.notifier).save(title: _title.text, description: _description.text, rpe: _rpe);
+      saved = await ref.read(recordingProvider.notifier).save(title: _title.text, description: _description.text, rpe: _rpe, fueling: _fuel, logFuel: _logFuel);
     }, success: 'Actividad guardada');
     if (!mounted) return;
     if (ok && saved != null) {
@@ -69,6 +75,9 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
     final r = snap.recording;
     final stats = r.stats(r.pausedAt ?? DateTime.now().millisecondsSinceEpoch);
     final kg = ref.watch(weightsProvider).value?.lastOrNull?.kg;
+    if (r.fuel case final f? when _fuel == null) _fuel = FuelRecord(plan: f.plan, events: [...f.events]);
+    final bonus = ref.watch(routeBonusEnabledProvider) ? estimateNetKcal(r.discipline, stats, kg) : null;
+    final longWithoutFuel = r.fuel == null && stats.durationS >= 75 * 60;
 
     return Scaffold(
       appBar: AppBar(
@@ -110,6 +119,30 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
               RpePicker(value: _rpe, onChanged: (v) => setState(() => _rpe = v)),
             ]),
           ),
+          if (_fuel case final fuel?)
+            FuelSaveCard(
+              record: fuel,
+              durationS: stats.durationS,
+              bonusKcal: bonus,
+              log: _logFuel,
+              onChanged: (f) => setState(() => _fuel = f),
+              onLogChanged: (v) => setState(() => _logFuel = v),
+            )
+          else if (longWithoutFuel)
+            AppCard(
+              padding: const EdgeInsets.all(12),
+              child: Row(children: [
+                Icon(Icons.restaurant_outlined, color: c.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'En rutas de más de una hora, comer 30 a 60 g de carbohidratos por hora ayuda a rendir y a recuperarte. '
+                    'La próxima vez puedes activar los recordatorios antes de iniciar.${bonus != null && bonus > 0 ? ' Hoy tu meta sube +$bonus kcal por esta ruta.' : ''}',
+                    style: TextStyle(fontSize: 12, color: c.muted, height: 1.4),
+                  ),
+                ),
+              ]),
+            ),
           RouteMap(
             segments: [
               for (final s in r.segments) [for (final p in s) p.latLng],
