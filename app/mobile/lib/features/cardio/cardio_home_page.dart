@@ -10,6 +10,7 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/geo.dart';
+import '../../l10n/l10n.dart';
 import '../../platform/capability.dart';
 import '../../platform/platform_providers.dart';
 import '../../ui/format.dart';
@@ -49,7 +50,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
     if (status.usable) {
       context.push('/cardio/grabar');
     } else {
-      showToast(context, 'Sin permiso de ubicación no se puede grabar la ruta. Actívalo en Ajustes de iOS.', error: true);
+      showToast(context, l10n.cardio.noLocation, error: true);
     }
   }
 
@@ -65,41 +66,16 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
     final recent = ref.watch(cardioActivitiesProvider).value ?? const [];
 
     final (gpsText, gpsColor) = switch (status) {
-      CapabilityStatus.granted when fix == null => ('Buscando señal GPS…', c.warning),
-      CapabilityStatus.granted => ('GPS listo · ±${fix!.accuracy?.round() ?? '?'} m', fix.accuracy != null && fix.accuracy! <= 20 ? c.success : c.warning),
-      CapabilityStatus.notDetermined => ('Se pedirá permiso de ubicación al iniciar', c.muted),
-      CapabilityStatus.denied => ('Ubicación desactivada', c.danger),
-      CapabilityStatus.unsupported || CapabilityStatus.notImplemented => ('El GPS funciona en el iPhone', c.muted),
-      null => ('Revisando el GPS…', c.muted),
+      CapabilityStatus.granted when fix == null => (l10n.cardio.searchingGps, c.warning),
+      CapabilityStatus.granted => (l10n.cardio.gpsReady(fix!.accuracy?.round() ?? '?'), fix.accuracy != null && fix.accuracy! <= 20 ? c.success : c.warning),
+      CapabilityStatus.notDetermined => (l10n.cardio.locationWillAsk, c.muted),
+      CapabilityStatus.denied => (l10n.cardio.locationOff, c.danger),
+      CapabilityStatus.unsupported || CapabilityStatus.notImplemented => (l10n.cardio.gpsOnIphone, c.muted),
+      null => (l10n.cardio.checkingGps, c.muted),
     };
 
     return PageBody(
       children: [
-        if (recording != null)
-          AppCard(
-            borderColor: c.primary.withValues(alpha: 0.5),
-            padding: const EdgeInsets.all(12),
-            onTap: () => context.push(recording.tracking ? '/cardio/grabar' : '/cardio/guardar'),
-            child: Row(
-              children: [
-                GradientIcon(disciplineIcon(recording.recording.discipline)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(recording.tracking ? 'Grabando' : 'Actividad sin guardar', style: TextStyle(fontSize: 12, color: c.muted)),
-                      Text(
-                        '${recording.recording.discipline.label} · ${formatKm(recording.recording.metrics.distanceM)}',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right, color: c.faint),
-              ],
-            ),
-          ),
         RouteMap(segments: const [], current: fix == null ? null : LatLng(fix.latitude, fix.longitude), follow: true, height: 220),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -109,7 +85,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
             Flexible(
               child: Text(gpsText, style: TextStyle(fontSize: 12, color: gpsColor)),
             ),
-            if (status == CapabilityStatus.denied) TextButton(onPressed: () => launchUrl(Uri.parse('app-settings:')), child: const Text('Ajustes')),
+            if (status == CapabilityStatus.denied) TextButton(onPressed: () => launchUrl(Uri.parse('app-settings:')), child: Text(l10n.nav.settings)),
           ],
         ),
         Center(
@@ -120,7 +96,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
           child: Semantics(
             container: true,
             button: true,
-            label: recording != null ? 'Volver a la grabación' : 'Iniciar ${_discipline.label.toLowerCase()}',
+            label: recording != null ? l10n.cardio.backToRecording : l10n.cardio.startSport(_discipline.label.toLowerCase()),
             excludeSemantics: true,
             // La sombra va por fuera: dentro del Material se recortaría a su rectángulo y se vería un recuadro.
             child: Pressable(
@@ -147,7 +123,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
                         children: [
                           Icon(recording != null ? Icons.fiber_manual_record : Icons.play_arrow_rounded, size: 52, color: c.onPrimary),
                           Text(
-                            recording != null ? 'CONTINUAR' : 'INICIAR',
+                            recording != null ? l10n.cardio.continueCaps : l10n.cardio.startCaps,
                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: c.onPrimary),
                           ),
                         ],
@@ -160,27 +136,23 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
           ),
         ),
         if (ref.watch(previewEnabledProvider))
-          Row(children: [
-            for (final (i, (icon, label, route)) in const [
-              (Icons.edit_note, 'A mano', '/cardio/manual'),
-              (Icons.watch_outlined, 'Del reloj', '/cardio/reloj'),
-              (Icons.upload_file, 'Archivo', '/cardio/archivo'),
-            ].indexed) ...[
-              if (i > 0) const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 42), textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  onPressed: () => context.push(route),
-                  icon: Icon(icon, size: 17),
-                  label: Text(label),
-                ),
+          ButtonRow(children: [
+            for (final (icon, label, route) in [
+              (Icons.edit_note, l10n.cardio.byHand, '/cardio/manual'),
+              (Icons.watch_outlined, l10n.cardio.fromWatch, '/cardio/reloj'),
+              (Icons.upload_file, l10n.cardio.file, '/cardio/archivo'),
+            ])
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 42)),
+                onPressed: () => context.push(route),
+                icon: Icon(icon, size: 17),
+                label: Text(label, style: const TextStyle(fontSize: 13)),
               ),
-            ],
           ]),
         if (recent.isNotEmpty) ...[
           SectionTitle(
-            'Últimas actividades',
-            trailing: TextButton(onPressed: () => context.go('/cardio/historial'), child: const Text('Ver todo')),
+            l10n.cardio.latestActivities,
+            trailing: TextButton(onPressed: () => context.go('/cardio/historial'), child: Text(l10n.common.seeAll)),
           ),
           for (final a in recent.take(2)) ActivityTile(activity: a),
         ],
@@ -221,10 +193,8 @@ class ActivityTile extends StatelessWidget {
                     Icon(disciplineIcon(a.discipline), size: 15, color: c.primary),
                     const SizedBox(width: 4),
                     Expanded(
-                      child: Text(
+                      child: ShortText(
                         a.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong),
                       ),
                     ),
@@ -232,16 +202,14 @@ class ActivityTile extends StatelessWidget {
                       a.syncState == SyncState.synced ? Icons.cloud_done_outlined : Icons.cloud_upload_outlined,
                       size: 15,
                       color: a.syncState == SyncState.synced ? c.faint : c.warning,
-                      semanticLabel: a.syncState == SyncState.synced ? 'Respaldada' : 'Pendiente de respaldo',
+                      semanticLabel: a.syncState == SyncState.synced ? l10n.cardio.backedUpShort : l10n.cardio.pendingShort,
                     ),
                   ],
                 ),
                 Text(capitalize(weekdayDate(a.date)), style: TextStyle(fontSize: 11, color: c.faint)),
                 const SizedBox(height: 4),
-                Text(
+                ShortText(
                   headlineMetrics(a.discipline, a.stats).map((m) => m.value).join('  ·  '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: c.fg, fontFeatures: tabular),
                 ),
               ],

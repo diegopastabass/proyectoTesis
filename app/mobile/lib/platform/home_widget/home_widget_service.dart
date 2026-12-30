@@ -30,6 +30,7 @@ class HomeWidgetData {
     this.stepsGoal = 0,
     this.routeBonusKcal = 0,
     this.updatedAt = 0,
+    this.language = 'es',
   });
 
   /// Día del resumen (YYYY-MM-DD): pasada la medianoche el widget deja de mostrar
@@ -67,6 +68,9 @@ class HomeWidgetData {
   /// No cuenta para comparar.
   final int updatedAt;
 
+  /// Idioma de la app: el widget y la isla dinámica hablan el mismo.
+  final String language;
+
   Map<String, Object?> toMap() => {
         'date': date,
         'streak': streak,
@@ -89,6 +93,7 @@ class HomeWidgetData {
         'stepsGoal': stepsGoal,
         'routeBonusKcal': routeBonusKcal,
         'updatedAt': updatedAt,
+        'language': language,
       };
 
   Map<String, Object?> get _compared => toMap()..remove('updatedAt');

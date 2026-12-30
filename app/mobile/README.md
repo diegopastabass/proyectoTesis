@@ -120,8 +120,10 @@ flutter test
 
 - `test/core/`: port de las pruebas de la web (`src/core/__tests__`). La lógica de Dart da los mismos resultados que la de TypeScript.
 - `test/app_smoke_test.dart`: arranca la app con el backend en memoria a tamaño de iPhone y recorre todas las pantallas. Falla ante cualquier excepción o desborde de diseño, y ante textos escritos para quien desarrolla.
+- `test/app_today_test.dart`: Hoy, la barra flotante, el botón +, la bienvenida y los recordatorios.
 - `test/app_nutrition_test.dart`, `test/app_strength_test.dart` y `test/app_cardio_test.dart`: los flujos de cada sección, como registrar una lista, terminar un entrenamiento o grabar una ruta. Comparten los ayudantes de `test/support/app_harness.dart`.
-- `test/text_scale_test.dart`: las pantallas reales con el texto al 135 % y al 200 % (Ajustes de iOS › Texto más grande).
+- `test/text_scale_test.dart`: las pantallas reales con la letra normal, al 135 % y al 200 % (Ajustes de iOS › Texto más grande), en los dos idiomas. Falla si algo se desborda, si un nombre o una cifra se corta o si una palabra queda partida en dos líneas.
+- `test/app_language_test.dart`: la app completa en inglés y el cambio de idioma.
 - `test/theme_test.dart`: el contraste de los textos en claro y en oscuro.
 - `test/failures_test.dart`: los mensajes de error y los reintentos.
 
@@ -135,7 +137,7 @@ flutter build web && python3 -m http.server 8091 --directory build/web
 
 ## Pantallas de diseño y capturas de la tesis
 
-En modo demostración aparecen además las pantallas de diseño de los casos de uso que todavía no tienen backend: comunidad, IA, reloj y archivos `.fit`, metas del día, términos, privacidad y suscripción (el cuestionario inicial, el plan semanal y las alertas de fatiga ya son reales desde el 09-11-2026, ver [../docs/motor-de-sugerencias.md](../docs/motor-de-sugerencias.md)). Usan datos simulados (`lib/data/simulated/`, `lib/app/sim_providers.dart`) y sus rutas están en `_previewPaths` (`lib/app/router.dart`): **con Firebase real no se muestran**.
+En modo demostración aparecen además las pantallas de diseño de los casos de uso que todavía no tienen backend: comunidad, IA, reloj y archivos `.fit`, metas del día, privacidad y suscripción (el cuestionario inicial, el plan semanal y las alertas de fatiga ya son reales desde el 09-11-2026, ver [../docs/motor-de-sugerencias.md](../docs/motor-de-sugerencias.md)). Usan datos simulados (`lib/data/simulated/`, `lib/app/sim_providers.dart`) y sus rutas están en `_previewPaths` (`lib/app/router.dart`): **con Firebase real no se muestran**.
 
 Las capturas de `figuras/interfaces/` se toman en un simulador sin tocar la pantalla:
 
@@ -151,7 +153,7 @@ La app abre cada pantalla por su ruta y avisa cuando ya se dibujó. El entrenami
 
 ## Datos compartidos con la web
 
-`assets/data/` partió como copia de `../src/data` (semilla de alimentos, catálogo de ejercicios y nombres en español). Con la web en desuso, `assets/data/exercises_es.json` ya tiene nombres propios de la app (ejercicios de los programas sugeridos): **no ejecutes `tool/sync_assets.py`** sin revisar el resultado, porque los sobrescribiría. Para traer cambios de la web:
+`assets/data/` partió como copia de `../src/data` (semilla de alimentos, catálogo de ejercicios y nombres en español). Con la web en desuso, `assets/data/exercises_es.json` ya tiene nombres propios de la app (ejercicios de los programas sugeridos) y `assets/data/foods.seed.json`, los nombres en inglés: **no ejecutes `tool/sync_assets.py`** sin revisar el resultado, porque los sobrescribiría. Para traer cambios de la web:
 
 ```bash
 python3 tool/sync_assets.py
@@ -166,7 +168,8 @@ lib/
   platform/    funciones del sistema: health/ (Apple Salud), location/, motion/ (podómetro), capability.dart
   app/         arranque, configuración, tema, rutas, shell y proveedores de estado (Riverpod)
   features/    pantallas: nutrition/, strength/, cardio/, settings/, auth/
-  ui/          componentes y formatos compartidos (gráfico de tendencia, anillo de puntaje, barras de macros…)
+  ui/          componentes y formatos compartidos (gráfico de tendencia, mapa de músculos, barras de macros…)
+  l10n/        textos en español e inglés y formatos de números y fechas
 env/           configuración por entorno para --dart-define-from-file
 tool/          sync_assets.py
 ```

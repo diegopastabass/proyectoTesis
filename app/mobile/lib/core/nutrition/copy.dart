@@ -46,3 +46,10 @@ List<MealSlot> mealsToRepeat(Iterable<DiaryEntry> source, Iterable<DiaryEntry> t
   final available = source.map((e) => e.meal).toSet();
   return [for (final m in MealSlot.values) if (available.contains(m) && !taken.contains(m)) m];
 }
+
+/// Lo que aportan `grams` gramos de un alimento o una receta con el catálogo actual.
+/// null si ya no existe.
+Macros? macrosOf(EntryKind kind, String id, double grams, {required Map<String, Food> foods, required Map<String, Recipe> recipes}) => switch (kind) {
+      EntryKind.food => switch (foods[id]) { final f? => macrosForGrams(f.per100g, grams), null => null },
+      EntryKind.recipe => switch (recipes[id]) { final r? => recipeAmountForGrams(r, grams).macros, null => null },
+    };

@@ -5,7 +5,7 @@ import 'package:asistente_deportivo/core/body/progress.dart';
 import 'package:asistente_deportivo/core/common/date.dart';
 import 'package:asistente_deportivo/core/nutrition/copy.dart';
 import 'package:asistente_deportivo/core/nutrition/models.dart';
-import 'package:asistente_deportivo/core/nutrition/score.dart';
+import 'package:asistente_deportivo/core/nutrition/goals.dart';
 import 'package:asistente_deportivo/core/strength/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 

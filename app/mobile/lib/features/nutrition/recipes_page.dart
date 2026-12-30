@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/numbers.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/macros.dart';
 import '../../ui/widgets.dart';
 
@@ -18,15 +19,15 @@ class RecipesPage extends ConsumerWidget {
       ref.watch(nutritionDataProvider),
       builder: (data) => PageBody(gap: 12, children: [
         SectionTitle(
-          'Mis recetas',
-          trailing: IconButton.filled(tooltip: 'Nueva receta', onPressed: () => context.push('/recetas/nueva'), icon: const Icon(Icons.add)),
+          l10n.nutrition.myRecipes,
+          trailing: IconButton.filled(tooltip: l10n.nutrition.newRecipe, onPressed: () => context.push('/recetas/nueva'), icon: const Icon(Icons.add)),
         ),
         if (data.recipes.isEmpty)
-          const AppCard(
+          AppCard(
             child: EmptyState(
               icon: Icons.menu_book_outlined,
-              title: 'Aún no tienes recetas',
-              message: 'Crea una y luego escribe su nombre en la lista, por ejemplo "Pollo al limón 2 porciones".',
+              title: l10n.nutrition.noRecipes,
+              message: l10n.nutrition.noRecipesHint,
             ),
           )
         else
@@ -35,9 +36,9 @@ class RecipesPage extends ConsumerWidget {
               ListTile(
                 onTap: () => context.push('/recetas/${r.id}'),
                 leading: Icon(Icons.menu_book_outlined, color: c.primary),
-                title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: ShortText(r.name),
                 subtitle: Wrap(spacing: 8, children: [
-                  Text('${plainEs(r.servings)} porc. · ${r.ingredients.length} ingr. · por porción', style: TextStyle(fontSize: 11, color: c.faint)),
+                  Text(l10n.nutrition.recipeLine(plainNumber(r.servings), r.ingredients.length), style: TextStyle(fontSize: 11, color: c.faint)),
                   MacroInline(r.perServing, fontSize: 11),
                 ]),
                 trailing: Icon(Icons.chevron_right, color: c.faint),

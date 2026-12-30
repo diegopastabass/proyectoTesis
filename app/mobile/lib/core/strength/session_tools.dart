@@ -103,7 +103,7 @@ DraftExercise withWarmups(DraftExercise e, double work, {bool barbell = false}) 
   if (warm.isEmpty) return e;
   final keep = e.sets.where((s) => s.type != SetType.warmup || s.done).toList();
   return e.withSets([
-    for (final w in warm) DraftSet(key: newKey(), type: SetType.warmup, kg: plainEs(w.weight), reps: '${w.reps}'),
+    for (final w in warm) DraftSet(key: newKey(), type: SetType.warmup, kg: plainNumber(w.weight), reps: '${w.reps}'),
     ...keep,
   ]);
 }

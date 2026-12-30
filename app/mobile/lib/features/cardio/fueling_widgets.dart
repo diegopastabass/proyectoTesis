@@ -13,8 +13,10 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/fueling.dart';
+import '../../core/common/normalize.dart';
 import '../../core/nutrition/macros.dart';
 import '../../core/nutrition/models.dart';
+import '../../l10n/l10n.dart';
 import '../../platform/capability.dart';
 import '../../platform/platform_providers.dart';
 import '../../ui/widgets.dart';
@@ -28,7 +30,7 @@ Future<void> _ensureNotifications(BuildContext context, WidgetRef ref) async {
   var status = await ref.read(notificationStatusProvider.future);
   if (status == CapabilityStatus.notDetermined) status = await requestNotifications(ref);
   if (context.mounted && status == CapabilityStatus.denied) {
-    showToast(context, 'Las notificaciones están desactivadas: verás los avisos solo en la pantalla de la ruta.', icon: Icons.notifications_off_outlined);
+    showToast(context, l10n.cardio.noticesOff, icon: Icons.notifications_off_outlined);
   }
 }
 
@@ -53,13 +55,13 @@ class FuelStartCard extends ConsumerWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Alimentación en ruta', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+            Text(l10n.cardio.fueling, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
             Text(
               prefs.enabled
                   ? '${s.plan.summary} · ${s.duration.label}'
                   : long
-                      ? 'En rutas de más de 1 h conviene comer. Te recordamos cuándo.'
-                      : 'Recordatorios para comer mientras entrenas',
+                      ? l10n.cardio.fuelingPitch
+                      : l10n.cardio.fuelingSubtitle,
               style: TextStyle(fontSize: 12, color: c.muted),
             ),
           ]),
@@ -80,7 +82,7 @@ class FuelStartCard extends ConsumerWidget {
 /// Hoja para ajustar el plan. Antes de empezar guarda las preferencias de la
 /// disciplina; durante la ruta (`live`) cambia el plan de la grabación en curso.
 Future<void> showFuelPlanSheet(BuildContext context, {required Discipline discipline, bool live = false}) =>
-    showSheet<void>(context, title: 'Alimentación en ruta', builder: (_) => _FuelPlanEditor(discipline: discipline, live: live));
+    showSheet<void>(context, title: l10n.cardio.fueling, builder: (_) => _FuelPlanEditor(discipline: discipline, live: live));
 
 class _FuelPlanEditor extends ConsumerStatefulWidget {
   const _FuelPlanEditor({required this.discipline, required this.live});
@@ -127,12 +129,12 @@ class _FuelPlanEditorState extends ConsumerState<_FuelPlanEditor> {
   Future<void> _pickItem() async {
     final data = ref.read(nutritionDataProvider).value;
     if (data == null) return;
-    final result = await showFoodPicker(context, matcher: data.ctx.matcher, ctx: data.ctx, title: '¿Qué llevas?', allowCreate: false);
+    final result = await showFoodPicker(context, matcher: data.ctx.matcher, ctx: data.ctx, title: l10n.cardio.whatDoYouCarry, allowCreate: false);
     if (result is! Picked || !mounted) return;
     final item = fuelItemFor(result.candidate.kind, result.candidate.id, data.ctx.foods, data.ctx.recipes);
     if (item == null) return;
     if (item.unitCarbs < 1) {
-      showToast(context, '${item.name} casi no tiene carbohidratos: elige otro o deja los gramos genéricos.', icon: Icons.info_outline);
+      showToast(context, l10n.cardio.almostNoCarbs(item.name), icon: Icons.info_outline);
       return;
     }
     setState(() => _plan = _plan.copyWith(item: item));
@@ -153,7 +155,7 @@ class _FuelPlanEditorState extends ConsumerState<_FuelPlanEditor> {
     final suggestion = _suggestion;
     final item = _plan.item;
     return PageBody(gap: 12, children: [
-      Text('¿Cuánto planeas que dure?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong)),
+      Text(l10n.cardio.howLong, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong)),
       ChoicePills<PlannedDuration>(
         options: PlannedDuration.values,
         selected: _duration,
@@ -168,9 +170,9 @@ class _FuelPlanEditorState extends ConsumerState<_FuelPlanEditor> {
             Icon(Icons.lightbulb_outline, size: 18, color: c.primary),
             const SizedBox(width: 8),
             Expanded(
-              child: Text('Sugerencia: ${suggestion.plan.summary}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong)),
+              child: Text(l10n.cardio.suggestion(suggestion.plan.summary), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong)),
             ),
-            if (_custom) TextButton(onPressed: _reset, child: const Text('Usar')),
+            if (_custom) TextButton(onPressed: _reset, child: Text(l10n.common.use)),
           ]),
           const SizedBox(height: 4),
           for (final r in suggestion.reasons)
@@ -180,10 +182,10 @@ class _FuelPlanEditorState extends ConsumerState<_FuelPlanEditor> {
             ),
         ]),
       ),
-      Text('Carbohidratos por hora', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong)),
+      Text(l10n.cardio.carbsPerHour, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong)),
       Row(children: [
         IconButton.outlined(
-          tooltip: 'Menos',
+          tooltip: l10n.common.less,
           onPressed: _plan.carbsPerHour <= 10 ? null : () => _edit(_plan.copyWith(carbsPerHour: _plan.carbsPerHour - 5)),
           icon: const Icon(Icons.remove),
         ),
@@ -192,43 +194,43 @@ class _FuelPlanEditorState extends ConsumerState<_FuelPlanEditor> {
               textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: c.fgStrong, fontFeatures: tabular)),
         ),
         IconButton.outlined(
-          tooltip: 'Más',
+          tooltip: l10n.common.more,
           onPressed: _plan.carbsPerHour >= maxCarbsPerHour ? null : () => _edit(_plan.copyWith(carbsPerHour: _plan.carbsPerHour + 5)),
           icon: const Icon(Icons.add),
         ),
       ]),
       if (_plan.carbsPerHour > maxSuggestedCarbsPerHour)
-        Text('Sobre 90 g/h solo conviene si ya lo has practicado: el intestino necesita acostumbrarse.', style: TextStyle(fontSize: 11, color: c.warning)),
-      Text('Avisar cada', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong)),
+        Text(l10n.cardio.above90, style: TextStyle(fontSize: 11, color: c.warning)),
+      Text(l10n.cardio.remindEvery, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong)),
       ChoicePills<int>(
         options: _intervals,
         selected: _plan.intervalMin,
         label: (m) => '$m min',
         onSelected: (m) => _edit(_plan.copyWith(intervalMin: m)),
       ),
-      Text('Primer aviso a los ${_plan.firstAtMin} min. En cada aviso: ${_plan.doseText}.', style: TextStyle(fontSize: 12, color: c.muted)),
-      CardList(header: const CardHeader('¿Qué llevas?'), children: [
+      Text(l10n.cardio.firstNotice(_plan.firstAtMin, _plan.doseText), style: TextStyle(fontSize: 12, color: c.muted)),
+      CardList(header: CardHeader(l10n.cardio.whatDoYouCarry), children: [
         ListTile(
           leading: Icon(item.isGeneric ? Icons.grain : Icons.restaurant, color: c.primary),
-          title: Text(item.isGeneric ? 'Carbohidratos (gramos)' : item.name, style: TextStyle(fontSize: 14, color: c.fgStrong)),
+          title: Text(item.isGeneric ? l10n.cardio.carbsInGrams : item.name, style: TextStyle(fontSize: 14, color: c.fgStrong)),
           subtitle: Text(
-            item.isGeneric ? 'Geles, barras, bebida, fruta… lo anotas en gramos de carbohidratos' : '${item.unitCarbs.round()} g de carbohidratos por ${item.unitLabel ?? 'porción'}',
+            item.isGeneric ? l10n.cardio.carbsInGramsHint : l10n.cardio.carbsPerUnit(item.unitCarbs.round(), item.unitLabel == null ? l10n.cardio.servingUnit : l10n.terms.portion(item.unitLabel!)),
             style: TextStyle(fontSize: 12, color: c.muted),
           ),
-          trailing: TextButton(onPressed: _pickItem, child: const Text('Cambiar')),
+          trailing: TextButton(onPressed: _pickItem, child: Text(l10n.common.change)),
         ),
         if (!item.isGeneric)
           ListTile(
             dense: true,
             onTap: () => setState(() => _plan = _plan.copyWith(item: FuelItem.generic)),
-            title: Text('Volver a gramos genéricos', style: TextStyle(fontSize: 13, color: c.primary)),
+            title: Text(l10n.cardio.backToGeneric, style: TextStyle(fontSize: 13, color: c.primary)),
           ),
       ]),
       FilledButton.icon(
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
         onPressed: _apply,
         icon: const Icon(Icons.check),
-        label: Text(widget.live ? 'Aplicar a esta ruta' : 'Guardar y activar'),
+        label: Text(widget.live ? l10n.cardio.applyToRoute : l10n.cardio.saveAndTurnOn),
       ),
       if (widget.live && ref.watch(recordingProvider)?.recording.fuel != null)
         TextButton(
@@ -236,11 +238,10 @@ class _FuelPlanEditorState extends ConsumerState<_FuelPlanEditor> {
             ref.read(recordingProvider.notifier).setFuelPlan(null);
             Navigator.pop(context);
           },
-          child: Text('Quitar los avisos en esta ruta', style: TextStyle(color: c.danger)),
+          child: Text(l10n.cardio.removeNotices, style: TextStyle(color: c.danger)),
         ),
       Text(
-        'Las cantidades siguen las guías del ACSM: se cuentan por hora y no por peso, porque el límite es lo que el intestino alcanza a absorber. '
-        'Con tus respuestas al terminar, la próxima sugerencia se ajusta.',
+        l10n.cardio.fuelingScience,
         style: TextStyle(fontSize: 11, color: c.faint, height: 1.5),
       ),
     ]);
@@ -258,7 +259,7 @@ FuelItem? fuelItemFor(EntryKind kind, String id, Map<String, Food> foods, Map<St
   if (f == null) return null;
   final portion = f.portions.firstOrNull;
   final grams = portion?.grams ?? 50;
-  return FuelItem(refId: f.id, name: f.name, unitGrams: grams, unitMacros: macrosForGrams(f.per100g, grams), unitLabel: portion?.name ?? 'porción de ${grams.round()} g');
+  return FuelItem(refId: f.id, name: f.name, unitGrams: grams, unitMacros: macrosForGrams(f.per100g, grams), unitLabel: portion?.name ?? l10n.cardio.servingOf(grams.round()));
 }
 
 /// En la pantalla de grabación: cuánto falta para comer y el botón "Comí".
@@ -293,21 +294,19 @@ class FuelLiveBar extends ConsumerWidget {
             onTap: () => showFuelPlanSheet(context, discipline: discipline, live: true),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(
-                due ? 'Hora de comer' : 'Comer en ${_clock(left)}',
+                due ? l10n.cardio.timeToEat : l10n.cardio.eatIn(_clock(left)),
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.fgStrong, fontFeatures: tabular),
               ),
-              Text(
-                '${capitalizeFirst(session.plan.doseText)}${eaten > 0 ? ' · $eaten ${eaten == 1 ? 'vez' : 'veces'}' : ''}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              ShortText(
+                [capitalize(session.plan.doseText), if (eaten > 0) l10n.cardio.times(eaten)].join(' · '),
                 style: TextStyle(fontSize: 11, color: c.muted),
               ),
             ]),
           ),
         ),
         if (due) ...[
-          IconButton(tooltip: 'Recordar en $fuelSnoozeMin min', onPressed: ctrl.fuelSnooze, icon: Icon(Icons.snooze, color: c.muted)),
-          IconButton(tooltip: 'Omitir', onPressed: ctrl.fuelSkip, icon: Icon(Icons.close, color: c.muted)),
+          IconButton(tooltip: l10n.cardio.remindIn(fuelSnoozeMin), onPressed: ctrl.fuelSnooze, icon: Icon(Icons.snooze, color: c.muted)),
+          IconButton(tooltip: l10n.cardio.skip, onPressed: ctrl.fuelSkip, icon: Icon(Icons.close, color: c.muted)),
         ],
         FilledButton(
           style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
@@ -315,7 +314,7 @@ class FuelLiveBar extends ConsumerWidget {
             HapticFeedback.mediumImpact();
             ctrl.fuelEat();
           },
-          child: const Text('Comí'),
+          child: Text(l10n.cardio.ate),
         ),
       ]),
     );
@@ -361,23 +360,23 @@ class FuelSaveCard extends StatelessWidget {
         Row(children: [
           Icon(Icons.restaurant, size: 18, color: c.primary),
           const SizedBox(width: 8),
-          Expanded(child: Text('Alimentación en ruta', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong))),
-          Text('${total.carbs.round()} g carbos', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: tabular)),
+          Expanded(child: Text(l10n.cardio.fueling, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong))),
+          Text(l10n.cardio.carbsShort(total.carbs.round()), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: tabular)),
         ]),
         const SizedBox(height: 2),
         Text(
           record.events.isEmpty
-              ? 'No respondiste avisos. Si comiste algo, anótalo aquí.'
-              : 'Comiste $eaten de ${record.events.length} veces · ${record.carbsPerHourEaten(durationS).round()} g/h (plan: ${record.plan.carbsPerHour} g/h)',
+              ? l10n.cardio.noAnswers
+              : l10n.cardio.eatenSummary(eaten, record.events.length, record.carbsPerHourEaten(durationS).round(), record.plan.carbsPerHour),
           style: TextStyle(fontSize: 12, color: c.muted),
         ),
         const SizedBox(height: 8),
         Row(children: [
           Expanded(
-            child: Text(item.isGeneric ? 'Carbohidratos (g)' : '${item.name} (${item.unitLabel ?? 'porciones'})', style: TextStyle(fontSize: 13, color: c.fg)),
+            child: Text(item.isGeneric ? l10n.cardio.carbsG : '${item.name} (${item.unitLabel == null ? l10n.cardio.servingUnit : l10n.terms.portion(item.unitLabel!)})', style: TextStyle(fontSize: 13, color: c.fg)),
           ),
           IconButton(
-            tooltip: 'Menos',
+            tooltip: l10n.common.less,
             onPressed: record.totalUnits <= 0 ? null : () => onChanged(_withTotal(record, math.max(0, record.totalUnits - step))),
             icon: const Icon(Icons.remove_circle_outline),
           ),
@@ -387,13 +386,13 @@ class FuelSaveCard extends StatelessWidget {
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.fgStrong, fontFeatures: tabular)),
           ),
           IconButton(
-            tooltip: 'Más',
+            tooltip: l10n.common.more,
             onPressed: () => onChanged(_withTotal(record, record.totalUnits + step)),
             icon: const Icon(Icons.add_circle_outline),
           ),
         ]),
         const SizedBox(height: 6),
-        Text('¿Cómo te cayó lo que comiste?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong)),
+        Text(l10n.cardio.howDidItSit, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong)),
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 6, children: [
           for (final f in FuelFeeling.values)
@@ -403,17 +402,17 @@ class FuelSaveCard extends StatelessWidget {
               onSelected: (on) => onChanged(on ? record.copyWith(feeling: f) : record.copyWith(clearFeeling: true)),
             ),
         ]),
-        Text('Con esto ajustamos la sugerencia de tu próxima ruta.', style: TextStyle(fontSize: 11, color: c.faint)),
+        Text(l10n.cardio.howDidItSitHint, style: TextStyle(fontSize: 11, color: c.faint)),
         const Divider(height: 20),
         SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
           value: log && record.totalUnits > 0,
           onChanged: record.totalUnits > 0 ? onLogChanged : null,
-          title: Text('Sumar a mi registro (recomendado)', style: TextStyle(fontSize: 14, color: c.fgStrong)),
+          title: Text(l10n.cardio.addToDiary, style: TextStyle(fontSize: 14, color: c.fgStrong)),
           subtitle: Text(
             bonusKcal != null && bonusKcal! > 0
-                ? 'No se descuenta de tu día: tu meta de hoy sube +$bonusKcal kcal por la ruta, y lo que comiste ya está contado ahí.'
-                : 'Queda en tu diario, en «En ruta».',
+                ? l10n.cardio.addToDiaryBonus(bonusKcal)
+                : l10n.cardio.addToDiaryHint,
             style: TextStyle(fontSize: 12, color: c.muted),
           ),
         ),

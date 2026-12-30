@@ -12,6 +12,8 @@ library;
 
 import 'numbers.dart';
 
+import '../../l10n/l10n.dart';
+
 const kgPerLb = 0.45359237;
 const gPerOz = 28.349523125;
 const mPerMile = 1609.344;
@@ -39,7 +41,7 @@ enum WeightUnit {
   WeightUnit get other => this == kg ? lb : kg;
 
   /// Nombre largo para los textos ("kilos", "libras").
-  String get plural => this == kg ? 'kilos' : 'libras';
+  String get plural => l10n.terms.weightUnit(this);
 
   /// Valor guardado → unidad. `null` si el texto no es una unidad conocida.
   static WeightUnit? tryParse(Object? v) => WeightUnit.values.where((u) => u.name == v).firstOrNull;

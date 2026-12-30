@@ -14,6 +14,7 @@ import '../../core/strength/session.dart';
 import '../../core/strength/session_tools.dart';
 import '../../core/strength/stats.dart';
 import '../../core/strength/weights.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 import 'exercise_block.dart';
 import 'exercise_note_sheet.dart';
@@ -36,7 +37,7 @@ class RoutineEditorPage extends ConsumerWidget {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) context.go('/fuerza');
         });
-        return const Scaffold(body: LoadingView(text: 'Rutina no encontrada.'));
+        return Scaffold(body: LoadingView(text: l10n.strength.routineNotFound));
       }
       return _RoutineEditor(key: ValueKey(routine?.id ?? 'nueva'), routine: routine, data: data);
     });
@@ -64,7 +65,7 @@ class _Block {
 SetRow _row(SetType type, String kg, String reps) => SetRow(key: newKey(), type: type, kg: kg, reps: reps);
 
 /// Peso guardado (kg) como texto en la unidad del ejercicio.
-String _kgText(double? kg, WeightUnit unit) => kg == null ? '' : plainEs(displayWeight(kg, unit, decimals: 2));
+String _kgText(double? kg, WeightUnit unit) => kg == null ? '' : plainNumber(displayWeight(kg, unit, decimals: 2));
 
 /// Los pesos se escriben en la unidad del ejercicio y se guardan en kg.
 double? _parseKg(String text, WeightUnit unit) => switch (parseAmount(text)) { final v? => toKg(v, unit), null => null };
@@ -150,13 +151,13 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
       final name = _name.text.trim();
       final id = await ref.read(strengthActionsProvider).saveRoutine(name: name, exercises: exercises, id: widget.routine?.id);
       if (!mounted) return;
-      showToast(context, 'Rutina guardada');
+      showToast(context, l10n.strength.routineSaved);
       if (!start) {
         context.go('/fuerza');
         return;
       }
       if (ref.read(activeWorkoutProvider) != null &&
-          !await confirm(context, 'Ya tienes un entrenamiento en curso. ¿Descartarlo y empezar esta rutina?', accept: 'Empezar', destructive: true)) {
+          !await confirm(context, l10n.strength.replaceWorkoutWithRoutine, accept: l10n.common.start, destructive: true)) {
         if (mounted) context.go('/fuerza');
         return;
       }
@@ -182,7 +183,7 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
         b.sets = [
           for (final s in b.sets)
             switch (parseAmount(s.kg)) {
-              final v? => SetRow(key: s.key, type: s.type, kg: plainEs(round1(convertWeight(v, b.unit, to))), reps: s.reps),
+              final v? => SetRow(key: s.key, type: s.type, kg: plainNumber(round1(convertWeight(v, b.unit, to))), reps: s.reps),
               null => s,
             },
         ];
@@ -210,13 +211,13 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
     final data = widget.data;
     return PageBody(gap: 12, bottomPadding: 48, children: [
       PageHeader(
-        title: widget.routine != null ? 'Editar rutina' : 'Nueva rutina',
+        title: widget.routine != null ? l10n.strength.editRoutine : l10n.strength.newRoutine,
         onBack: () => Navigator.of(context).maybePop(),
         actions: [
-          if (widget.routine != null) IconButton(tooltip: 'Eliminar rutina', onPressed: _delete, icon: Icon(Icons.delete_outline, color: c.danger)),
-          IconButton.filledTonal(tooltip: 'Guardar y empezar', onPressed: _valid && !_saving ? () => _save(start: true) : null, icon: const Icon(Icons.play_arrow)),
+          if (widget.routine != null) IconButton(tooltip: l10n.strength.deleteRoutine, onPressed: _delete, icon: Icon(Icons.delete_outline, color: c.danger)),
+          IconButton.filledTonal(tooltip: l10n.strength.saveAndStart, onPressed: _valid && !_saving ? () => _save(start: true) : null, icon: const Icon(Icons.play_arrow)),
           const SizedBox(width: 4),
-          FilledButton(onPressed: _valid && !_saving ? _save : null, child: const Text('Guardar')),
+          FilledButton(onPressed: _valid && !_saving ? _save : null, child: Text(l10n.common.save)),
         ],
       ),
       AppCard(
@@ -226,15 +227,15 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
           maxLength: 60,
           autofocus: widget.routine == null,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(labelText: 'Nombre de la rutina', hintText: 'Rutina de pecho, Pierna A, Torso…', counterText: ''),
+          decoration: InputDecoration(labelText: l10n.strength.routineName, hintText: l10n.strength.routineNameExample, counterText: ''),
         ),
       ),
       if (_blocks.isEmpty)
-        const AppCard(
+        AppCard(
           child: EmptyState(
             icon: Icons.fitness_center,
-            title: 'Agrega ejercicios a la rutina',
-            message: 'Define las series de cada uno: las de calentamiento (C), las efectivas, los drop sets (D) y, si quieres, los kilos, repeticiones y el descanso.',
+            title: l10n.strength.addExercisesToRoutine,
+            message: l10n.strength.routineHint,
           ),
         ),
       for (var i = 0; i < _blocks.length; i++)
@@ -266,7 +267,7 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
             onAddDrop: (j) => setState(() {
               final at = dropInsertIndex(types, j);
               final drop = dropWeight(parseAmount(b.sets[at - 1].kg), b.unit);
-              b.sets = [...b.sets]..insert(at, _row(SetType.drop, plainEs(drop), ''));
+              b.sets = [...b.sets]..insert(at, _row(SetType.drop, plainNumber(drop), ''));
             }),
             restSec: b.restSec,
             onRestChange: (sec) => setState(() => b.restSec = sec),
@@ -303,14 +304,14 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
           setState(() => _blocks.add(_Block(
                 exercise.id,
                 last != null && last.isNotEmpty
-                    ? [for (final s in last) _row(s.type, _kgText(s.kg, unit), plainEs(s.reps))]
+                    ? [for (final s in last) _row(s.type, _kgText(s.kg, unit), plainNumber(s.reps))]
                     : [for (var k = 0; k < 3; k++) _row(SetType.normal, '', '')],
                 restForNewExercise(exercise.id, data.workouts),
                 unit,
               )));
         },
         icon: const Icon(Icons.add),
-        label: const Text('Agregar ejercicio'),
+        label: Text(l10n.strength.addExercise),
       ),
     ]);
   }

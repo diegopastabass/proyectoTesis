@@ -1,13 +1,12 @@
-/// Al crear la cuenta: términos de uso (CU-26, pantalla de diseño), cuestionario
-/// inicial y plan semanal sugerido (CU-12, reales: se guardan en el perfil y el plan
-/// lo arma el motor de sugerencias de `core/suggestions/`).
+/// Cuestionario inicial y plan semanal sugerido (CU-12): se guardan en el perfil, y el
+/// plan lo arma el motor de sugerencias de `core/suggestions/`. Son parte del primer
+/// recorrido (`welcome`, CU-29) y se vuelven a abrir desde Ajustes.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/body/energy.dart';
@@ -18,96 +17,17 @@ import '../../core/strength/programs.dart';
 import '../../core/suggestions/profile.dart';
 import '../../core/suggestions/reason.dart';
 import '../../core/suggestions/weekly_plan.dart';
+import '../../l10n/l10n.dart';
+import '../../ui/format.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
 import '../strength/strength_home_page.dart';
-
-const _termsVersion = '1.0';
-
-const _termsSections = [
-  ('Qué hace la aplicación', 'Te ayuda a registrar tus entrenamientos y tus comidas, y a ver cómo se relacionan. Sus sugerencias son orientativas.'),
-  ('No reemplaza a un profesional', 'La aplicación no entrega diagnósticos ni tratamientos. Ante una lesión o una condición de salud, consulta a un profesional.'),
-  ('Tus datos', 'Los datos de salud se tratan como datos sensibles, según la Ley N° 19.628. Tú decides qué compartir y puedes eliminar tu cuenta cuando quieras.'),
-  ('Lo que publicas', 'Eres responsable de tus publicaciones. Solo puedes subir fotos propias o con permiso, y el contenido que no cumpla las normas se puede ocultar.'),
-];
-
-/// CU-26: aceptar los términos de uso y el aviso legal.
-class TermsPage extends StatefulWidget {
-  const TermsPage({super.key, this.updated = false, this.refused = false, this.accepted = false});
-
-  /// Los términos cambiaron desde la última aceptación.
-  final bool updated;
-
-  /// Muestra el aviso de que son necesarios (lo usa el modo de capturas).
-  final bool refused;
-
-  /// Marca las casillas (lo usa el modo de capturas).
-  final bool accepted;
-
-  @override
-  State<TermsPage> createState() => _TermsPageState();
-}
-
-class _TermsPageState extends State<TermsPage> {
-  late bool _terms = widget.accepted;
-  late bool _legal = widget.accepted;
-  late bool _refused = widget.refused;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Términos de uso')),
-      bottomNavigationBar: BottomActions(children: [
-        FilledButton(onPressed: _terms && _legal ? () => context.push('/bienvenida/cuestionario') : null, child: const Text('Aceptar y continuar')),
-        OutlinedButton(onPressed: () => setState(() => _refused = true), child: const Text('No acepto')),
-      ]),
-      body: PageBody(children: [
-        if (widget.updated)
-          InfoNote(icon: Icons.update, color: c.warning, title: 'Actualizamos los términos', text: 'Revisa los cambios para seguir usando la aplicación.')
-        else
-          Text('Antes de empezar', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.6, color: c.fgStrong)),
-        CardList(children: [
-          for (final (title, text) in _termsSections)
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
-                const SizedBox(height: 3),
-                Text(text, style: TextStyle(fontSize: 13, height: 1.35, color: c.fg)),
-              ]),
-            ),
-        ]),
-        Text('Versión $_termsVersion. Guardamos la fecha y la versión que aceptes.', style: TextStyle(fontSize: 11, color: c.faint)),
-        AppCard(
-          child: Column(children: [
-            CheckboxListTile(
-              value: _terms,
-              onChanged: (v) => setState(() => _terms = v ?? false),
-              controlAffinity: ListTileControlAffinity.leading,
-              dense: true,
-              title: Text('Leí y acepto los términos de uso.', style: TextStyle(fontSize: 14, color: c.fgStrong)),
-            ),
-            const Divider(indent: 14),
-            CheckboxListTile(
-              value: _legal,
-              onChanged: (v) => setState(() => _legal = v ?? false),
-              controlAffinity: ListTileControlAffinity.leading,
-              dense: true,
-              title: Text('Entiendo el aviso legal: las sugerencias no son consejo médico.', style: TextStyle(fontSize: 14, color: c.fgStrong)),
-            ),
-          ]),
-        ),
-        if (_refused)
-          InfoNote(icon: Icons.error_outline, color: c.danger, title: 'Son necesarios para continuar', text: 'Sin aceptarlos no podemos crear tu cuenta ni tratar tus datos.'),
-      ]),
-    );
-  }
-}
+import '../today/reminders_card.dart';
+import 'figure_picker.dart';
 
 /// CU-12: cuestionario inicial, en tres pasos y 10 preguntas.
 class OnboardingPage extends ConsumerStatefulWidget {
-  const OnboardingPage({super.key, this.step = 0, this.example = false, this.missing = false});
+  const OnboardingPage({super.key, this.step = 0, this.example = false, this.missing = false, this.welcome = false});
 
   final int step;
 
@@ -116,6 +36,9 @@ class OnboardingPage extends ConsumerStatefulWidget {
 
   /// Muestra el aviso de pregunta sin responder (lo usa el modo de capturas).
   final bool missing;
+
+  /// Primer recorrido: se puede dejar para después y sigue con el primer registro.
+  final bool welcome;
 
   @override
   ConsumerState<OnboardingPage> createState() => _OnboardingPageState();
@@ -133,6 +56,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   Equipment? _equipment;
   final Set<Discipline> _disciplines = {};
   Sex? _sex;
+
+  /// Figura elegida a mano; si no, se propone la que corresponde al sexo.
+  BodyFigure? _figure;
   final _age = TextEditingController();
   final _height = TextEditingController();
   final _weight = TextEditingController();
@@ -159,9 +85,10 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       _weight.text = '82';
     } else if (!widget.missing) {
       _sex = body.sex;
+      _figure = body.chosenFigure;
       if (body.birthDate != null) _age.text = '${ageOn(body.birthDate!, todayKey())}';
-      if (body.heightCm != null) _height.text = plainEs(body.heightCm!);
-      if (weight != null) _weight.text = plainEs(round1(weight));
+      if (body.heightCm != null) _height.text = plainNumber(body.heightCm!);
+      if (weight != null) _weight.text = plainNumber(round1(weight));
     }
   }
 
@@ -178,6 +105,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   double? get _heightValue => switch (parseNum(_height.text)) { final v? when BodyLimits.heightCm.has(v) => v, _ => null };
 
   double? get _weightValue => switch (parseNum(_weight.text)) { final v? when BodyLimits.weightKg.has(v) => v, _ => null };
+
+  BodyFigure get _shownFigure => _figure ?? BodyProfile(sex: _sex).figure;
 
   bool get _complete => switch (_step) {
         0 => _experience != null && _goal != null,
@@ -221,14 +150,20 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
               birthDate: keepBirth ? body.birthDate : toDateKey(DateTime(now.year - age, now.month, now.day)),
               sex: _sex,
               activity: body.activity,
+              chosenFigure: _shownFigure,
             ),
             weightKg: round1(_weightValue!),
           ),
     );
     if (!mounted) return;
     setState(() => _saving = false);
-    if (ok) context.push('/bienvenida/plan');
+    if (ok) context.push(widget.welcome ? '/bienvenida/plan?nuevo=1' : '/bienvenida/plan');
   }
+
+  void _back() => setState(() {
+        _step--;
+        _showMissing = false;
+      });
 
   Widget _question(String title, [String? help]) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: context.colors.fgStrong)),
@@ -242,21 +177,22 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final t = l10n.welcome;
     final content = switch (_step) {
       0 => <Widget>[
-          _question('¿Cuánta experiencia tienes entrenando?'),
+          _question(t.experience),
           _options(Experience.values, _experience, (e) => e.label, (v) => setState(() => _experience = v)),
-          _question('¿Cuál es tu objetivo principal?'),
+          _question(t.goal),
           _options(AthleteGoal.values, _goal, (g) => g.label, (v) => setState(() => _goal = v)),
         ],
       1 => <Widget>[
-          _question('¿Cuántos días puedes entrenar a la semana?', 'Sumando fuerza y cardio.'),
-          ChoicePills<int>(scrollable: true, options: const [2, 3, 4, 5, 6, 7], selected: _days ?? 0, label: (d) => '$d días', onSelected: (d) => setState(() => _days = d)),
-          _question('¿Cuánto tiempo tienes por sesión?'),
-          ChoicePills<int>(options: const [45, 60, 90], selected: _minutes, label: (m) => m == 90 ? '90 min o más' : 'Hasta $m min', onSelected: (m) => setState(() => _minutes = m)),
-          _question('¿Con qué equipamiento cuentas?'),
+          _question(t.days, t.daysHelp),
+          ChoicePills<int>(scrollable: true, options: const [2, 3, 4, 5, 6, 7], selected: _days ?? 0, label: t.dayCount, onSelected: (d) => setState(() => _days = d)),
+          _question(t.minutes),
+          ChoicePills<int>(options: const [45, 60, 90], selected: _minutes, label: (m) => m == 90 ? t.minutesMore : t.minutesUpTo(m), onSelected: (m) => setState(() => _minutes = m)),
+          _question(t.equipment),
           _options(Equipment.values, _equipment, (e) => e.label, (v) => setState(() => _equipment = v)),
-          _question('¿Qué deportes de resistencia practicas?', 'Si solo haces fuerza, déjalo sin marcar.'),
+          _question(t.sports, t.sportsHelp),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final d in Discipline.values)
               FilterChip(
@@ -267,36 +203,50 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           ]),
         ],
       _ => <Widget>[
-          _question('Cuéntanos sobre ti', 'Con esto estimamos tu gasto calórico (ecuación de Mifflin-St Jeor) y ajustamos tus metas.'),
+          _question(t.you, t.youHelp),
           AppCard(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              NumberField(controller: _age, label: 'Edad (años)', decimal: false, error: _showMissing && _ageValue == null, onChanged: (_) => setState(() {})),
+              NumberField(controller: _age, label: t.age, decimal: false, error: _showMissing && _ageValue == null, onChanged: (_) => setState(() {})),
               const SizedBox(height: 10),
-              NumberField(controller: _height, label: 'Estatura (cm)', decimal: false, error: _showMissing && _heightValue == null, onChanged: (_) => setState(() {})),
+              NumberField(controller: _height, label: t.height, decimal: false, error: _showMissing && _heightValue == null, onChanged: (_) => setState(() {})),
               const SizedBox(height: 10),
-              NumberField(controller: _weight, label: 'Peso (kg)', error: _showMissing && _weightValue == null, onChanged: (_) => setState(() {})),
+              NumberField(controller: _weight, label: t.weight, error: _showMissing && _weightValue == null, onChanged: (_) => setState(() {})),
             ]),
           ),
-          _question('Sexo', 'Solo para el cálculo del gasto en reposo.'),
-          _options(Sex.values, _sex, (s) => s == Sex.female ? 'Mujer' : 'Hombre', (v) => setState(() => _sex = v)),
+          _question(t.sex, t.sexHelp),
+          _options(Sex.values, _sex, l10n.terms.sex, (v) => setState(() => _sex = v)),
+          _question(t.figure, t.figureHelp),
+          FigurePicker(value: _shownFigure, onChanged: (f) => setState(() => _figure = f)),
         ],
     };
-    return Scaffold(
-      appBar: AppBar(title: Text('Paso ${_step + 1} de 3')),
-      bottomNavigationBar: BottomActions(children: [
-        FilledButton(onPressed: _saving ? null : _next, child: Text(_step == 2 ? 'Ver mi plan' : 'Continuar')),
-      ]),
-      body: PageBody(children: [
-        ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: (_step + 1) / 3, minHeight: 6, backgroundColor: c.surface2, color: c.primary)),
-        ...content,
-        if (_showMissing && !_complete)
-          InfoNote(
-            icon: Icons.error_outline,
-            color: c.danger,
-            text: _step == 2 ? 'Revisa los datos: edad entre ${BodyLimits.age} años, estatura entre ${BodyLimits.heightCm} cm y peso entre ${BodyLimits.weightKg} kg.' : 'Responde todas las preguntas para continuar.',
-          ),
-      ]),
+    // Volver retrocede un paso y conserva las respuestas.
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _back();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: BarTitle(t.step(_step + 1, 3)),
+          automaticallyImplyLeading: context.canPop(),
+          leading: _step > 0 && !context.canPop() ? BackButton(onPressed: _back) : null,
+        ),
+        bottomNavigationBar: BottomActions(children: [
+          FilledButton(onPressed: _saving ? null : _next, child: Text(_step == 2 ? t.seePlan : t.next)),
+          if (widget.welcome) TextButton(onPressed: _saving ? null : () => context.go('/bienvenida/listo'), child: Text(t.later)),
+        ]),
+        body: PageBody(key: ValueKey(_step), children: [
+          ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: (_step + 1) / 3, minHeight: 6, backgroundColor: c.surface2, color: c.primary)),
+          ...content,
+          if (_showMissing && !_complete)
+            InfoNote(
+              icon: Icons.error_outline,
+              color: c.danger,
+              text: _step == 2 ? t.checkData('${BodyLimits.age}', '${BodyLimits.heightCm}', '${BodyLimits.weightKg}') : t.answerAll,
+            ),
+        ]),
+      ),
     );
   }
 }
@@ -312,10 +262,13 @@ IconData _sessionIcon(PlannedSession s) => switch (s.kind) {
 
 /// CU-12: plan de la semana sugerido por el motor, que se puede aceptar, cambiar o ignorar.
 class WeeklyPlanPage extends ConsumerStatefulWidget {
-  const WeeklyPlanPage({super.key, this.accepted = false});
+  const WeeklyPlanPage({super.key, this.accepted = false, this.welcome = false});
 
   /// Muestra el plan como aceptado (lo usa el modo de capturas).
   final bool accepted;
+
+  /// Primer recorrido: al decidir se sigue con el primer registro.
+  final bool welcome;
 
   @override
   ConsumerState<WeeklyPlanPage> createState() => _WeeklyPlanPageState();
@@ -330,13 +283,16 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
     final ok = await runGuarded(context, () async => created = await ref.read(strengthActionsProvider).acceptWeeklyPlan(plan));
     if (!mounted) return;
     setState(() => _saving = false);
-    if (ok) ref.read(localFlagProvider(UiFlag.weeklyPlanCardHidden).notifier).set(false);
-    if (ok) showToast(context, created > 0 ? 'Plan listo: $created rutinas de fuerza creadas' : 'Plan listo');
+    if (!ok) return;
+    ref.read(localFlagProvider(UiFlag.weeklyPlanCardHidden).notifier).set(false);
+    showToast(context, created > 0 ? l10n.welcome.planDoneWith(created) : l10n.welcome.planDone);
+    if (widget.welcome) context.go('/bienvenida/listo');
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final t = l10n.welcome;
     final profile = ref.watch(athleteProfileProvider);
     final saved = ref.watch(weeklyPlanProvider).value;
     final plan = ref.watch(suggestedPlanProvider);
@@ -344,16 +300,16 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
     if (!profile.hasValue) return const Scaffold(body: LoadingView());
     if (plan == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Tu plan semanal')),
+        appBar: AppBar(title: BarTitle(t.plan)),
         body: PageBody(children: [
           AppCard(
             child: EmptyState(
               icon: Icons.insights,
-              title: 'Primero, cuéntanos de ti',
-              message: 'Con 10 preguntas te armamos una semana de fuerza y cardio a tu medida.',
+              title: t.planEmpty,
+              message: t.planEmptyText,
             ),
           ),
-          FilledButton(onPressed: () => context.push('/bienvenida/cuestionario'), child: const Text('Responder el cuestionario')),
+          FilledButton(onPressed: () => context.push('/bienvenida/cuestionario'), child: Text(t.answerQuestions)),
         ]),
       );
     }
@@ -362,45 +318,48 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
     final program = programById(plan.programId);
     final strengthCount = plan.strength.length;
     final cardioCount = plan.cardio.length;
-    final cardioNames = {for (final s in plan.cardio) s.discipline!.label.toLowerCase()}.join(' y ');
+    final cardioNames = l10n.format.list([...{for (final s in plan.cardio) s.discipline!.label.toLowerCase()}]);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Tu plan semanal')),
+      appBar: AppBar(title: BarTitle(t.plan)),
       bottomNavigationBar: BottomActions(children: [
         if (isCurrent) ...[
-          FilledButton(onPressed: () => context.go('/fuerza'), child: const Text('Empezar')),
-          Row(children: [
+          FilledButton(onPressed: () => context.go('/fuerza'), child: Text(t.start)),
+          ButtonRow(children: [
             if (ref.watch(localFlagProvider(UiFlag.weeklyPlanCardHidden)))
-              Expanded(
-                child: TextButton(
-                  onPressed: () => ref.read(localFlagProvider(UiFlag.weeklyPlanCardHidden).notifier).set(false),
-                  child: const Text('Mostrar en Fuerza'),
-                ),
+              TextButton(
+                onPressed: () => ref.read(localFlagProvider(UiFlag.weeklyPlanCardHidden).notifier).set(false),
+                child: Text(t.showInStrength),
               ),
             if (saved != null)
-              Expanded(
-                child: TextButton(
-                  onPressed: () async {
-                    if (await confirmDeclineWeeklyPlan(context, ref, saved) && context.mounted) context.go('/fuerza');
-                  },
-                  child: Text('Dejar el plan sugerido', style: TextStyle(color: c.danger)),
-                ),
+              TextButton(
+                onPressed: () async {
+                  if (await confirmDeclineWeeklyPlan(context, ref, saved) && context.mounted) context.go('/fuerza');
+                },
+                child: Text(t.leavePlan, style: TextStyle(color: c.danger)),
               ),
           ]),
         ] else ...[
-          FilledButton(onPressed: _saving ? null : () => _accept(plan), child: Text(saved == null ? 'Aceptar el plan' : 'Reemplazar mi plan')),
-          Row(children: [
-            Expanded(child: OutlinedButton(onPressed: () => context.push('/bienvenida/cuestionario'), child: const Text('Mis respuestas'))),
-            const SizedBox(width: 8),
-            Expanded(child: OutlinedButton(onPressed: () => context.canPop() ? context.pop() : context.go('/fuerza'), child: const Text('Ahora no'))),
+          FilledButton(onPressed: _saving ? null : () => _accept(plan), child: Text(saved == null ? t.acceptPlan : t.replacePlan)),
+          ButtonRow(children: [
+            OutlinedButton(onPressed: () => widget.welcome && context.canPop() ? context.pop() : context.push('/bienvenida/cuestionario'), child: Text(t.myAnswers)),
+            OutlinedButton(
+              onPressed: () => widget.welcome
+                  ? context.go('/bienvenida/listo')
+                  : context.canPop()
+                      ? context.pop()
+                      : context.go('/fuerza'),
+              child: Text(t.notNow),
+            ),
           ]),
         ],
       ]),
       body: PageBody(children: [
         if (isCurrent)
-          InfoNote(icon: Icons.check_circle, color: c.success, title: 'Es tu plan de esta semana', text: 'Es una sugerencia: si un día no puedes, entrena otro.')
+          InfoNote(icon: Icons.check_circle, color: c.success, title: t.currentPlan, text: t.currentPlanText)
         else if (saved != null)
-          InfoNote(icon: Icons.update, color: c.warning, title: 'Plan nuevo según tus respuestas', text: 'Si lo aceptas, reemplaza al plan que tienes ahora.'),
+          InfoNote(icon: Icons.update, color: c.warning, title: t.newPlan, text: t.newPlanText),
+        if (isCurrent && ref.watch(remindersOfferProvider)) const RemindersCard(),
         AppCard(
           padding: const EdgeInsets.all(14),
           child: Row(children: [
@@ -408,19 +367,17 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Nivel ${plan.level.label.toLowerCase()} · Orientación ${plan.orientation.label.toLowerCase()}',
+                Text(t.planProfile(plan.level, plan.orientation),
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
                 const SizedBox(height: 2),
                 Text(
-                  '$strengthCount ${strengthCount == 1 ? 'sesión' : 'sesiones'} de fuerza'
-                  '${cardioCount == 0 ? '' : ' y $cardioCount de $cardioNames'}'
-                  '${program == null ? '' : ' · ${program.name}'}.',
+                  '${t.planSessions(strengthCount, cardioCount, cardioNames)}${program == null ? '' : ' · ${program.name}'}',
                   style: TextStyle(fontSize: 13, height: 1.3, color: c.muted),
                 ),
                 const SizedBox(height: 4),
                 Tooltip(
-                  message: 'Esfuerzo planificado × minutos, la misma medida de la carga de entrenamiento',
-                  child: Text('Carga planificada: ${formatNumber(plan.plannedLoad, maxFractionDigits: 0)} puntos por semana', style: TextStyle(fontSize: 11, color: c.faint)),
+                  message: t.plannedLoadHint,
+                  child: Text(t.plannedLoad(formatNumber(plan.plannedLoad, maxFractionDigits: 0)), style: TextStyle(fontSize: 11, color: c.faint)),
                 ),
               ]),
             ),
@@ -434,9 +391,9 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
                 return [
                   ListTile(
                     dense: true,
-                    leading: SizedBox(width: 34, child: Text(weekdayShort[day - 1], style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.faint))),
-                    title: Text('Descanso', style: TextStyle(fontSize: 14, color: c.muted)),
-                    subtitle: Text('Caminar o estirar suma sin cansar', style: TextStyle(fontSize: 12, color: c.faint)),
+                    leading: SizedBox(width: MediaQuery.textScalerOf(context).scale(34), child: Text(capitalize(l10n.format.weekdaysShort[day - 1]), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.faint))),
+                    title: Text(t.rest, style: TextStyle(fontSize: 14, color: c.muted)),
+                    subtitle: Text(t.restText, style: TextStyle(fontSize: 12, color: c.faint)),
                     trailing: Icon(Icons.bedtime_outlined, size: 20, color: c.faint),
                   ),
                 ];
@@ -446,10 +403,10 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
                   ListTile(
                     dense: true,
                     leading: SizedBox(
-                      width: 34,
-                      child: Text(i == 0 ? weekdayShort[day - 1] : '', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.primary)),
+                      width: MediaQuery.textScalerOf(context).scale(34),
+                      child: Text(i == 0 ? capitalize(l10n.format.weekdaysShort[day - 1]) : '', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.primary)),
                     ),
-                    title: Text(s.kind == SessionKind.strength ? 'Fuerza: ${s.title}' : s.title,
+                    title: Text(s.kind == SessionKind.strength ? t.strengthSession(s.title) : s.title,
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
                     subtitle: Text(sessionDetail(s), style: TextStyle(fontSize: 12, color: c.muted)),
                     trailing: Icon(_sessionIcon(s), size: 20, color: c.primary),
@@ -457,18 +414,18 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
               ];
             }(),
         ]),
-        CardList(header: const CardHeader('¿Por qué este plan?', icon: Icons.help_outline), children: [
+        CardList(header: CardHeader(t.whyPlan, icon: Icons.help_outline), children: [
           for (final r in plan.why) _ReasonTile(r),
         ]),
         Text(
-          'Es una sugerencia deportiva, no una prescripción médica. Si tienes una lesión o una condición de salud, consulta a un profesional.',
+          t.planNotice,
           style: TextStyle(fontSize: 11, color: c.faint, height: 1.4),
         ),
         if (!isCurrent)
           TextButton.icon(
-            onPressed: () => context.openSection('/fuerza/programas'),
+            onPressed: () => context.go('/fuerza/programas'),
             icon: const Icon(Icons.swap_horiz, size: 18),
-            label: const Text('Ver otros programas de fuerza'),
+            label: Text(t.otherPrograms),
           ),
       ]),
     );

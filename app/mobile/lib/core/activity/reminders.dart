@@ -6,13 +6,14 @@
 /// comida de hoy) y al volver a abrir la app.
 library;
 
+import '../../l10n/l10n.dart';
 import '../common/date.dart';
 import '../nutrition/models.dart';
 
 enum ReminderKind { meal, training, streak, fatigue }
 
 /// Hora del día en minutos desde medianoche.
-String formatClock(int minutes) => '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}';
+String formatClock(int minutes) => l10n.format.clock(minutes);
 
 const defaultMealTimes = {
   MealSlot.desayuno: 10 * 60,
@@ -146,14 +147,6 @@ class PlannedReminder {
 /// Días programados por adelantado (iOS permite hasta 64 avisos pendientes).
 const reminderDaysAhead = 7;
 
-const _mealArticle = {
-  MealSlot.desayuno: 'el desayuno',
-  MealSlot.almuerzo: 'el almuerzo',
-  MealSlot.once: 'la once',
-  MealSlot.cena: 'la cena',
-  MealSlot.snack: 'el snack',
-};
-
 /// Avisos de los próximos días, en orden.
 List<PlannedReminder> planReminders(ReminderSettings s, ReminderContext c, {int days = reminderDaysAhead}) {
   final out = <PlannedReminder>[];
@@ -172,8 +165,8 @@ List<PlannedReminder> planReminders(ReminderSettings s, ReminderContext c, {int 
       out.add(PlannedReminder(
         kind: ReminderKind.meal,
         at: at(minutes),
-        title: '¿Ya registraste ${_mealArticle[slot]}?',
-        body: keepsStreak ? 'Anótalo y sumas el día ${c.streak + 1} de tu racha.' : 'Anótalo ahora y mantén tus macros al día.',
+        title: l10n.notices.mealTitle(slot),
+        body: keepsStreak ? l10n.notices.mealKeepsStreak(c.streak + 1) : l10n.notices.mealBody,
         route: '/registrar?d=$date&m=${slot.name}',
       ));
     }
@@ -182,8 +175,8 @@ List<PlannedReminder> planReminders(ReminderSettings s, ReminderContext c, {int 
       out.add(PlannedReminder(
         kind: ReminderKind.training,
         at: at(s.trainingAt),
-        title: 'Hoy toca entrenar',
-        body: isToday && c.nextRoutine != null ? 'Te toca ${c.nextRoutine}. ¡A darle!' : 'Tu sesión de fuerza te espera.',
+        title: l10n.notices.trainToday,
+        body: isToday && c.nextRoutine != null ? l10n.notices.trainRoutine(c.nextRoutine) : l10n.notices.trainAny,
         route: '/fuerza',
       ));
     }
@@ -193,9 +186,9 @@ List<PlannedReminder> planReminders(ReminderSettings s, ReminderContext c, {int 
       out.add(PlannedReminder(
         kind: ReminderKind.streak,
         at: at(s.streakAt),
-        title: isToday ? 'Tu racha de ${c.streak} ${c.streak == 1 ? 'día' : 'días'} está en riesgo' : 'Mantén tu racha',
-        body: 'Registra una comida o un entrenamiento antes de medianoche.',
-        route: '/actividad',
+        title: isToday ? l10n.notices.streakAtRisk(c.streak) : l10n.notices.keepStreak,
+        body: l10n.notices.streakBody,
+        route: '/progreso/calendario',
       ));
     }
   }

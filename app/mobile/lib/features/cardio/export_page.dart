@@ -13,6 +13,7 @@ import '../../app/cardio_providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/geo.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 import 'cardio_widgets.dart';
@@ -38,7 +39,7 @@ class _ExportPageState extends ConsumerState<ExportPage> {
 
   Future<void> _share(CardioActivity a) async {
     if (kIsWeb) {
-      showToast(context, 'Compartir la imagen funciona en el iPhone.');
+      showToast(context, l10n.cardio.shareOnIphone);
       return;
     }
     setState(() => _busy = true);
@@ -77,13 +78,13 @@ class _ExportPageState extends ConsumerState<ExportPage> {
     return PageBody(
       gap: 12,
       children: [
-        PageHeader(title: 'Imagen para historias', subtitle: a.title, onBack: () => context.canPop() ? context.pop() : context.go('/cardio/historial/${a.id}')),
+        PageHeader(title: l10n.cardio.storyImage, subtitle: a.title, onBack: () => context.canPop() ? context.pop() : context.go('/cardio/historial/${a.id}')),
         Center(
           child: AppSegmented<bool>(
             value: _transparent,
-            segments: const {
-              true: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.layers_clear_outlined), SizedBox(width: 6), Text('Transparente')]),
-              false: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.dark_mode_outlined), SizedBox(width: 6), Text('Fondo oscuro')]),
+            segments: {
+              true: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.layers_clear_outlined), const SizedBox(width: 6), Text(l10n.cardio.transparent)]),
+              false: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.dark_mode_outlined), const SizedBox(width: 6), Text(l10n.cardio.darkBackground)]),
             },
             onChanged: (v) => setState(() => _transparent = v),
           ),
@@ -116,11 +117,10 @@ class _ExportPageState extends ConsumerState<ExportPage> {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           onPressed: _busy ? null : () => _share(a),
           icon: const Icon(Icons.ios_share),
-          label: const Text('Compartir'),
+          label: Text(l10n.cardio.share),
         ),
         Text(
-          'Se abre el menú para compartir de iOS: elige Instagram para ponerla en una historia o "Guardar imagen" para dejarla en Fotos. '
-          'Con fondo transparente, la ruta y los datos quedan sobre tu foto.',
+          l10n.cardio.shareHint,
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11, color: c.faint, height: 1.4),
         ),
@@ -142,7 +142,8 @@ class StoryCard extends StatelessWidget {
     final a = activity;
     const shadows = [Shadow(color: Color(0x99000000), blurRadius: 8)];
     final metrics = headlineMetrics(a.discipline, a.stats);
-    return Container(
+    // Es una imagen de tamaño fijo: no sigue la letra del teléfono.
+    return MediaQuery.withNoTextScaling(child: Container(
       width: _storySize.width,
       height: _storySize.height,
       decoration: transparent
@@ -212,7 +213,7 @@ class StoryCard extends StatelessWidget {
           const SizedBox(height: 40),
         ],
       ),
-    );
+    ));
   }
 }
 

@@ -12,6 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/failures.dart';
 import '../app/theme.dart';
+import '../l10n/format.dart';
+import '../l10n/l10n.dart';
 
 export '../app/failures.dart' show errorMessage;
 
@@ -144,7 +146,82 @@ class AppCard extends StatelessWidget {
 
 /// El texto del iPhone está bastante más grande que lo normal (Ajustes › Accesibilidad):
 /// lo que va lado a lado se apila para que no se corte.
-bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) >= 15;
+bool largeText(BuildContext context, {double from = 1.5}) => MediaQuery.textScalerOf(context).scale(10) >= from * 10;
+
+/// Un nombre: casi siempre cabe en una línea y, si no, usa dos. Con letra grande ocupa las que
+/// necesite: cortarlo dejaría fuera justo lo que lo distingue de otro.
+class ShortText extends StatelessWidget {
+  const ShortText(this.text, {super.key, this.lines = 2, this.largeLines, this.style, this.textAlign});
+
+  final String text;
+  final int lines;
+
+  /// Tope con letra grande, para resúmenes que se pueden abreviar.
+  final int? largeLines;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) {
+    final max = largeText(context) ? largeLines : lines;
+    return Text(text, maxLines: max, overflow: max == null ? null : TextOverflow.ellipsis, textAlign: textAlign, style: style);
+  }
+}
+
+/// Un rótulo o una cifra en una línea, que se achica lo justo si no cabe. Con letra grande
+/// ocupa las líneas que necesite.
+class FitText extends StatelessWidget {
+  const FitText(this.text, {super.key, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => largeText(context)
+      ? Text(text, style: style)
+      : FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(text, maxLines: 1, softWrap: false, style: style));
+}
+
+/// Un texto con un botón o un dato al lado. Con letra grande, lo que no cabe baja a la línea
+/// siguiente: apretado en una fila, el texto se partiría a mitad de palabra.
+class SideBySide extends StatelessWidget {
+  const SideBySide(this.text, this.trailing, {super.key, this.gap = 0});
+
+  final Widget text;
+  final Widget? trailing;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => largeText(context)
+      ? Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [text, ?trailing])
+      : Row(children: [Expanded(child: text), if (trailing != null) SizedBox(width: gap), ?trailing]);
+}
+
+/// Botones del mismo ancho, uno al lado del otro; con letra grande, uno por línea.
+class ButtonRow extends StatelessWidget {
+  const ButtonRow({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => largeText(context)
+      ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, child) in children.indexed) ...[if (i > 0) const SizedBox(height: 8), child],
+        ])
+      : Row(children: [
+          for (final (i, child) in children.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: child)],
+        ]);
+}
+
+/// Título de la barra de una pantalla: con letra grande se ajusta al ancho en vez de cortarse.
+class BarTitle extends StatelessWidget {
+  const BarTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(fit: BoxFit.scaleDown, child: Text(text));
+}
 
 /// Encabezado dentro de una tarjeta ("Historial", "Tus avances"…).
 class CardHeader extends StatelessWidget {
@@ -198,10 +275,7 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 4, left: 2),
-      child: Row(children: [
-        Expanded(child: Text(text, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: context.colors.fgStrong))),
-        ?trailing,
-      ]),
+      child: SideBySide(Text(text, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: context.colors.fgStrong)), trailing),
     );
   }
 }
@@ -237,9 +311,10 @@ class EmptyState extends StatelessWidget {
 }
 
 class LoadingView extends StatelessWidget {
-  const LoadingView({super.key, this.text = 'Cargando…'});
+  const LoadingView({super.key, this.text});
 
-  final String text;
+  /// null: «Cargando…».
+  final String? text;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -247,7 +322,7 @@ class LoadingView extends StatelessWidget {
         child: Column(children: [
           const CupertinoActivityIndicator(radius: 11),
           const SizedBox(height: 10),
-          Text(text, style: TextStyle(fontSize: 13, color: context.colors.muted)),
+          Text(text ?? l10n.common.loading, style: TextStyle(fontSize: 13, color: context.colors.muted)),
         ]),
       );
 }
@@ -274,7 +349,7 @@ class ErrorView extends ConsumerWidget {
         ]),
         Align(
           alignment: Alignment.centerRight,
-          child: TextButton.icon(onPressed: () => failedProviders.retry(ref), icon: const Icon(Icons.refresh, size: 18), label: const Text('Reintentar')),
+          child: TextButton.icon(onPressed: () => failedProviders.retry(ref), icon: const Icon(Icons.refresh, size: 18), label: Text(l10n.common.retry)),
         ),
       ]),
     );
@@ -283,11 +358,11 @@ class ErrorView extends ConsumerWidget {
 
 /// Muestra datos asíncronos con estados de carga y error uniformes, con fundido entre ellos.
 class AsyncView<T> extends StatelessWidget {
-  const AsyncView(this.value, {super.key, required this.builder, this.loadingText = 'Cargando…'});
+  const AsyncView(this.value, {super.key, required this.builder, this.loadingText});
 
   final AsyncValue<T> value;
   final Widget Function(T data) builder;
-  final String loadingText;
+  final String? loadingText;
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
@@ -411,12 +486,12 @@ class PageHeader extends StatelessWidget {
         IconButton(
           onPressed: onBack,
           icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          tooltip: 'Volver',
+          tooltip: l10n.common.back,
           style: IconButton.styleFrom(foregroundColor: c.primary),
         ),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: c.fgStrong)),
+          ShortText(title, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: c.fgStrong)),
           if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 13, color: c.muted)),
         ]),
       ),
@@ -453,7 +528,7 @@ class StatTile extends StatelessWidget {
         Row(children: [
           Icon(icon, size: 15, color: c.primary),
           const SizedBox(width: 6),
-          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.muted))),
+          Expanded(child: FitText(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.muted))),
         ]),
         const SizedBox(height: 4),
         Row(children: [
@@ -464,25 +539,24 @@ class StatTile extends StatelessWidget {
                 opacity: a,
                 child: SlideTransition(position: Tween(begin: const Offset(0, 0.35), end: Offset.zero).animate(a), child: child),
               ),
-              child: Text(
+              child: FitText(
                 value,
                 key: ValueKey(value),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: c.fgStrong, fontFeatures: tabular),
               ),
             ),
           ),
           if (trailing != null) ...[const SizedBox(width: 6), trailing!],
         ]),
-        if (caption != null) Text(caption!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.faint)),
+        if (caption != null) ShortText(caption!, style: TextStyle(fontSize: 12, color: c.faint)),
       ]),
     );
     return tooltip == null ? tile : Tooltip(message: tooltip!, child: tile);
   }
 }
 
-/// Grilla de indicadores de 2 o 3 columnas; las tarjetas de una fila miden lo mismo.
+/// Grilla de indicadores de 2 o 3 columnas (una sola con letra grande); las tarjetas de una
+/// fila miden lo mismo.
 class TileGrid extends StatelessWidget {
   const TileGrid({super.key, required this.children, this.columns = 2});
 
@@ -491,6 +565,7 @@ class TileGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final columns = largeText(context) ? 1 : this.columns;
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i += columns) {
       rows.add(IntrinsicHeight(
@@ -665,7 +740,7 @@ class NumberField extends StatelessWidget {
         hintText: hint,
         labelText: label,
         contentPadding: dense ? const EdgeInsets.symmetric(horizontal: 6, vertical: 9) : null,
-        enabledBorder: error ? OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.danger, width: 1.5)) : null,
+        enabledBorder: error ? FieldBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.danger, width: 1.5)) : null,
       ),
     );
     return width == null ? field : SizedBox(width: width, child: field);
@@ -711,7 +786,7 @@ void showUndoOn(ScaffoldMessengerState messenger, AppColors c, String message, V
       duration: const Duration(seconds: 5),
       // Sin esto, el aviso con acción no se cierra solo cuando VoiceOver está activo.
       persist: false,
-      action: SnackBarAction(label: 'Deshacer', textColor: c.primary, onPressed: onUndo),
+      action: SnackBarAction(label: l10n.common.undo, textColor: c.primary, onPressed: onUndo),
     ));
 }
 
@@ -727,7 +802,7 @@ Widget adaptiveDialogAction(BuildContext context, String text, VoidCallback onPr
 }
 
 /// Diálogo de confirmación (alerta nativa en iOS); devuelve true si el usuario acepta.
-Future<bool> confirm(BuildContext context, String message, {String accept = 'Aceptar', bool destructive = false}) async {
+Future<bool> confirm(BuildContext context, String message, {String? accept, bool destructive = false}) async {
   final c = context.colors;
   final ok = await showAdaptiveDialog<bool>(
     context: context,
@@ -744,7 +819,7 @@ Future<bool> confirm(BuildContext context, String message, {String accept = 'Ace
               onPressed: () => Navigator.pop(context, value),
               child: Text(text, style: TextStyle(color: !primary ? c.muted : (destructive ? c.danger : c.primary), fontWeight: FontWeight.w600)),
             );
-      return AlertDialog.adaptive(content: Text(message), actions: [action('Cancelar', false), action(accept, true, primary: true)]);
+      return AlertDialog.adaptive(content: Text(message), actions: [action(l10n.common.cancel, false), action(accept ?? l10n.common.accept, true, primary: true)]);
     },
   );
   return ok ?? false;
@@ -783,7 +858,7 @@ Future<T?> showSheet<T>(BuildContext context, {required String title, required W
             IconButton(
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close_rounded),
-              tooltip: 'Cerrar',
+              tooltip: l10n.nav.close,
               style: IconButton.styleFrom(backgroundColor: context.colors.surface2, foregroundColor: context.colors.muted),
             ),
           ]),
@@ -808,7 +883,7 @@ Future<DateTime?> _wheelSheet(BuildContext context, {required String title, requ
             padding: const EdgeInsets.fromLTRB(20, 0, 12, 0),
             child: Row(children: [
               Expanded(child: Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: c.fgStrong))),
-              TextButton(onPressed: () => Navigator.pop(sheet, value), child: const Text('Listo')),
+              TextButton(onPressed: () => Navigator.pop(sheet, value), child: Text(l10n.common.done)),
             ]),
           ),
           SizedBox(
@@ -828,15 +903,15 @@ Future<DateTime?> _wheelSheet(BuildContext context, {required String title, requ
 }
 
 /// Elegir una fecha con la rueda de iOS.
-Future<DateTime?> pickDate(BuildContext context, {required DateTime initial, required DateTime first, required DateTime last, String title = 'Fecha'}) {
+Future<DateTime?> pickDate(BuildContext context, {required DateTime initial, required DateTime first, required DateTime last, String? title}) {
   final start = initial.isBefore(first) ? first : (initial.isAfter(last) ? last : initial);
   return _wheelSheet(
     context,
-    title: title,
+    title: title ?? l10n.common.date,
     initial: start,
     picker: (onChanged) => CupertinoDatePicker(
       mode: CupertinoDatePickerMode.date,
-      dateOrder: DatePickerDateOrder.dmy,
+      dateOrder: l10n.language == AppLanguage.es ? DatePickerDateOrder.dmy : DatePickerDateOrder.mdy,
       initialDateTime: start,
       minimumDate: first,
       maximumDate: last,
@@ -846,16 +921,16 @@ Future<DateTime?> pickDate(BuildContext context, {required DateTime initial, req
 }
 
 /// Elegir una hora (minutos desde medianoche) con la rueda de iOS.
-Future<int?> pickTime(BuildContext context, {required int minutes, String title = 'Hora'}) async {
+Future<int?> pickTime(BuildContext context, {required int minutes, String? title}) async {
   final now = DateTime.now();
   final initial = DateTime(now.year, now.month, now.day, minutes ~/ 60, (minutes % 60) ~/ 5 * 5);
   final picked = await _wheelSheet(
     context,
-    title: title,
+    title: title ?? l10n.common.time,
     initial: initial,
     picker: (onChanged) => CupertinoDatePicker(
       mode: CupertinoDatePickerMode.time,
-      use24hFormat: true,
+      use24hFormat: use24Hours || l10n.language == AppLanguage.es,
       minuteInterval: 5,
       initialDateTime: initial,
       onDateTimeChanged: onChanged,
@@ -866,22 +941,25 @@ Future<int?> pickTime(BuildContext context, {required int minutes, String title 
 
 /// Barra flotante translúcida (material de iOS): desenfoca lo que pasa por debajo.
 class GlassBar extends StatelessWidget {
-  const GlassBar({super.key, required this.child, this.top = false});
+  const GlassBar({super.key, required this.child, this.top = false, this.edge = true});
 
   final Widget child;
 
   /// Barra superior (la línea fina va abajo) o inferior (va arriba).
   final bool top;
 
+  /// Con la línea fina que la separa del contenido.
+  final bool edge;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final edge = BorderSide(color: c.border.withValues(alpha: 0.5), width: 0.5);
+    final line = edge ? BorderSide(color: c.border.withValues(alpha: 0.5), width: 0.5) : BorderSide.none;
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
         child: DecoratedBox(
-          decoration: BoxDecoration(color: c.canvas.withValues(alpha: 0.78), border: top ? Border(bottom: edge) : Border(top: edge)),
+          decoration: BoxDecoration(color: c.canvas.withValues(alpha: 0.78), border: top ? Border(bottom: line) : Border(top: line)),
           child: child,
         ),
       ),

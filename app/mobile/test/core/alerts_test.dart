@@ -63,10 +63,10 @@ void main() {
       expect(a.kind, AlertKind.crossFatigue);
       expect(a.severity, Severity.important);
       expect(a.id, 'fatiga-2026-11-10-strength');
-      expect(a.title, 'Vienes con harta carga y mañana toca fuerza (Pierna A)');
+      expect(a.title, 'Vienes con mucha carga y mañana toca fuerza (Pierna A)');
       expect(a.suggestion, contains('Pierna A'));
       expect(a.why.first.text, contains('sobre todo por el cardio'));
-      expect(a.why.map((r) => r.source), containsAll(['gabbett2016training', Sources.concurrent, Sources.sessionRpe, 'impellizzeri2020acute']));
+      expect(a.why.map((r) => r.source), containsAll([Sources.workloadRatio, Sources.concurrent, Sources.sessionRpe, Sources.ratioLimits]));
       expect(a.notificationBody, startsWith(a.title));
     });
 

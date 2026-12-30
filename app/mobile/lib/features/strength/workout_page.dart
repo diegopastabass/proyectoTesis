@@ -17,6 +17,7 @@ import '../../core/strength/stats.dart';
 import '../../core/strength/unit_check.dart';
 import '../../core/strength/unit_history.dart';
 import '../../core/strength/weights.dart';
+import '../../l10n/l10n.dart';
 import '../../platform/capability.dart';
 import '../../platform/platform_providers.dart';
 import '../../ui/format.dart';
@@ -45,29 +46,29 @@ Future<int?> askEndTime(BuildContext context, {required int startedAt, required 
     builder: (sheet) => Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('¿A qué hora terminaste?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: c.fgStrong)),
+        Text(l10n.common.whenDidYouFinish, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: c.fgStrong)),
         const SizedBox(height: 4),
         Text(
-          '${forgotten || lastSet == null ? 'Empezaste ${relativeDay(toDateKey(start))} a las ${clockAt(startedAt)}' : 'Marcaste la última serie hace ${formatDuration(((now - lastSet) / 60000).round())}'}. '
-          'La duración cuenta para tu carga de entrenamiento.',
+          '${forgotten || lastSet == null ? l10n.strength.startedAt(relativeDay(toDateKey(start)), clockAt(startedAt)) : l10n.strength.lastSetAgo(formatDuration(((now - lastSet) / 60000).round()))} '
+          '${l10n.strength.durationMatters}',
           style: TextStyle(fontSize: 13, color: c.muted, height: 1.35),
         ),
         const SizedBox(height: 16),
         FilledButton(
           onPressed: () => Navigator.pop(sheet, proposed),
-          child: Text(lastSet == null ? 'Duró cerca de una hora' : 'Con la última serie, a las ${clockAt(lastSet)} (${took(lastSet)})'),
+          child: Text(lastSet == null ? l10n.strength.aboutAnHour : l10n.strength.atLastSet(clockAt(lastSet), took(lastSet))),
         ),
         const SizedBox(height: 8),
         if (forgotten)
-          OutlinedButton(onPressed: () => Navigator.pop(sheet, _pickEnd), child: const Text('Elegir la hora'))
+          OutlinedButton(onPressed: () => Navigator.pop(sheet, _pickEnd), child: Text(l10n.strength.pickTime))
         else
-          OutlinedButton(onPressed: () => Navigator.pop(sheet, now), child: Text('Ahora, a las ${clockAt(now)} (${took(now)})')),
+          OutlinedButton(onPressed: () => Navigator.pop(sheet, now), child: Text(l10n.strength.atNow(clockAt(now), took(now)))),
       ]),
     ),
   );
   if (chosen != _pickEnd || !context.mounted) return chosen == _pickEnd ? null : chosen;
   final at = DateTime.fromMillisecondsSinceEpoch(proposed);
-  final minutes = await pickTime(context, minutes: at.hour * 60 + at.minute, title: '¿A qué hora terminaste?');
+  final minutes = await pickTime(context, minutes: at.hour * 60 + at.minute, title: l10n.common.whenDidYouFinish);
   if (minutes == null) return null;
   // Una hora anterior a la de inicio es del día siguiente: la sesión pasó la medianoche.
   final sameDay = DateTime(start.year, start.month, start.day, 0, minutes);
@@ -137,12 +138,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     );
     if (record == null) return;
     HapticFeedback.heavyImpact();
-    final name = ref.read(strengthDataProvider).value?.nameOf(ex.exerciseId) ?? 'este ejercicio';
+    final name = ref.read(strengthDataProvider).value?.nameOf(ex.exerciseId) ?? l10n.strength.thisExercise;
     showToast(
       context,
       record.kind == RecordKind.weight
-          ? '¡Nuevo récord de peso en $name! ${formatWeight(record.kg, ex.unit)} (antes ${formatWeight(record.previousKg, ex.unit)})'
-          : '¡Nuevo récord en $name! 1RM estimado ${formatWeight(round1(record.kg), ex.unit)} (antes ${formatWeight(round1(record.previousKg), ex.unit)})',
+          ? l10n.strength.weightRecordToast(name, formatWeight(record.kg, ex.unit), formatWeight(record.previousKg, ex.unit))
+          : l10n.strength.e1rmRecordToast(name, formatWeight(round1(record.kg), ex.unit), formatWeight(round1(record.previousKg), ex.unit)),
       icon: Icons.emoji_events,
     );
   }
@@ -161,13 +162,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   Future<void> _finish(ActiveWorkout active, StrengthData data) async {
     if (doneSets(active) == 0) {
-      showToast(context, 'Marca al menos una serie como hecha (✓)', error: true);
+      showToast(context, l10n.strength.markOneSet, error: true);
       return;
     }
     final pending = pendingSets(active);
     if (pending > 0 &&
-        !await confirm(context, 'Hay $pending ${pending == 1 ? 'serie sin marcar: no se guardará' : 'series sin marcar: no se guardarán'}. ¿Terminar igual?',
-            accept: 'Terminar')) {
+        !await confirm(context, l10n.strength.finishAnyway(pending),
+            accept: l10n.common.finish)) {
       return;
     }
     // La hora de término es la de tocar Terminar, no la de responder el esfuerzo. Si la
@@ -192,7 +193,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       }
     }
     if (!mounted) return;
-    final answer = await askSessionRpe(context, title: '¿Qué tan duro fue el entrenamiento?');
+    final answer = await askSessionRpe(context, title: l10n.strength.howHardWorkout);
     if (answer == null || !mounted) return;
     setState(() => _saving = true);
     // Se leen antes de esperar: si la pantalla se cierra mientras se guarda, la
@@ -203,7 +204,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       final id = await actions.saveWorkout(finishWorkout(active, end, data.nameOf, rpe: answer.rpe));
       ctrl.set(null);
       if (!mounted) return;
-      context.pushReplacement('/fuerza/historial/$id?nuevo=1');
+      context.go('/fuerza/historial/$id?nuevo=1');
     } on Object catch (e) {
       if (!mounted) return;
       showToast(context, errorMessage(e), error: true);
@@ -217,7 +218,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final before = container.read(activeWorkoutProvider);
     _ctrl.set(null);
     if (before != null) {
-      showUndo(context, 'Entrenamiento descartado', () {
+      showUndo(context, l10n.strength.workoutDiscarded, () {
         // Solo si mientras tanto no se empezó otro.
         if (container.read(activeWorkoutProvider) == null) container.read(activeWorkoutProvider.notifier).set(before);
       });
@@ -247,13 +248,15 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     });
     final active = ref.watch(activeWorkoutProvider);
     if (active == null) {
-      return PageBody(children: [
-        const AppCard(child: EmptyState(icon: Icons.fitness_center, title: 'No hay un entrenamiento en curso')),
-        FilledButton(onPressed: () => context.go('/fuerza'), child: const Text('Volver')),
-      ]);
+      return Scaffold(
+        body: PageBody(children: [
+          AppCard(child: EmptyState(icon: Icons.fitness_center, title: l10n.strength.noWorkoutOpen)),
+          FilledButton(onPressed: () => context.go('/fuerza'), child: Text(l10n.common.back)),
+        ]),
+      );
     }
 
-    return AsyncView(ref.watch(strengthDataProvider), builder: (data) {
+    return Scaffold(body: AsyncView(ref.watch(strengthDataProvider), builder: (data) {
       final volume = activeVolume(active);
       final done = doneSets(active);
       final rest = active.rest;
@@ -283,21 +286,27 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             ),
           ),
       ]);
-    });
+    }));
   }
 
   Widget _body(ActiveWorkout active, StrengthData data, double volume, int done, {required bool resting}) {
     final c = context.colors;
     // La última sesión de cada ejercicio, sin arrastrar registros en la unidad equivocada.
     final history = withUnitFixes(data.workouts, ref.watch(unitIssuesProvider));
-    final finish = FilledButton.icon(onPressed: _saving ? null : () => _finish(active, data), icon: const Icon(Icons.check), label: const Text('Terminar'));
+    // Sin ícono: ese ancho lo aprovecha el nombre de la sesión.
+    final finish = FilledButton(onPressed: _saving ? null : () => _finish(active, data), child: Text(l10n.common.finish));
     Widget stat(IconData icon, Widget text) => Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: c.primary), const SizedBox(width: 4), text]);
     // Con el descanso a la vista, el final de la lista queda sobre la barra.
     return PageBody(gap: 12, bottomPadding: resting ? 130 : 48, children: [
       AppCard(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(4, 12, 12, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
+            IconButton(
+              tooltip: l10n.strength.minimize,
+              onPressed: () => context.canPop() ? context.pop() : context.go('/fuerza'),
+              icon: const Icon(Icons.keyboard_arrow_down),
+            ),
             Expanded(
               child: TextField(
                 controller: _name,
@@ -306,27 +315,30 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                 onChanged: (v) => _ctrl.update((w) => w.copyWith(name: v)),
               ),
             ),
-            IconButton(tooltip: 'Descartar entrenamiento', onPressed: _discard, icon: Icon(Icons.delete_outline, color: c.danger)),
+            IconButton(tooltip: l10n.strength.discardWorkout, onPressed: _discard, icon: Icon(Icons.delete_outline, color: c.danger)),
             if (!largeText(context)) finish,
           ]),
           if (largeText(context)) ...[const SizedBox(height: 4), finish],
           const SizedBox(height: 4),
-          Wrap(spacing: 16, runSpacing: 4, children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: Wrap(spacing: 16, runSpacing: 4, children: [
             stat(Icons.timer_outlined, SessionClock(active, style: TextStyle(fontSize: 12, color: c.muted))),
             Tooltip(
-              message: 'Volumen de las series hechas (sin calentamiento)',
+              message: l10n.strength.volumeDoneHint,
               child: stat(
                 Icons.scale_outlined,
                 Text(formatVolume(volume, ref.watch(weightUnitProvider)), style: TextStyle(fontSize: 12, color: c.muted, fontFeatures: tabular)),
               ),
             ),
-            stat(Icons.check, Text('$done ${done == 1 ? 'serie' : 'series'}', style: TextStyle(fontSize: 12, color: c.muted))),
-          ]),
+            stat(Icons.check, Text(l10n.strength.setsDone(done), style: TextStyle(fontSize: 12, color: c.muted))),
+            ]),
+          ),
         ]),
       ),
       if (active.exercises.isEmpty)
-        const AppCard(
-          child: EmptyState(icon: Icons.fitness_center, title: 'Agrega tu primer ejercicio', message: 'Busca en el catálogo de más de 800 ejercicios o crea uno propio.'),
+        AppCard(
+          child: EmptyState(icon: Icons.fitness_center, title: l10n.strength.addFirstExercise, message: l10n.strength.addFirstExerciseHint),
         ),
       for (var i = 0; i < active.exercises.length; i++)
         () {
@@ -336,10 +348,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           final progress = progressionKg(ex, prev, step: progressionStepIn(data.exercise(ex.exerciseId), ex.unit));
           final range = ex.sets.where((s) => s.type != SetType.warmup && s.targetRepsMax != null).firstOrNull;
           return ExerciseBlock(
-            note: range == null ? null : 'Objetivo: ${repsRangeLabel(range.targetReps, range.targetRepsMax)} reps por serie',
+            note: range == null ? null : l10n.strength.targetReps(repsRangeLabel(range.targetReps, range.targetRepsMax)),
             highlight: progress == null
                 ? null
-                : 'La última vez llegaste al tope en todas las series: sube a ${formatWeight(progress, ex.unit)} y vuelve a ${plainEs(range?.targetReps)} reps.',
+                : l10n.strength.progressTip(formatWeight(progress, ex.unit), plainNumber(range?.targetReps)),
             key: ValueKey(ex.key),
             index: i,
             total: active.exercises.length,
@@ -360,7 +372,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                   for (var k = 0; k < e.sets.length; k++) k == j ? e.sets[k].copyWith(type: p.type, kg: p.kg, reps: p.reps) : e.sets[k],
                 ])),
             onRemoveSet: (j) => _removeWithUndo(
-                  'Serie quitada',
+                  l10n.strength.setRemoved,
                   (w) => w.copyWith(exercises: [for (final e in w.exercises) e.key == ex.key ? e.withSets([...e.sets]..removeAt(j)) : e]),
                 ),
             onAddSet: () => _updateExercise(ex.key, (e) => e.withSets(appendSet(e.sets))),
@@ -373,7 +385,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               final stopRest = restBelongsTo(active, ex.sets[j]);
               final next = toggleDone(ex.sets[j], prev[j], progressKg: progress, unit: ex.unit, now: now);
               if (next == null) {
-                showToast(context, 'Escribe las repeticiones de la serie', error: true);
+                showToast(context, l10n.strength.enterReps, error: true);
                 return;
               }
               if (next.done) HapticFeedback.lightImpact();
@@ -391,18 +403,18 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             onAddWarmup: () {
               final work = workWeight(ex, prev, progressKg: progress);
               if (work == null) {
-                showToast(context, 'Escribe el peso de la primera serie para calcular el calentamiento', error: true);
+                showToast(context, l10n.strength.enterFirstWeight, error: true);
                 return;
               }
               final updated = withWarmups(ex, work, barbell: usesPlates(data.exercise(ex.exerciseId)?.equipment));
               final added = updated.sets.where((s) => s.type == SetType.warmup && !s.done).length;
               if (added == 0) {
-                showToast(context, 'Con ${plainEs(work)} ${ex.unit.symbol} no hace falta calentamiento aparte');
+                showToast(context, l10n.strength.noWarmupNeeded(plainNumber(work), ex.unit.symbol));
                 return;
               }
               HapticFeedback.selectionClick();
               _updateExercise(ex.key, (_) => updated);
-              showToast(context, '$added ${added == 1 ? 'serie' : 'series'} de calentamiento hacia ${plainEs(work)} ${ex.unit.symbol}');
+              showToast(context, l10n.strength.warmupAdded(added, plainNumber(work), ex.unit.symbol));
             },
             groupLabel: labels[i],
             onJoinNext: () => _ctrl.update((w) => w.copyWith(exercises: joinWithNext(w.exercises, i))),
@@ -414,7 +426,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               return w.copyWith(exercises: list);
             }),
             onRemove: () => _removeWithUndo(
-                  '${data.nameOf(ex.exerciseId)} quitado',
+                  l10n.strength.exerciseRemoved(data.nameOf(ex.exerciseId)),
                   (w) => w.copyWith(exercises: w.exercises.where((e) => e.key != ex.key).toList()),
                 ),
           );
@@ -436,7 +448,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               ]));
         },
         icon: const Icon(Icons.add),
-        label: const Text('Agregar ejercicio'),
+        label: Text(l10n.strength.addExercise),
       ),
       // Al final de la lista, donde se llega tras la última serie.
       if (active.exercises.isNotEmpty) ...[
@@ -445,12 +457,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
           onPressed: _saving ? null : () => _finish(active, data),
           icon: const Icon(Icons.check),
-          label: const Text('Terminar entrenamiento'),
+          label: Text(l10n.strength.finishWorkout),
         ),
         TextButton(
           style: TextButton.styleFrom(foregroundColor: c.danger),
           onPressed: _discard,
-          child: const Text('Descartar entrenamiento'),
+          child: Text(l10n.strength.discardWorkout),
         ),
       ],
     ]);

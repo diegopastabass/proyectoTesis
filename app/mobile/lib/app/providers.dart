@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/account/consent.dart';
 import '../core/activity/calendar.dart';
 import '../core/activity/reminders.dart';
 import '../core/activity/steps.dart';
@@ -45,8 +46,10 @@ import '../data/ai/gemini_ai_service.dart';
 import '../data/local/local_store.dart';
 import '../data/local/photo_store.dart';
 import '../data/repositories.dart';
+import '../l10n/l10n.dart';
 import '../platform/home_widget/home_widget_service.dart';
 import '../platform/platform_providers.dart';
+import 'language.dart';
 import 'cardio_providers.dart';
 import 'config.dart';
 
@@ -93,7 +96,7 @@ final authStateProvider = StreamProvider<AppUser?>((ref) => ref.watch(backendPro
 /// Usuario con sesión, o null mientras carga o tras cerrar sesión.
 final sessionUserProvider = Provider<AppUser?>((ref) => ref.watch(authStateProvider).value);
 
-String _requireUid(Ref ref) => ref.read(sessionUserProvider)?.uid ?? (throw StateError('Inicia sesión para continuar.'));
+String _requireUid(Ref ref) => ref.read(sessionUserProvider)?.uid ?? (throw StateError(l10n.common.signInFirst));
 
 /// Stream que solo se abre con sesión (sin sesión queda cargando).
 Stream<T> _forUser<T>(Ref ref, Stream<T> Function(String uid) open) {
@@ -101,12 +104,31 @@ Stream<T> _forUser<T>(Ref ref, Stream<T> Function(String uid) open) {
   return user == null ? const Stream.empty() : open(user.uid);
 }
 
+final consentProvider = StreamProvider<Consent?>((ref) => _forUser(ref, ref.watch(backendProvider).profile.watchConsent));
+
+/// Falta aceptar los términos vigentes: la app los muestra antes que nada. null mientras no
+/// se sabe. Si no se pueden leer no se bloquea a nadie: se pedirán la próxima vez.
+final consentPendingProvider = Provider<bool?>((ref) => switch (ref.watch(consentProvider)) {
+      AsyncData(:final value) => !(value?.current ?? false),
+      AsyncError() => false,
+      _ => null,
+    });
+
 // ---------------------------------------------------------------------------
 // Nutrición
 // ---------------------------------------------------------------------------
 
-/// Catálogo público; las reglas de Firestore igual exigen sesión para leerlo.
-final foodsProvider = StreamProvider<List<Food>>((ref) => _forUser(ref, (_) => ref.watch(backendProvider).foods.watchFoods()));
+/// Catálogo público tal como está guardado; las reglas de Firestore igual exigen sesión
+/// para leerlo.
+final storedFoodsProvider = StreamProvider<List<Food>>((ref) => _forUser(ref, (_) => ref.watch(backendProvider).foods.watchFoods()));
+
+/// El catálogo como se muestra: los alimentos base con la fibra que les faltaba y con su
+/// nombre en el idioma de la app.
+final foodsProvider = Provider<AsyncValue<List<Food>>>((ref) {
+  ref.watch(languageProvider);
+  final seed = ref.watch(seedByIdProvider);
+  return ref.watch(storedFoodsProvider).whenData((foods) => withSeedNames(withSeedFiber(foods, seed.values.toList()), seed));
+});
 
 final recipesProvider = StreamProvider<List<Recipe>>((ref) => _forUser(ref, ref.watch(backendProvider).recipes.watchRecipes));
 
@@ -127,8 +149,11 @@ class QuickFoodsController extends Notifier<QuickFoodsState> {
   QuickFoodsState build() {
     final uid = ref.watch(sessionUserProvider)?.uid;
     if (uid == null) return const QuickFoodsState();
+    ref.watch(languageProvider);
+    final seed = ref.watch(seedByIdProvider);
     final store = ref.read(localStoreProvider);
-    return QuickFoodsState(recent: store.recentFoods(uid), favorites: store.favoriteFoods(uid));
+    List<QuickFood> named(List<QuickFood> list) => [for (final q in list) q.kind == EntryKind.food ? q.named(seedName(q.refId, q.name, seed)) : q];
+    return QuickFoodsState(recent: named(store.recentFoods(uid)), favorites: named(store.favoriteFoods(uid)));
   }
 
   String? get _uid => ref.read(sessionUserProvider)?.uid;
@@ -187,9 +212,8 @@ final nutritionDataProvider = Provider<AsyncValue<NutritionData>>((ref) {
   final foods = ref.watch(foodsProvider);
   final recipes = ref.watch(recipesProvider);
   final goals = ref.watch(goalsProvider);
-  final seed = ref.watch(seedFoodsProvider).value ?? const <Food>[];
   return combineAsync([foods, recipes, goals], () {
-    final f = withSeedFiber(foods.requireValue, seed);
+    final f = foods.requireValue;
     final byId = {for (final x in f) x.id: x};
     // Con el catálogo cargado, los macros de las recetas se recalculan desde sus ingredientes.
     final r = [for (final rec in recipes.requireValue) refreshRecipe(rec, byId)];
@@ -248,7 +272,13 @@ final dayGoalsProvider = Provider.family<Goals?, String>((ref, date) {
 });
 
 final dayEntriesProvider = StreamProvider.autoDispose.family<List<DiaryEntry>, String>(
-  (ref, date) => _forUser(ref, (uid) => ref.watch(backendProvider).diary.watchDay(uid, date)),
+  (ref, date) {
+    ref.watch(languageProvider);
+    final seed = ref.watch(seedByIdProvider);
+    return _forUser(ref, (uid) => ref.watch(backendProvider).diary.watchDay(uid, date).map((list) => [
+          for (final e in list) e.kind == EntryKind.food ? e.named(seedName(e.refId, e.name, seed)) : e,
+        ]));
+  },
 );
 
 final seedFoodsProvider = FutureProvider<List<Food>>((ref) {
@@ -256,9 +286,11 @@ final seedFoodsProvider = FutureProvider<List<Food>>((ref) {
   return ref.watch(catalogAssetsProvider).seedFoods(uid);
 });
 
+final seedByIdProvider = Provider<Map<String, Food>>((ref) => {for (final f in ref.watch(seedFoodsProvider).value ?? const <Food>[]) f.id: f});
+
 /// Qué falta importar del catálogo base.
 final seedPlanProvider = Provider<SeedPlan?>((ref) {
-  final foods = ref.watch(foodsProvider).value;
+  final foods = ref.watch(storedFoodsProvider).value;
   final seed = ref.watch(seedFoodsProvider).value;
   final uid = ref.watch(sessionUserProvider)?.uid;
   if (foods == null || seed == null || uid == null) return null;
@@ -346,14 +378,23 @@ final progressPhotosProvider = AsyncNotifierProvider<ProgressPhotosController, L
 // ---------------------------------------------------------------------------
 
 /// El catálogo pesa ~165 KB: se carga la primera vez que se entra al módulo.
-final exerciseCatalogProvider = FutureProvider<List<Exercise>>((ref) => ref.watch(catalogAssetsProvider).exercises());
+final exerciseCatalogProvider =
+    FutureProvider<List<Exercise>>((ref) => ref.watch(catalogAssetsProvider).exercises(english: ref.watch(languageProvider) == AppLanguage.en));
 
 final customExercisesProvider =
     StreamProvider<List<Exercise>>((ref) => _forUser(ref, ref.watch(backendProvider).strength.watchCustomExercises));
 
 final routinesProvider = StreamProvider<List<Routine>>((ref) => _forUser(ref, ref.watch(backendProvider).strength.watchRoutines));
 
-final workoutsProvider = StreamProvider<List<Workout>>((ref) => _forUser(ref, ref.watch(backendProvider).strength.watchWorkouts));
+/// Sesiones tal como están guardadas.
+final storedWorkoutsProvider = StreamProvider<List<Workout>>((ref) => _forUser(ref, ref.watch(backendProvider).strength.watchWorkouts));
+
+/// Las sesiones como se muestran: los ejercicios del catálogo, en el idioma de la app.
+final workoutsProvider = Provider<AsyncValue<List<Workout>>>((ref) {
+  final catalog = ref.watch(exerciseCatalogProvider).value;
+  final workouts = ref.watch(storedWorkoutsProvider);
+  return catalog == null ? workouts : workouts.whenData((list) => withCatalogNames(list, catalog));
+});
 
 /// Notas propias de cada ejercicio, por id (se muestran al entrenar).
 final exerciseNotesProvider = StreamProvider<Map<String, String>>((ref) => _forUser(ref, ref.watch(backendProvider).strength.watchExerciseNotes));
@@ -386,7 +427,7 @@ class StrengthData {
   Exercise? exercise(String id) => catalog.byId[id];
 
   /// Nombre del ejercicio; si se borró, el guardado en la sesión.
-  String nameOf(String id, [String? fallback]) => catalog.byId[id]?.name ?? fallback ?? 'Ejercicio eliminado';
+  String nameOf(String id, [String? fallback]) => catalog.byId[id]?.name ?? fallback ?? l10n.common.deletedExercise;
 }
 
 final strengthDataProvider = Provider<AsyncValue<StrengthData>>((ref) {
@@ -553,7 +594,7 @@ class RestTimerIssue extends Notifier<String?> {
   String? build() => null;
 
   void report(Object error) =>
-      state = 'No se pudo mostrar el descanso en la isla dinámica. Te avisaremos con una notificación al terminar.';
+      state = l10n.common.restNoticeOnly;
 
   void clear() => state = null;
 }
@@ -642,6 +683,7 @@ final weeklyPlanProvider = StreamProvider<WeeklyPlan?>((ref) => _forUser(ref, re
 /// Plan que sugiere el motor para el perfil guardado (null sin cuestionario).
 /// Se calcula una vez por perfil: revisa todas las semanas posibles (decenas de ms).
 final suggestedPlanProvider = Provider<WeeklyPlan?>((ref) {
+  ref.watch(languageProvider);
   final profile = ref.watch(athleteProfileProvider).value;
   return profile == null ? null : buildWeeklyPlan(profile);
 });
@@ -682,6 +724,7 @@ final dailyExpenditureProvider = Provider<int?>((ref) {
 /// Alertas vigentes sin responder, de la más importante a la menos. Se recalculan
 /// al registrar algo y al volver a abrir la app.
 final fatigueAlertsProvider = Provider<AsyncValue<List<FatigueAlert>>>((ref) {
+  ref.watch(languageProvider);
   ref.watch(reminderClockProvider);
   final workouts = ref.watch(workoutsProvider);
   final cardio = ref.watch(cardioActivitiesProvider);
@@ -727,6 +770,7 @@ final reminderClockProvider = NotifierProvider<ReminderClock, int>(ReminderClock
 
 /// Avisos que deberían estar programados ahora; null mientras cargan los datos.
 final reminderPlanProvider = Provider<List<PlannedReminder>?>((ref) {
+  ref.watch(languageProvider);
   ref.watch(reminderClockProvider);
   final settings = ref.watch(reminderSettingsProvider);
   if (ref.watch(sessionUserProvider) == null || !settings.any) return const [];
@@ -756,6 +800,7 @@ final reminderPlanProvider = Provider<List<PlannedReminder>?>((ref) {
 
 /// Resumen del día para los widgets de la pantalla de inicio (null mientras cargan los datos).
 final homeWidgetDataProvider = Provider<HomeWidgetData?>((ref) {
+  final language = ref.watch(languageProvider);
   ref.watch(reminderClockProvider);
   if (ref.watch(sessionUserProvider) == null) return null;
   final today = ref.watch(todayProvider);
@@ -786,6 +831,7 @@ final homeWidgetDataProvider = Provider<HomeWidgetData?>((ref) {
     stepsGoal: ref.watch(stepsGoalProvider),
     routeBonusKcal: ref.watch(routeBonusKcalProvider(today)),
     updatedAt: DateTime.now().millisecondsSinceEpoch,
+    language: language.name,
   );
 });
 
@@ -819,6 +865,15 @@ enum UiFlag {
 
   /// Ocultó "Hoy en tu plan" de la pantalla de Fuerza.
   weeklyPlanCardHidden,
+
+  /// Apagó el ritmo del día: el diario y «Hoy» solo muestran lo anotado.
+  paceHidden,
+
+  /// Cerró en «Hoy» el recordatorio de completar el cuestionario.
+  setupCardDismissed,
+
+  /// Ya respondió si quiere recordatorios.
+  remindersOffered,
 }
 
 final localFlagProvider = NotifierProvider.family<LocalFlagController, bool, UiFlag>(LocalFlagController.new);
@@ -894,7 +949,10 @@ class NutritionActions {
   }
 
   Future<Food> updateFood(Food food, FoodInput input) async {
-    await _b.foods.updateFood(food.id, input);
+    // Un alimento base se guarda con su nombre original, aunque se vea en inglés.
+    final base = _ref.read(seedByIdProvider)[food.id];
+    final stored = base != null && input.name == base.english?.name ? input.named(base.name) : input;
+    await _b.foods.updateFood(food.id, stored);
     return food.copyWith(input: input);
   }
 
@@ -968,6 +1026,9 @@ class NutritionActions {
     final last = (await _b.profile.watchWeights(uid).first).lastOrNull?.kg;
     if (weightKg != null && weightKg != last) await _b.profile.saveWeight(uid, WeightEntry(date: todayKey(), kg: weightKg));
   }
+
+  /// Guarda que se aceptaron los términos vigentes.
+  Future<void> acceptTerms() => _b.profile.saveConsent(uid, Consent(version: termsVersion, date: todayKey()));
 
   Future<void> saveStreakRestDays(Set<int> weekdays) => _b.profile.saveStreakRestDays(uid, weekdays);
 

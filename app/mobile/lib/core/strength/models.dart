@@ -27,11 +27,12 @@ class Exercise {
     this.secondary = const [],
     this.images = 0,
     this.custom = false,
+    this.common = false,
   });
 
   final String id;
 
-  /// Nombre a mostrar (en español si existe).
+  /// Nombre a mostrar, en el idioma de la app (en español, si tiene).
   final String name;
 
   /// Nombre original del catálogo (inglés); vacío en ejercicios propios.
@@ -47,6 +48,9 @@ class Exercise {
 
   /// true si lo creó el usuario.
   final bool custom;
+
+  /// De los más usados: los que tienen nombre en español. Van primero en las listas.
+  final bool common;
 }
 
 /// Serie guardada (de una rutina o de una sesión terminada). kg null = sin peso.
@@ -140,6 +144,8 @@ class WorkoutExercise {
 
   /// Unidad en que se anotó (los kg de las series ya están convertidos).
   final WeightUnit unit;
+
+  WorkoutExercise named(String name) => WorkoutExercise(exerciseId: exerciseId, name: name, sets: sets, restSec: restSec, unit: unit, group: group);
 
   Map<String, dynamic> toMap() => {
         'exerciseId': exerciseId,

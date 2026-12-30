@@ -10,6 +10,7 @@ import '../app/sim_providers.dart';
 import '../app/theme.dart';
 import '../data/simulated/sim_data.dart';
 import '../features/cardio/cardio_widgets.dart';
+import '../l10n/l10n.dart';
 import 'widgets.dart';
 
 /// Colores de los avatares de las personas de ejemplo.
@@ -94,7 +95,7 @@ class SimRoutePreview extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.visibility_off_outlined, size: 12, color: c.muted),
                 const SizedBox(width: 4),
-                Text('Inicio y final ocultos', style: TextStyle(fontSize: 11, color: c.muted)),
+                Text(l10n.common.hiddenEnds, style: TextStyle(fontSize: 11, color: c.muted)),
               ]),
             ),
           ),
@@ -167,14 +168,15 @@ class StatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    Widget value(SimStat s) => FitText(s.value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: c.fgStrong, fontFeatures: tabular));
+    Widget label(SimStat s) => FitText(s.label, style: TextStyle(fontSize: 11, color: c.muted));
+    if (largeText(context)) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final s in stats) Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, children: [label(s), value(s)]),
+      ]);
+    }
     return Row(children: [
-      for (final s in stats)
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: c.fgStrong, fontFeatures: tabular)),
-            Text(s.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: c.muted)),
-          ]),
-        ),
+      for (final s in stats) Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [value(s), label(s)])),
     ]);
   }
 }
@@ -240,10 +242,10 @@ class RpePicker extends StatelessWidget {
 
 /// Nota de "cómo me sentí" pegada a un registro (CU-20).
 class FeelingNoteCard extends ConsumerStatefulWidget {
-  const FeelingNoteCard({super.key, required this.noteKey, this.hint = 'Por ejemplo: me molestó un poco la rodilla al final.', this.initial});
+  const FeelingNoteCard({super.key, required this.noteKey, this.hint, this.initial});
 
   final String noteKey;
-  final String hint;
+  final String? hint;
 
   /// Texto de ejemplo para el borrador (lo usa el modo de capturas).
   final String? initial;
@@ -267,7 +269,7 @@ class _FeelingNoteCardState extends ConsumerState<FeelingNoteCard> {
     // Sin texto no se crea ninguna nota.
     if (text.isEmpty) return;
     ref.read(simProvider.notifier).setNote(widget.noteKey, text);
-    showToast(context, 'Nota guardada');
+    showToast(context, l10n.common.noteSaved);
   }
 
   @override
@@ -280,13 +282,13 @@ class _FeelingNoteCardState extends ConsumerState<FeelingNoteCard> {
         Row(children: [
           Icon(Icons.edit_note, size: 20, color: c.primary),
           const SizedBox(width: 8),
-          Expanded(child: Text('¿Cómo te sentiste?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong))),
+          Expanded(child: Text(l10n.common.howDidYouFeel, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong))),
           if (saved != null) Icon(Icons.check_circle, size: 18, color: c.success),
         ]),
         const SizedBox(height: 10),
-        TextField(controller: _text, minLines: 2, maxLines: 5, decoration: InputDecoration(hintText: widget.hint)),
+        TextField(controller: _text, minLines: 2, maxLines: 5, decoration: InputDecoration(hintText: widget.hint ?? l10n.common.feelingExample)),
         const SizedBox(height: 10),
-        Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: _save, child: Text(saved == null ? 'Guardar nota' : 'Actualizar nota'))),
+        Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: _save, child: Text(saved == null ? l10n.common.saveNote : l10n.common.updateNote))),
       ]),
     );
   }

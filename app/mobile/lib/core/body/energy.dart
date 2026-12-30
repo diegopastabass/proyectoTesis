@@ -19,6 +19,10 @@ import 'progress.dart';
 
 enum Sex { male, female }
 
+/// Dibujo del cuerpo que la persona eligió para verse representada (R18.10). Es aparte
+/// del sexo, que solo se usa en el cálculo del gasto en reposo.
+enum BodyFigure { female, male, neutral }
+
 /// Actividad total de una semana normal, entrenamientos incluidos.
 enum ActivityLevel {
   sedentary(1.2),
@@ -55,7 +59,7 @@ abstract final class BodyLimits {
 
 /// Datos corporales para estimar el gasto (campo `body` del perfil).
 class BodyProfile {
-  const BodyProfile({this.heightCm, this.birthDate, this.sex, this.activity = ActivityLevel.moderate});
+  const BodyProfile({this.heightCm, this.birthDate, this.sex, this.activity = ActivityLevel.moderate, this.chosenFigure});
 
   factory BodyProfile.fromMap(Object? data) {
     if (data is! Map) return const BodyProfile();
@@ -65,6 +69,7 @@ class BodyProfile {
       birthDate: isDateKey(birth) ? birth : null,
       sex: Sex.values.where((s) => s.name == data['sex']).firstOrNull,
       activity: ActivityLevel.values.where((a) => a.name == data['activity']).firstOrNull ?? ActivityLevel.moderate,
+      chosenFigure: BodyFigure.values.where((f) => f.name == data['figure']).firstOrNull,
     );
   }
 
@@ -75,9 +80,24 @@ class BodyProfile {
   final Sex? sex;
   final ActivityLevel activity;
 
+  /// La figura elegida; null si aún no se pregunta.
+  final BodyFigure? chosenFigure;
+
+  /// La que se dibuja: sin elegir, la que corresponde al sexo, o la neutra.
+  BodyFigure get figure =>
+      chosenFigure ??
+      switch (sex) {
+        Sex.female => BodyFigure.female,
+        Sex.male => BodyFigure.male,
+        null => BodyFigure.neutral,
+      };
+
+  BodyProfile withFigure(BodyFigure figure) =>
+      BodyProfile(heightCm: heightCm, birthDate: birthDate, sex: sex, activity: activity, chosenFigure: figure);
+
   bool get complete => heightCm != null && birthDate != null && sex != null;
 
-  Map<String, dynamic> toMap() => {'heightCm': heightCm, 'birthDate': birthDate, 'sex': sex?.name, 'activity': activity.name};
+  Map<String, dynamic> toMap() => {'heightCm': heightCm, 'birthDate': birthDate, 'sex': sex?.name, 'activity': activity.name, 'figure': ?chosenFigure?.name};
 }
 
 /// Años cumplidos en `today`.
@@ -199,7 +219,7 @@ const fatShare = Range(0.20, 0.30);
 /// Fibra: 14 g cada 1000 kcal.
 const fiberPer1000Kcal = 14.0;
 
-/// Objetivos diarios sugeridos. Los pesos del puntaje se conservan de `current`.
+/// Objetivos diarios sugeridos. Lo que no se calcula se conserva de `current`.
 Goals suggestGoals({required int tdee, required double kg, required GoalType goal, required Goals current}) {
   final target = tdee * goalFactor[goal]!;
   final protein = proteinPerKg(goal);

@@ -7,26 +7,27 @@
 /// usar en la web (que no tiene esas APIs) y cambiar de paquete sin tocar la UI.
 library;
 
+import '../l10n/l10n.dart';
+
 enum Capability {
   /// Apple Salud: pasos, frecuencia cardiaca, entrenamientos del Apple Watch.
-  health('Apple Salud', 'Pasos, frecuencia cardiaca y entrenamientos del reloj'),
+  health,
 
   /// Podómetro del teléfono (CoreMotion), en vivo.
-  pedometer('Podómetro', 'Pasos contados por el iPhone en tiempo real'),
+  pedometer,
 
   /// GPS para registrar rutas de cardio.
-  location('Ubicación', 'Ruta, distancia, ritmo y desnivel de las actividades de cardio'),
+  location,
 
   /// Cámara para leer códigos de barras.
-  camera('Cámara', 'Escanear el código de barras de un alimento'),
+  camera,
 
   /// Recordatorios locales para registrar comidas y entrenar.
-  notifications('Notificaciones', 'Recordatorios de comidas, entrenamientos y racha');
+  notifications;
 
-  const Capability(this.label, this.purpose);
+  String get label => l10n.terms.capability(this);
 
-  final String label;
-  final String purpose;
+  String get purpose => l10n.terms.capabilityPurpose(this);
 }
 
 enum CapabilityStatus {

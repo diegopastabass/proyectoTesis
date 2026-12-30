@@ -98,3 +98,10 @@ class FirebaseConfig {
   final String iosClientId;
   final String authDomain;
 }
+
+/// Ayuda para quien compila la app: no la ve nadie que la use, así que no se traduce.
+const missingFirebaseTitle = 'Falta configurar Firebase';
+const missingFirebaseCause = 'Se compiló con BACKEND=firebase pero faltan FIREBASE_API_KEY, FIREBASE_APP_ID o FIREBASE_PROJECT_ID.';
+const missingFirebaseSteps = 'Copia mobile/env/firebase.example.json como env/firebase.json, complétalo y ejecuta:\n'
+    'flutter run --dart-define-from-file=env/firebase.json\n\n'
+    'Sin configuración, "flutter run" abre el modo demostración.';

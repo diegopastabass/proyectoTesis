@@ -3,6 +3,7 @@ library;
 
 import 'dart:math' as math;
 
+import '../../l10n/l10n.dart';
 import '../common/date.dart';
 import '../common/numbers.dart';
 import '../common/units.dart';
@@ -162,7 +163,7 @@ class ActiveWorkout {
 
   factory ActiveWorkout.fromJson(Map<String, dynamic> j) => ActiveWorkout(
         routineId: j['routineId'] as String?,
-        name: j['name'] as String? ?? 'Entrenamiento',
+        name: j['name'] as String? ?? l10n.strength.workout,
         startedAt: (j['startedAt'] as num).toInt(),
         endsAt: (j['endsAt'] as num?)?.toInt(),
         exercises: [
@@ -217,7 +218,7 @@ double? parseAmount(String s) {
 DraftSet _draftSet(SetType type, [double? targetKg, double? targetReps, double? targetRepsMax]) =>
     DraftSet(key: newKey(), type: type, targetKg: targetKg, targetReps: targetReps, targetRepsMax: targetRepsMax);
 
-ActiveWorkout emptyWorkout(int now, [String name = 'Entrenamiento libre']) => ActiveWorkout(name: name, startedAt: now);
+ActiveWorkout emptyWorkout(int now, [String? name]) => ActiveWorkout(name: name ?? l10n.strength.freeWorkout, startedAt: now);
 
 /// Sesión desde una rutina. La unidad de cada ejercicio es la que indica la rutina
 /// o, si no indica, la que entrega `unitFor` (la última usada o la preferida).
@@ -252,7 +253,7 @@ DraftExercise switchUnit(DraftExercise e, WeightUnit to, {required bool convert}
   return e.withUnit(to).withSets([
     for (final s in e.sets)
       switch (parseAmount(s.kg)) {
-        final v? => s.copyWith(kg: plainEs(round1(convertWeight(v, e.unit, to)))),
+        final v? => s.copyWith(kg: plainNumber(round1(convertWeight(v, e.unit, to)))),
         null => s,
       },
   ]);
@@ -365,18 +366,18 @@ double progressionStep(Exercise? e) => progressionStepIn(e, WeightUnit.kg);
 }
 
 /// Rango para mostrar: "8–12", o "5" si el tope es igual al mínimo.
-String repsRangeLabel(double? min, double? max) => max == null || max == min ? plainEs(min) : '${plainEs(min)}–${plainEs(max)}';
+String repsRangeLabel(double? min, double? max) => max == null || max == min ? plainNumber(min) : '${plainNumber(min)}–${plainNumber(max)}';
 
 /// Texto del rango para el editor: "8-12", o "10" sin tope.
-String formatRepsRange(double? min, double? max) => max == null ? plainEs(min) : '${plainEs(min)}-${plainEs(max)}';
+String formatRepsRange(double? min, double? max) => max == null ? plainNumber(min) : '${plainNumber(min)}-${plainNumber(max)}';
 
 /// Marca o desmarca una serie. Al marcarla, los campos vacíos se completan con la
 /// sugerencia (convertida a `unit`). Devuelve null si no hay repeticiones con qué completarla.
 DraftSet? toggleDone(DraftSet set, StrengthSet? previous, {double? progressKg, WeightUnit unit = WeightUnit.kg, int? now}) {
   if (set.done) return set.copyWith(done: false);
   final hint = suggestion(set, previous, progressKg: progressKg);
-  final kg = set.kg.trim().isNotEmpty ? set.kg : (hint.kg == null ? '' : plainEs(displayWeight(hint.kg!, unit)));
-  final reps = set.reps.trim().isNotEmpty ? set.reps : plainEs(hint.reps);
+  final kg = set.kg.trim().isNotEmpty ? set.kg : (hint.kg == null ? '' : plainNumber(displayWeight(hint.kg!, unit)));
+  final reps = set.reps.trim().isNotEmpty ? set.reps : plainNumber(hint.reps);
   final r = parseAmount(reps);
   if (r == null || r <= 0) return null;
   return set.copyWith(kg: kg, reps: reps, done: true, doneAt: now);

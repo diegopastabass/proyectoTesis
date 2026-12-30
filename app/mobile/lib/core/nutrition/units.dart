@@ -1,21 +1,20 @@
+import '../../l10n/l10n.dart';
 import '../common/normalize.dart';
 
 enum Unit {
-  g('g'),
-  ml('ml'),
-  unidad('unidad'),
-  porcion('porción'),
-  taza('taza'),
-  vaso('vaso'),
-  cda('cda'),
-  cdta('cdta'),
-  rebanada('rebanada'),
-  lata('lata'),
-  scoop('scoop');
+  g,
+  ml,
+  unidad,
+  porcion,
+  taza,
+  vaso,
+  cda,
+  cdta,
+  rebanada,
+  lata,
+  scoop;
 
-  const Unit(this.label);
-
-  final String label;
+  String get label => l10n.terms.unit(this);
 }
 
 enum PortionSize {
@@ -23,10 +22,10 @@ enum PortionSize {
   mediano('mediano'),
   grande('grande');
 
-  const PortionSize(this.label);
+  const PortionSize(this.stored);
 
-  /// También es el nombre de la porción en el catálogo.
-  final String label;
+  /// Nombre con que está guardada la porción en el catálogo.
+  final String stored;
 }
 
 class UnitAlias {
@@ -38,6 +37,7 @@ class UnitAlias {
   final double factor;
 }
 
+/// Cómo se escriben las medidas, en español y en inglés: la lista entiende los dos.
 final Map<String, UnitAlias> _unitAliases = () {
   final map = <String, UnitAlias>{};
   void alias(Unit unit, double factor, List<String> words) {
@@ -46,21 +46,21 @@ final Map<String, UnitAlias> _unitAliases = () {
     }
   }
 
-  alias(Unit.g, 1, ['g', 'gr', 'grs', 'gramo', 'gramos']);
-  alias(Unit.g, 1000, ['kg', 'kgs', 'kilo', 'kilos', 'kilogramo', 'kilogramos']);
+  alias(Unit.g, 1, ['g', 'gr', 'grs', 'gramo', 'gramos', 'gram', 'grams']);
+  alias(Unit.g, 1000, ['kg', 'kgs', 'kilo', 'kilos', 'kilogramo', 'kilogramos', 'kilogram', 'kilograms']);
   // Etiquetas y recetas en unidades de EE. UU. ("8 oz de pechuga", "1 lb de carne molida").
-  alias(Unit.g, 28.349523125, ['oz', 'onza', 'onzas']);
-  alias(Unit.g, 453.59237, ['lb', 'lbs', 'libra', 'libras']);
-  alias(Unit.ml, 1, ['ml', 'cc', 'mililitro', 'mililitros']);
-  alias(Unit.ml, 1000, ['l', 'lt', 'lts', 'litro', 'litros']);
-  alias(Unit.unidad, 1, ['unidad', 'unidades', 'u', 'ud', 'uds', 'und', 'pieza', 'piezas']);
-  alias(Unit.porcion, 1, ['porcion', 'porciones', 'plato', 'platos']);
-  alias(Unit.taza, 1, ['taza', 'tazas']);
-  alias(Unit.vaso, 1, ['vaso', 'vasos']);
-  alias(Unit.cda, 1, ['cda', 'cdas', 'cucharada', 'cucharadas']);
-  alias(Unit.cdta, 1, ['cdta', 'cdtas', 'cdita', 'cditas', 'cucharadita', 'cucharaditas']);
-  alias(Unit.rebanada, 1, ['rebanada', 'rebanadas', 'lamina', 'laminas', 'lonja', 'lonjas', 'tajada', 'tajadas', 'rodaja', 'rodajas']);
-  alias(Unit.lata, 1, ['lata', 'latas']);
+  alias(Unit.g, 28.349523125, ['oz', 'onza', 'onzas', 'ounce', 'ounces']);
+  alias(Unit.g, 453.59237, ['lb', 'lbs', 'libra', 'libras', 'pound', 'pounds']);
+  alias(Unit.ml, 1, ['ml', 'cc', 'mililitro', 'mililitros', 'milliliter', 'milliliters', 'millilitre', 'millilitres']);
+  alias(Unit.ml, 1000, ['l', 'lt', 'lts', 'litro', 'litros', 'liter', 'liters', 'litre', 'litres']);
+  alias(Unit.unidad, 1, ['unidad', 'unidades', 'u', 'ud', 'uds', 'und', 'pieza', 'piezas', 'unit', 'units', 'piece', 'pieces', 'pc', 'pcs']);
+  alias(Unit.porcion, 1, ['porcion', 'porciones', 'plato', 'platos', 'serving', 'servings', 'portion', 'portions', 'plate', 'plates', 'bowl', 'bowls']);
+  alias(Unit.taza, 1, ['taza', 'tazas', 'cup', 'cups']);
+  alias(Unit.vaso, 1, ['vaso', 'vasos', 'glass', 'glasses']);
+  alias(Unit.cda, 1, ['cda', 'cdas', 'cucharada', 'cucharadas', 'tbsp', 'tbsps', 'tablespoon', 'tablespoons']);
+  alias(Unit.cdta, 1, ['cdta', 'cdtas', 'cdita', 'cditas', 'cucharadita', 'cucharaditas', 'tsp', 'tsps', 'teaspoon', 'teaspoons']);
+  alias(Unit.rebanada, 1, ['rebanada', 'rebanadas', 'lamina', 'laminas', 'lonja', 'lonjas', 'tajada', 'tajadas', 'rodaja', 'rodajas', 'slice', 'slices']);
+  alias(Unit.lata, 1, ['lata', 'latas', 'can', 'cans', 'tin', 'tins']);
   alias(Unit.scoop, 1, ['scoop', 'scoops', 'medida', 'medidas']);
   return map;
 }();
@@ -76,6 +76,10 @@ const _sizeAliases = {
   'mediana': PortionSize.mediano,
   'grande': PortionSize.grande,
   'grandes': PortionSize.grande,
+  'small': PortionSize.pequeno,
+  'medium': PortionSize.mediano,
+  'large': PortionSize.grande,
+  'big': PortionSize.grande,
 };
 
 PortionSize? lookupSize(String token) => _sizeAliases[token];

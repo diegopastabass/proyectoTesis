@@ -7,6 +7,7 @@
 /// corporal (`BodyProfile`) y al registro de peso, donde ya los usa el gasto calórico.
 library;
 
+import '../../l10n/l10n.dart';
 import '../cardio/activity.dart';
 import '../strength/programs.dart';
 import 'reason.dart';
@@ -14,38 +15,32 @@ import 'reason.dart';
 /// Objetivo principal. Incluye "fuerza y resistencia por igual", que es el caso
 /// del deportista híbrido al que apunta la tesis.
 enum AthleteGoal {
-  strength('Ganar fuerza'),
-  muscle('Ganar músculo'),
-  hybrid('Fuerza y resistencia por igual'),
-  performance('Rendir mejor en mi deporte de resistencia'),
-  fatLoss('Bajar de peso');
+  strength,
+  muscle,
+  hybrid,
+  performance,
+  fatLoss;
 
-  const AthleteGoal(this.label);
-
-  final String label;
+  String get label => l10n.terms.athleteGoal(this);
 
   static AthleteGoal? tryParse(Object? v) => AthleteGoal.values.where((g) => g.name == v).firstOrNull;
 }
 
 enum Level {
-  beginner('Principiante'),
-  intermediate('Intermedio'),
-  advanced('Avanzado');
+  beginner,
+  intermediate,
+  advanced;
 
-  const Level(this.label);
-
-  final String label;
+  String get label => l10n.terms.level(this);
 }
 
 /// Hacia dónde se inclina el plan (RNF-14: más fuerza, más resistencia o equilibrada).
 enum Orientation {
-  strength('Más fuerza'),
-  balanced('Equilibrada'),
-  endurance('Más resistencia');
+  strength,
+  balanced,
+  endurance;
 
-  const Orientation(this.label);
-
-  final String label;
+  String get label => l10n.terms.orientation(this);
 }
 
 /// Respuestas guardadas del cuestionario (`users/{uid}.athlete`).
@@ -170,7 +165,7 @@ Classification classify(AthleteProfile p) {
   final orientation = _orientation(p);
   final d = p.days;
   final why = <Reason>[
-    Reason('Nivel ${level.label.toLowerCase()}: llevas ${p.experience.label.toLowerCase()} entrenando.'),
+    Reason(l10n.plan.whyLevel(level, p.experience)),
   ];
 
   late int strength;
@@ -182,30 +177,30 @@ Classification classify(AthleteProfile p) {
       strength = d - cardio;
       why.add(Reason(
         p.disciplines.isEmpty
-            ? 'Orientación a la fuerza: no indicaste deportes de resistencia.'
-            : 'Orientación a la fuerza: tu objetivo es ${p.goal.label.toLowerCase()}, con el cardio como complemento.',
+            ? l10n.plan.whyStrengthOnly
+            : l10n.plan.whyStrengthGoal(p.goal.label),
       ));
     case Orientation.balanced:
       strength = (d / 2).round().clamp(2, 4);
       cardio = (d - strength).clamp(1, 4);
       why.add(Reason(p.goal == AthleteGoal.fatLoss
-          ? 'Orientación equilibrada: para bajar de peso conviene sumar cardio sin dejar la fuerza, que ayuda a conservar el músculo.'
-          : 'Orientación equilibrada: buscas mejorar en fuerza y en resistencia.'));
+          ? l10n.plan.whyFatLoss
+          : l10n.plan.whyBalanced));
     case Orientation.endurance:
       strength = d >= 3 ? 2 : 1;
       cardio = d - strength;
-      why.add(const Reason('Orientación a la resistencia: tu deporte es la prioridad y la fuerza lo apoya con pocas sesiones.', source: Sources.concurrent));
+      why.add(Reason(l10n.plan.whyEndurance, source: Sources.concurrent));
   }
   // Quien recién empieza progresa igual con menos días de fuerza y se recupera mejor.
   if (level == Level.beginner && strength > 4) {
     strength = 4;
-    why.add(const Reason('Para empezar, 4 días de fuerza bastan: progresarás igual y te recuperarás mejor.', source: Sources.design));
+    why.add(Reason(l10n.plan.whyFourDays, source: Sources.design));
   }
   // Los programas llegan a 6 días; el séptimo queda de descanso. El cardio, hasta 5 sesiones.
   strength = strength.clamp(1, 6);
   cardio = cardio.clamp(0, 5);
   if (strength + cardio > d) {
-    why.add(const Reason('Un día junta fuerza y cardio: hazlos separados al menos 6 horas para que interfieran menos.', source: Sources.concurrent));
+    why.add(Reason(l10n.plan.whySharedDay, source: Sources.concurrent));
   }
   return Classification(level: level, orientation: orientation, strengthSessions: strength, cardioSessions: cardio, why: why);
 }

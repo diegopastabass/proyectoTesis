@@ -79,15 +79,15 @@ struct RouteFuelRow: View {
         if let at = state.nextFuelAt, !state.paused {
           if at > Date() {
             HStack(spacing: 4) {
-              Text("Comer en")
+              Text(appText("Comer en"))
               Text(timerInterval: Date()...at, countsDown: true).monospacedDigit()
             }
             .font(.subheadline.weight(.semibold))
           } else {
-            Text("Hora de comer").font(.subheadline.weight(.semibold))
+            Text(appText("Hora de comer")).font(.subheadline.weight(.semibold))
           }
         } else {
-          Text("En pausa").font(.subheadline.weight(.semibold))
+          Text(appText("En pausa")).font(.subheadline.weight(.semibold))
         }
         if let dose = state.dose {
           Text(dose).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -96,7 +96,7 @@ struct RouteFuelRow: View {
       Spacer(minLength: 4)
       if #available(iOS 17.0, *) {
         Button(intent: RouteFuelEatIntent()) {
-          Text("Comí").font(.subheadline.weight(.semibold))
+          Text(appText("Comí")).font(.subheadline.weight(.semibold))
         }
         .buttonStyle(.borderedProminent)
         .tint(tint)
@@ -119,7 +119,7 @@ struct RouteLockScreenView: View {
           .lineLimit(1)
         Spacer()
         if state.paused {
-          Text("EN PAUSA").font(.caption2.weight(.bold)).foregroundStyle(.orange)
+          Text(appText("EN PAUSA")).font(.caption2.weight(.bold)).foregroundStyle(.orange)
         }
       }
       HStack(alignment: .firstTextBaseline) {

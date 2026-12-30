@@ -5,6 +5,7 @@ import '../../core/common/numbers.dart';
 import '../../core/common/units.dart';
 import '../../core/strength/catalog.dart';
 import '../../core/strength/models.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 import 'exercise_widgets.dart';
@@ -138,7 +139,7 @@ class ExerciseBlock extends StatelessWidget {
           child: Row(children: [
             if (groupLabel != null) ...[
               Tooltip(
-                message: 'Superserie: se hace seguido de los otros ejercicios del grupo; el descanso va al terminar la vuelta',
+                message: l10n.strength.supersetHint,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(color: c.primarySoft, borderRadius: BorderRadius.circular(6)),
@@ -156,11 +157,9 @@ class ExerciseBlock extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.primary)),
-                      Text(
-                        '${onToggleDone != null ? '$done/${rows.length} series' : '${rows.length} ${rows.length == 1 ? 'serie' : 'series'}'}$muscles',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      ShortText(name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.primary)),
+                      ShortText(
+                        (onToggleDone != null ? l10n.strength.setsOf(done, rows.length) : l10n.strength.setCount(rows.length)) + muscles,
                         style: TextStyle(fontSize: 11, color: c.faint),
                       ),
                     ]),
@@ -169,7 +168,7 @@ class ExerciseBlock extends StatelessWidget {
               ),
             ),
             PopupMenuButton<String>(
-              tooltip: 'Opciones de $name',
+              tooltip: l10n.strength.optionsOf(name),
               icon: Icon(Icons.more_vert, color: c.muted),
               onSelected: (v) => switch (v) {
                 'up' => onMove(-1),
@@ -183,15 +182,15 @@ class ExerciseBlock extends StatelessWidget {
                 _ => onRemove(),
               },
               itemBuilder: (_) => [
-                if (onEditNote != null) PopupMenuItem(value: 'note', child: Text(userText.isEmpty ? 'Agregar nota' : 'Editar nota')),
-                if (onAddWarmup != null) const PopupMenuItem(value: 'warmup', child: Text('Agregar calentamiento')),
-                if (onLeaveGroup != null && groupLabel != null) const PopupMenuItem(value: 'leave', child: Text('Quitar de la superserie')),
-                if (onJoinNext != null && index < total - 1) const PopupMenuItem(value: 'join', child: Text('Superserie con el siguiente')),
-                if (onUnitChange != null) PopupMenuItem(value: 'unit', child: Text('Anotar en ${unit.other.plural} (${unit.other.symbol})')),
-                if (usesPlates(exercise?.equipment)) const PopupMenuItem(value: 'plates', child: Text('Calcular discos')),
-                PopupMenuItem(value: 'up', enabled: index > 0, child: const Text('Subir')),
-                PopupMenuItem(value: 'down', enabled: index < total - 1, child: const Text('Bajar')),
-                PopupMenuItem(value: 'remove', child: Text('Quitar', style: TextStyle(color: c.danger))),
+                if (onEditNote != null) PopupMenuItem(value: 'note', child: Text(userText.isEmpty ? l10n.strength.addNote : l10n.strength.editNote)),
+                if (onAddWarmup != null) PopupMenuItem(value: 'warmup', child: Text(l10n.strength.addWarmup)),
+                if (onLeaveGroup != null && groupLabel != null) PopupMenuItem(value: 'leave', child: Text(l10n.strength.leaveSuperset)),
+                if (onJoinNext != null && index < total - 1) PopupMenuItem(value: 'join', child: Text(l10n.strength.supersetWithNext)),
+                if (onUnitChange != null) PopupMenuItem(value: 'unit', child: Text(l10n.strength.logIn(unit.other.plural, unit.other.symbol))),
+                if (usesPlates(exercise?.equipment)) PopupMenuItem(value: 'plates', child: Text(l10n.strength.plateCalculator)),
+                PopupMenuItem(value: 'up', enabled: index > 0, child: Text(l10n.strength.moveUp)),
+                PopupMenuItem(value: 'down', enabled: index < total - 1, child: Text(l10n.strength.moveDown)),
+                PopupMenuItem(value: 'remove', child: Text(l10n.strength.remove, style: TextStyle(color: c.danger))),
               ],
             ),
           ]),
@@ -248,7 +247,7 @@ class ExerciseBlock extends StatelessWidget {
             style: TextButton.styleFrom(backgroundColor: c.surface2, foregroundColor: c.muted, minimumSize: const Size.fromHeight(36)),
             onPressed: onAddSet,
             icon: const Icon(Icons.add, size: 16),
-            label: const Text('Agregar serie', style: TextStyle(fontSize: 12)),
+            label: Text(l10n.strength.addSet, style: const TextStyle(fontSize: 12)),
           ),
         ),
       ]),
@@ -267,14 +266,14 @@ class _UnitBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Tooltip(
-      message: 'Pesos en ${unit.plural}. Toca para cambiar',
+      message: l10n.strength.weightsIn(unit.plural),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(color: c.warning.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(8)),
-          child: Text('En ${unit.symbol}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.fgStrong)),
+          child: Text(l10n.strength.inUnit(unit.symbol), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.fgStrong)),
         ),
       ),
     );
@@ -323,8 +322,8 @@ class _SetTable extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: cells(
-          serie: FittedBox(fit: BoxFit.scaleDown, child: Text('SERIE', style: head)),
-          prev: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('ANTERIOR', style: head)),
+          serie: FittedBox(fit: BoxFit.scaleDown, child: Text(l10n.strength.colSet, style: head)),
+          prev: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(l10n.strength.colPrevious, style: head)),
           kg: FittedBox(fit: BoxFit.scaleDown, child: Text(unit.symbol.toUpperCase(), style: head)),
           reps: FittedBox(fit: BoxFit.scaleDown, child: Text('REPS', style: head)),
           check: onToggleDone != null ? Icon(Icons.check, size: 14, color: c.faint) : null,
@@ -428,7 +427,7 @@ class _SetRowViewState extends State<_SetRowView> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       child: widget.cells(
         serie: Tooltip(
-          message: '${setTypeName(row.type)}. Toca para ver las opciones',
+          message: l10n.strength.setTypeHint(setTypeName(row.type)),
           child: InkWell(
             borderRadius: BorderRadius.circular(6),
             onTap: _options,
@@ -445,15 +444,15 @@ class _SetRowViewState extends State<_SetRowView> {
         prev: InkWell(
           onTap: prev == null
               ? null
-              : () => widget.onChange(SetPatch(kg: prev.kg == null ? '' : plainEs(displayWeight(prev.kg!, widget.unit)), reps: plainEs(prev.reps))),
-          child: Text(prev == null ? '—' : formatSet(kg: prev.kg, reps: prev.reps, unit: widget.unit),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.faint, fontFeatures: tabular)),
+              : () => widget.onChange(SetPatch(kg: prev.kg == null ? '' : plainNumber(displayWeight(prev.kg!, widget.unit)), reps: plainNumber(prev.reps))),
+          child: FitText(prev == null ? '—' : formatSet(kg: prev.kg, reps: prev.reps, unit: widget.unit),
+              style: TextStyle(fontSize: 12, color: c.faint, fontFeatures: tabular)),
         ),
         kg: NumberField(
           controller: _kg,
           dense: true,
           textAlign: TextAlign.center,
-          hint: row.hintKg == null ? '0' : plainEs(displayWeight(row.hintKg!, widget.unit)),
+          hint: row.hintKg == null ? '0' : plainNumber(displayWeight(row.hintKg!, widget.unit)),
           onChanged: (v) => widget.onChange(SetPatch(kg: v)),
         ),
         reps: NumberField(
@@ -463,15 +462,17 @@ class _SetRowViewState extends State<_SetRowView> {
           // En el editor de rutinas se puede escribir un rango ("8-12").
           allowRange: widget.onToggleDone == null,
           textAlign: TextAlign.center,
-          hint: plainEs(row.hintReps).isEmpty ? '0' : plainEs(row.hintReps),
+          hint: plainNumber(row.hintReps).isEmpty ? '0' : plainNumber(row.hintReps),
           onChanged: (v) => widget.onChange(SetPatch(reps: v)),
         ),
         check: widget.onToggleDone == null
             ? null
             : Semantics(
                 button: true,
+                // Sin `enabled`, iOS lo anuncia como atenuado.
+                enabled: true,
                 toggled: done,
-                label: done ? 'Desmarcar serie ${widget.label}' : 'Marcar serie ${widget.label} como hecha',
+                label: done ? l10n.strength.unmarkSet(widget.label) : l10n.strength.markSet(widget.label),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(8),
                   onTap: widget.onToggleDone,
@@ -487,7 +488,7 @@ class _SetRowViewState extends State<_SetRowView> {
                 ),
               ),
         options: IconButton(
-          tooltip: 'Opciones de la serie ${widget.label}',
+          tooltip: l10n.strength.setOptions(widget.label),
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
           onPressed: _options,

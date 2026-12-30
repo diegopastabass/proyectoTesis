@@ -3,9 +3,11 @@
 /// conocidos, y también sirven para probar las reglas de las alertas.
 library;
 
+import '../../l10n/l10n.dart';
 import '../cardio/activity.dart';
 import '../common/date.dart';
 import '../strength/models.dart';
+import '../strength/programs.dart';
 import 'alerts.dart';
 import 'profile.dart';
 import 'weekly_plan.dart';
@@ -24,7 +26,7 @@ AlertContext exampleAlertContext(DateTime now) {
   CardioActivity ride(int daysAgo, int minutes, int rpe) => CardioActivity(
         id: 'ej-bici-$daysAgo',
         discipline: Discipline.cycling,
-        title: 'Ruta en bici',
+        title: l10n.load.sampleRide,
         startedAt: at(daysAgo, 8),
         finishedAt: at(daysAgo, 8) + minutes * 60000,
         stats: CardioStats(durationS: minutes * 60.0, movingS: minutes * 60.0, distanceM: minutes * 450.0),
@@ -35,7 +37,7 @@ AlertContext exampleAlertContext(DateTime now) {
   Workout lift(int daysAgo) => Workout(
         id: 'ej-fuerza-$daysAgo',
         routineId: null,
-        name: 'Cuerpo completo',
+        name: l10n.load.sampleWorkout,
         date: addDays(today, -daysAgo),
         startedAt: at(daysAgo, 19),
         finishedAt: at(daysAgo, 19) + 60 * 60000,
@@ -60,7 +62,7 @@ AlertContext exampleAlertContext(DateTime now) {
     orientation: Orientation.balanced,
     programId: 'torso-pierna-4',
     sessions: [
-      PlannedSession(kind: SessionKind.strength, weekday: tomorrow, title: 'Pierna A', minutes: 60, rpe: 7, routineIndex: 1, legHeavy: true),
+      PlannedSession(kind: SessionKind.strength, weekday: tomorrow, title: l10n.programs.routine(ProgramRoutine.lowerA), minutes: 60, rpe: 7, routineIndex: 1, legHeavy: true),
     ],
     why: const [],
   );

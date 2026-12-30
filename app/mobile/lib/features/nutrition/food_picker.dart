@@ -4,6 +4,7 @@ import '../../app/theme.dart';
 import '../../core/nutrition/matcher.dart';
 import '../../core/nutrition/models.dart';
 import '../../core/nutrition/resolve.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/macros.dart';
 import '../../ui/widgets.dart';
 
@@ -29,13 +30,13 @@ Future<PickResult?> showFoodPicker(
   BuildContext context, {
   required Matcher matcher,
   required ResolveContext ctx,
-  String title = 'Elegir alimento',
+  String? title,
   String initialQuery = '',
   bool allowCreate = true,
 }) {
   return showSheet<PickResult>(
     context,
-    title: title,
+    title: title ?? l10n.nutrition.pickFood,
     builder: (context) => _FoodPicker(matcher: matcher, ctx: ctx, initialQuery: initialQuery, allowCreate: allowCreate),
   );
 }
@@ -74,7 +75,7 @@ class _FoodPickerState extends State<_FoodPicker> {
           controller: _query,
           autofocus: true,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar en el catálogo…'),
+          decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: l10n.nutrition.searchCatalog),
         ),
       ),
       Expanded(
@@ -86,18 +87,18 @@ class _FoodPickerState extends State<_FoodPicker> {
               return ListTile(
                 onTap: () => Navigator.pop(context, Picked(cand)),
                 leading: cand.kind == EntryKind.recipe ? Icon(Icons.menu_book_outlined, color: c.primary) : null,
-                title: Text(cand.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: ShortText(cand.name),
                 subtitle: food != null
                     ? MacroInline(food.per100g, fontSize: 11, fiberMissing: food.fiberMissing)
                     : (recipe != null ? MacroInline(recipe.perServing, fontSize: 11, fiberMissing: widget.ctx.lacksFiber(cand.kind, cand.id)) : null),
-                trailing: Text('${food != null ? '/100 g' : 'porción'} · ${(cand.confidence * 100).round()}%',
+                trailing: Text('${food != null ? '/100 g' : l10n.nutrition.perServing} · ${(cand.confidence * 100).round()}%',
                     style: TextStyle(fontSize: 10, color: c.faint)),
               );
             }(),
           if (q.isNotEmpty && results.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
-              child: Text('Sin coincidencias en el catálogo.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
+              child: Text(l10n.nutrition.noMatches, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
             ),
         ]),
       ),
@@ -109,7 +110,7 @@ class _FoodPickerState extends State<_FoodPicker> {
             child: OutlinedButton.icon(
               onPressed: () => Navigator.pop(context, CreateRequested(q)),
               icon: const Icon(Icons.add),
-              label: Text('Crear "$q"', overflow: TextOverflow.ellipsis),
+              label: ShortText(l10n.nutrition.createNamed(q)),
             ),
           ),
         ),

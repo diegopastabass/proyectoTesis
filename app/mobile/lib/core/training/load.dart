@@ -14,26 +14,13 @@ library;
 
 import 'dart:math' as math;
 
+import '../../l10n/l10n.dart';
 import '../cardio/activity.dart';
 import '../common/date.dart';
 import '../strength/models.dart';
 
-/// Etiquetas de la escala CR-10 de Foster (índice = valor).
-const rpeLabels = [
-  'Reposo',
-  'Muy, muy suave',
-  'Suave',
-  'Moderado',
-  'Algo duro',
-  'Duro',
-  'Duro',
-  'Muy duro',
-  'Muy duro',
-  'Casi máximo',
-  'Máximo',
-];
-
-String rpeLabel(int rpe) => rpeLabels[rpe.clamp(0, 10)];
+/// Nombre de un esfuerzo en la escala CR-10 de Foster.
+String rpeLabel(int rpe) => l10n.load.rpe[rpe.clamp(0, 10)];
 
 enum LoadKind { strength, cardio }
 

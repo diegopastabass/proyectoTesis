@@ -8,7 +8,9 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
 import '../../core/strength/session.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
+import '../../ui/widgets.dart';
 
 /// Cronómetro que se actualiza cada segundo desde `startedAt` (ms).
 class ElapsedText extends StatefulWidget {
@@ -67,11 +69,11 @@ class SessionClock extends StatelessWidget {
 
 /// "Abierta desde las 09:30", "Abierta desde ayer", "Abierta hace 3 días".
 String openSince(int startedAt) {
-  final day = relativeDay(toDateKey(DateTime.fromMillisecondsSinceEpoch(startedAt)));
-  return switch (day) {
-    'hoy' => 'Abierta desde las ${clockAt(startedAt)}',
-    'ayer' => 'Abierta desde ayer',
-    _ => 'Abierta $day',
+  final date = toDateKey(DateTime.fromMillisecondsSinceEpoch(startedAt));
+  return switch (daysBetween(date, todayKey())) {
+    <= 0 => l10n.nav.openSinceTime(clockAt(startedAt)),
+    1 => l10n.nav.openSinceYesterday,
+    _ => l10n.nav.openDaysAgo(relativeDay(date)),
   };
 }
 
@@ -106,13 +108,14 @@ class _RestLeftState extends State<_RestLeft> {
   Widget build(BuildContext context) {
     final left = widget.rest.remaining(DateTime.now().millisecondsSinceEpoch);
     return Text(
-      left == 0 ? 'Descanso listo' : '${widget.rest.paused ? 'En pausa' : 'Descanso'} ${formatElapsed(Duration(seconds: left))}',
+      left == 0 ? l10n.strength.restReady : l10n.strength.restPill(formatElapsed(Duration(seconds: left)), paused: widget.rest.paused),
       style: widget.style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
     );
   }
 }
 
-/// Acceso rápido a la sesión en curso desde cualquier pantalla del módulo.
+/// La sesión de fuerza en curso, sobre la barra flotante: cuánto lleva o cuánto queda
+/// de descanso. Un toque vuelve a ella.
 class ActiveWorkoutPill extends ConsumerWidget {
   const ActiveWorkoutPill({super.key});
 
@@ -120,34 +123,71 @@ class ActiveWorkoutPill extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(activeWorkoutProvider);
     if (active == null) return const SizedBox.shrink();
+    return LiveCapsule(
+      icon: Icons.timer_outlined,
+      title: active.name,
+      semanticLabel: l10n.nav.workoutInProgress(active.name),
+      // "Abierta hace 3 días" o "Ayer, 19:30" en vez del cronómetro.
+      longTrailing: active.rest == null && (active.endsAt != null || isForgotten(active, DateTime.now().millisecondsSinceEpoch)),
+      trailing: (style) => active.rest == null ? SessionClock(active, style: style) : _RestLeft(active.rest!, style: style),
+      onTap: () => context.push('/fuerza/entrenar'),
+    );
+  }
+}
+
+/// Cápsula de algo en curso. Se adapta al ancho: si hay dos con la barra recogida, queda el
+/// ícono y el tiempo.
+class LiveCapsule extends StatelessWidget {
+  const LiveCapsule({super.key, required this.icon, required this.title, required this.trailing, required this.onTap, this.semanticLabel, this.longTrailing = false});
+
+  final IconData icon;
+  final String title;
+  final Widget Function(TextStyle style) trailing;
+  final VoidCallback onTap;
+  final String? semanticLabel;
+
+  /// Lo de la derecha es una frase, no un reloj: con la barra recogida cede su lugar al
+  /// nombre, que si no quedaría en «Ruti…».
+  final bool longTrailing;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
-    final style = TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.onPrimary);
-    // La sombra va fuera del Material: adentro, el borde la corta en un rectángulo.
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 14, offset: Offset(0, 4))],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          // En su pestaña, y no encima de esta: hay una sola sesión en curso.
-          onTap: () => context.go('/fuerza/entrenar'),
-          child: Ink(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(gradient: c.gradient, borderRadius: BorderRadius.circular(24)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.timer_outlined, size: 18, color: c.onPrimary),
-              const SizedBox(width: 8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 160),
-                child: Text(active.name, overflow: TextOverflow.ellipsis, style: style),
-              ),
-              const SizedBox(width: 8),
-              Flexible(child: active.rest == null ? SessionClock(active, style: style) : _RestLeft(active.rest!, style: style)),
-              Icon(Icons.chevron_right, size: 18, color: c.onPrimary),
-            ]),
+    final style = TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: c.onPrimary, fontFeatures: const [FontFeature.tabularFigures()]);
+    return Semantics(
+      container: true,
+      button: true,
+      label: semanticLabel,
+      child: Pressable(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: c.gradient,
+              borderRadius: BorderRadius.circular(32),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.24), blurRadius: 16, offset: const Offset(0, 4))],
+            ),
+            child: ExcludeSemantics(
+              excluding: semanticLabel != null,
+              child: LayoutBuilder(builder: (context, box) {
+                final showTrailing = !longTrailing || box.maxWidth > 290;
+                final narrow = box.maxWidth < 170 && showTrailing;
+                return Padding(
+                  padding: EdgeInsets.symmetric(horizontal: narrow ? 10 : 16),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(icon, size: 18, color: c.onPrimary),
+                    const SizedBox(width: 8),
+                    if (!narrow) ...[
+                      Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+                      const SizedBox(width: 8),
+                    ],
+                    if (showTrailing) Flexible(flex: narrow ? 1 : 0, child: trailing(style)),
+                    if (box.maxWidth > 270) Icon(Icons.chevron_right, size: 18, color: c.onPrimary),
+                  ]),
+                );
+              }),
+            ),
           ),
         ),
       ),

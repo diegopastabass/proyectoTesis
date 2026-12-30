@@ -4,7 +4,12 @@
 /// API de Gemini, `responseJsonSchema`): así no hay que interpretar texto libre y
 /// la respuesta se valida al leerla (`ai_models.dart`). Nunca se envían datos que
 /// identifiquen a la persona, solo la foto o el texto (integración I-2 de la tesis).
+///
+/// Las indicaciones van siempre en español, que es como se probaron; lo que cambia con la
+/// app es el idioma en que se pide la respuesta (R33.4). Las claves del JSON no cambian.
 library;
+
+import '../../l10n/l10n.dart';
 
 /// Una tarea para el modelo: qué hacer, con qué esquema responder y qué se le manda.
 class AiTask {
@@ -20,13 +25,18 @@ class AiTask {
   final String prompt;
 }
 
+bool get _spanish => l10n.language == AppLanguage.es;
+
+/// Idioma en que debe responder el asistente: el de la app.
+String get _language => _spanish ? 'español de Chile' : 'inglés sencillo';
+
 const _num = {'type': 'number'};
 const _str = {'type': 'string'};
 
-const _foodSchema = {
+Map<String, dynamic> get _foodSchema => {
   'type': 'object',
   'properties': {
-    'nombre': {'type': 'string', 'description': 'Nombre del alimento en español de Chile, simple y genérico (p. ej. "arroz blanco cocido")'},
+    'nombre': {'type': 'string', 'description': 'Nombre del alimento en $_language, simple y genérico (p. ej. "${_spanish ? 'arroz blanco cocido' : 'cooked white rice'}")'},
     'gramos': {'type': 'number', 'description': 'Gramos estimados de la porción consumida'},
     'confianza': {'type': 'number', 'description': 'Seguridad de 0 a 100 sobre el alimento y la cantidad'},
     'kcal': _num,
@@ -38,19 +48,19 @@ const _foodSchema = {
   'required': ['nombre', 'gramos', 'confianza', 'kcal', 'proteina', 'carbohidratos', 'grasa'],
 };
 
-const mealSchema = {
+Map<String, dynamic> get mealSchema => {
   'type': 'object',
   'properties': {
     'alimentos': {'type': 'array', 'items': _foodSchema},
-    'nota': {'type': 'string', 'description': 'Aviso breve si algo impide estimar bien; vacío si no hay'},
+    'nota': {'type': 'string', 'description': 'Aviso breve en $_language si algo impide estimar bien; vacío si no hay'},
   },
   'required': ['alimentos'],
 };
 
-const _foodRules = '''
+String get _foodRules => '''
 Reglas:
 - Separa cada alimento por su cuenta (arroz, pollo y ensalada son tres alimentos).
-- Usa nombres genéricos en español de Chile, como aparecerían en una tabla de alimentos (no marcas ni nombres de platos).
+- Usa nombres genéricos en $_language, como aparecerían en una tabla de alimentos (no marcas ni nombres de platos).
 - Estima los gramos de lo que efectivamente se come, con porciones habituales en Chile.
 - Los macronutrientes son de la porción estimada, no por 100 g.
 - La confianza (0 a 100) baja si la cantidad o el alimento son dudosos (salsas, aceite, frituras, porciones ocultas).
@@ -60,7 +70,7 @@ const _nutritionistRole =
     'Eres un asistente de registro de comidas para deportistas aficionados en Chile. Estimas alimentos y cantidades; '
     'no das consejos médicos ni de dieta.';
 
-AiTask mealFromPhotoTask() => const AiTask(
+AiTask mealFromPhotoTask() => AiTask(
   system: '$_nutritionistRole\n$_foodRules\n- Si la foto no muestra comida, devuelve la lista vacía y explícalo en "nota".',
   schema: mealSchema,
   prompt: '¿Qué alimentos hay en este plato y cuánto de cada uno?',
@@ -181,7 +191,7 @@ const fatigueSchema = {
 /// Explicar la fatiga cruzada con los datos del motor (JSON en `brief`).
 AiTask fatigueSummaryTask(String briefJson) => AiTask(
       system: 'Eres un asistente para deportistas aficionados que combinan fuerza y resistencia (entrenamiento concurrente). '
-          'Explicas, en español de Chile y tuteando, cómo va su fatiga cruzada a partir de datos ya calculados por la app. '
+          'Explicas, en $_language y ${_spanish ? 'tuteando' : 'en tono cercano'}, cómo va su fatiga cruzada a partir de datos ya calculados por la app. '
           'Conceptos: la carga de cada sesión es el esfuerzo percibido (RPE de 1 a 10) por los minutos, en unidades arbitrarias; '
           'la carga aguda resume la última semana y la crónica las últimas seis; su razón compara ambas '
           '(0,8 a 1,3 es lo habitual, sobre 1,3 un aumento brusco, sobre 1,5 muy brusco).\n'
@@ -192,7 +202,7 @@ AiTask fatigueSummaryTask(String briefJson) => AiTask(
           '- Si muchas sesiones tienen el RPE estimado, menciónalo y sugiere anotar el esfuerzo al terminar.\n'
           '- Si hay déficit calórico, puedes mencionarlo como factor de recuperación, sin dar dietas.\n'
           '- Es una señal de apoyo, no un diagnóstico: no hables de lesiones ni de enfermedades, ni prescribas.\n'
-          '- Sé breve y concreto.',
+          '- Sé breve y concreto.${_spanish ? '' : '\n- Responde todo en inglés, aunque los datos vengan en español.'}',
       schema: fatigueSchema,
       prompt: 'Datos de mi entrenamiento:\n$briefJson',
     );

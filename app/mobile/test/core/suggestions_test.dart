@@ -165,6 +165,8 @@ void main() {
 
     test('las razones muestran su fuente con un nombre legible', () {
       expect(Sources.label(Sources.concurrent), contains('concurrente'));
+      expect(Sources.label(Sources.workloadRatio), startsWith('Gabbett, 2016'));
+      expect(Sources.label(Sources.ratioLimits), startsWith('Impellizzeri et al., 2020'));
       expect(Sources.label('otra'), 'otra');
     });
   });

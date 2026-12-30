@@ -6,6 +6,8 @@ library;
 import 'dart:typed_data';
 
 import '../../core/ai/ai_models.dart';
+import '../../core/common/numbers.dart';
+import '../../l10n/l10n.dart';
 import 'ai_service.dart';
 
 class DemoAiService implements AiService {
@@ -34,10 +36,10 @@ class DemoAiService implements AiService {
     await Future<void>.delayed(delay);
     return AiMeal.fromJson({
       'alimentos': [
-        _food('arroz blanco cocido', 180, 90, 234, 4.3, 51, 0.5),
-        _food('pechuga de pollo a la plancha', 130, 85, 215, 40, 0, 4.7),
-        _food('tomate', 90, 88, 18, 0.8, 3.5, 0.2),
-        _food('aceite de oliva', 10, 45, 88, 0, 0, 10),
+        _food(l10n.ai.demoRice, 180, 90, 234, 4.3, 51, 0.5),
+        _food(l10n.ai.demoChicken, 130, 85, 215, 40, 0, 4.7),
+        _food(l10n.ai.demoTomato, 90, 88, 18, 0.8, 3.5, 0.2),
+        _food(l10n.ai.demoOil, 10, 45, 88, 0, 0, 10),
       ],
     });
   }
@@ -46,7 +48,7 @@ class DemoAiService implements AiService {
   Future<AiMeal> mealFromText(String text) async {
     await Future<void>.delayed(delay);
     return AiMeal.fromJson({
-      'alimentos': [_food('porotos con riendas', 300, 72, 390, 20, 60, 6), _food('ensalada surtida', 120, 55, 30, 1.5, 6, 0.3)],
+      'alimentos': [_food(l10n.ai.demoBeans, 300, 72, 390, 20, 60, 6), _food(l10n.ai.demoSalad, 120, 55, 30, 1.5, 6, 0.3)],
     });
   }
 
@@ -54,8 +56,8 @@ class DemoAiService implements AiService {
   Future<NutritionLabel> labelFromPhoto(Uint8List jpeg) async {
     await Future<void>.delayed(delay);
     return NutritionLabel.fromJson({
-      'nombre': 'Yogur proteico natural',
-      'marca': 'Ejemplo',
+      'nombre': l10n.ai.demoYogurt,
+      'marca': l10n.ai.demoBrand,
       'gramosPorcion': 150,
       'por100g': {'kcal': 62, 'proteina': 10, 'carbohidratos': 4.2, 'grasa': 0.4, 'fibra': 0},
     });
@@ -67,7 +69,7 @@ class DemoAiService implements AiService {
     return parseStrength({
       'ejercicios': [
         {
-          'escrito': 'Sentadilla',
+          'escrito': l10n.ai.demoSquatWritten,
           'nombre': 'Sentadilla con barra',
           'nombreIngles': 'Barbell Squat',
           'unidad': 'kg',
@@ -76,7 +78,7 @@ class DemoAiService implements AiService {
           ],
         },
         {
-          'escrito': 'peso muerto rumano',
+          'escrito': l10n.ai.demoDeadliftWritten,
           'nombre': 'Peso muerto rumano',
           'nombreIngles': 'Romanian Deadlift',
           'unidad': 'kg',
@@ -105,19 +107,18 @@ class DemoAiService implements AiService {
     final ratio = brief['razonAgudaCronica'];
     final cardioShare = ((brief['cardio'] as Map?)?['parteDeLaSemana'] as num? ?? 0) * 100;
     return FatigueSummary(
-      headline: reliable ? 'Tu carga está ${ratio is num && ratio > 1.3 ? 'subiendo rápido' : 'dentro de lo habitual'}' : 'Todavía estamos conociendo tu carga',
+      headline: reliable ? l10n.ai.demoLoadTitle(rising: ratio is num && ratio > 1.3) : l10n.ai.demoLearning,
       summary: reliable
-          ? 'Esta semana tu carga es ${ratio is num ? ratio.toStringAsFixed(2).replaceAll('.', ',') : '—'} veces la de las últimas seis semanas. '
-              'El ${cardioShare.round()} % vino del cardio.'
-          : 'Llevas ${brief['diasDeHistorial']} días registrados: con menos de 4 semanas la comparación todavía no es confiable, así que miramos tu carga de la semana.',
-      points: const ['Ejemplo del modo demostración: con Gemini, este resumen se escribe con tus datos.'],
-      suggestion: 'Mantén las sesiones suaves suaves y anota el esfuerzo al terminar cada entrenamiento.',
+          ? l10n.ai.demoLoadText(ratio is num ? formatFixed(ratio, 2) : '—', cardioShare.round())
+          : l10n.ai.demoFewDays(brief['diasDeHistorial']),
+      points: [l10n.ai.demoNote],
+      suggestion: l10n.ai.demoAdvice,
     );
   }
 
   @override
   Future<List<String>> translateSteps(String exercise, List<String> steps) async {
     await Future<void>.delayed(delay);
-    return [for (var i = 0; i < steps.length; i++) 'Paso ${i + 1} (ejemplo traducido): ${steps[i]}'];
+    return [for (var i = 0; i < steps.length; i++) l10n.ai.demoStep(i + 1, steps[i])];
   }
 }

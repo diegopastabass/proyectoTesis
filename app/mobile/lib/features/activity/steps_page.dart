@@ -15,6 +15,7 @@ import '../../core/activity/steps.dart';
 import '../../core/body/energy.dart';
 import '../../core/common/date.dart';
 import '../../core/common/numbers.dart';
+import '../../l10n/l10n.dart';
 import '../../platform/platform_providers.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
@@ -49,21 +50,21 @@ class _StepsPageState extends ConsumerState<StepsPage> {
 
     if (status != null && !status.usable) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Pasos')),
-        body: const PageBody(children: [
-          AppCard(child: EmptyState(icon: Icons.directions_walk, title: 'Conecta Apple Salud', message: 'Desde la tarjeta de pasos del Diario puedes dar el permiso para leerlos.')),
+        appBar: AppBar(title: BarTitle(l10n.common.steps)),
+        body: PageBody(children: [
+          AppCard(child: EmptyState(icon: Icons.directions_walk, title: l10n.activity.connectHealthTitle, message: l10n.activity.connectFromDiary)),
         ]),
       );
     }
 
     final period = ref.watch(periodStepsProvider((today, _length)));
     return Scaffold(
-      appBar: AppBar(title: const Text('Pasos'), actions: [
-        IconButton(tooltip: 'Actualizar pasos', onPressed: _refresh, icon: const Icon(Icons.refresh)),
+      appBar: AppBar(title: BarTitle(l10n.common.steps), actions: [
+        IconButton(tooltip: l10n.activity.refreshSteps, onPressed: _refresh, icon: const Icon(Icons.refresh)),
       ]),
       body: AsyncView(
         period,
-        loadingText: 'Leyendo Apple Salud…',
+        loadingText: l10n.activity.readingHealth,
         builder: (all) {
           final range = periodRange(today, _length);
           final current = [for (final d in all) if (d.date.compareTo(range.from) >= 0) d];
@@ -82,14 +83,14 @@ class _StepsPageState extends ConsumerState<StepsPage> {
             _HourlyCard(day: _day),
             AppSegmented<int>(
               value: _length,
-              segments: const {7: Text('7 días'), 30: Text('30 días'), 90: Text('90 días')},
+              segments: {7: Text(l10n.activity.last7), 30: Text(l10n.activity.last30), 90: Text(l10n.activity.last90)},
               onChanged: (v) => setState(() => _length = v),
             ),
             AppCard(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Últimos $_length días', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
-                Text('Toca un día para verlo arriba. La línea es tu meta.', style: TextStyle(fontSize: 11, color: c.faint)),
+                Text(l10n.activity.lastDays(_length), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+                Text(l10n.activity.tapADay, style: TextStyle(fontSize: 11, color: c.faint)),
                 const SizedBox(height: 12),
                 _PeriodBars(days: [for (var i = _length - 1; i >= 0; i--) addDays(today, -i)], byDate: byDate, goal: goal, selected: _day, onSelect: (d) => setState(() => _day = d)),
               ]),
@@ -97,40 +98,39 @@ class _StepsPageState extends ConsumerState<StepsPage> {
             TileGrid(children: [
               StatTile(
                 icon: Icons.show_chart,
-                label: 'Promedio diario',
+                label: l10n.activity.dailyAverage,
                 value: _n(stats.average),
                 caption: switch (stats.change) {
-                  null => 'sin periodo anterior',
-                  final ch => '${ch > 0 ? '+' : ch < 0 ? '−' : ''}${ch.abs()} % vs. los $_length días anteriores',
+                  null => l10n.activity.noPreviousPeriod,
+                  final ch => l10n.activity.vsPreviousDays(ch > 0 ? '+' : ch < 0 ? '−' : '', ch.abs(), _length),
                 },
               ),
-              StatTile(icon: Icons.functions, label: 'Total', value: _n(stats.total), caption: '≈ ${formatNumber(stepsKm(stats.total, body), maxFractionDigits: 1)} km'),
+              StatTile(icon: Icons.functions, label: l10n.common.total, value: _n(stats.total), caption: '≈ ${formatNumber(stepsKm(stats.total, body), maxFractionDigits: 1)} km'),
               StatTile(
                 icon: Icons.emoji_events_outlined,
-                label: 'Mejor día',
+                label: l10n.activity.bestDay,
                 value: stats.best == null ? '—' : _n(stats.best!.steps),
                 caption: stats.best == null ? null : capitalize(weekdayDate(stats.best!.date)),
               ),
-              StatTile(icon: Icons.flag_outlined, label: 'Días con la meta', value: '${stats.goalDays} de ${current.length}', caption: stats.streak > 0 ? 'Racha: ${stats.streak} ${stats.streak == 1 ? 'día' : 'días'}' : null),
+              StatTile(icon: Icons.flag_outlined, label: l10n.activity.daysOnGoal, value: l10n.activity.ofTotal(stats.goalDays, current.length), caption: stats.streak > 0 ? l10n.activity.streakDays(stats.streak) : null),
             ]),
             AppCard(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Meta diaria', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+                Text(l10n.activity.dailyGoal, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
                 const SizedBox(height: 8),
                 ChoicePills<int>(scrollable: true, options: stepsGoalChoices, selected: goal, label: _n, onSelected: (g) => ref.read(stepsGoalProvider.notifier).set(g)),
                 const SizedBox(height: 8),
-                Text('Entre 7.000 y 8.000 pasos al día se asocian a mejor salud en adultos (Paluch et al., 2022).', style: TextStyle(fontSize: 11, color: c.faint, height: 1.35)),
+                Text(l10n.activity.stepsEvidence, style: TextStyle(fontSize: 11, color: c.faint, height: 1.35)),
               ]),
             ),
             if (allZero)
               Text(
-                '¿Ves 0 pasos? Revisa en la app Salud › tu perfil › Apps › NutriApp que esté permitido leer "Pasos".',
+                l10n.activity.zeroSteps,
                 style: TextStyle(fontSize: 11, color: c.warning, height: 1.4),
               ),
             Text(
-              'Pasos de Apple Salud (iPhone y reloj, sin duplicar). La distancia usa el largo de tu paso según tu estatura'
-              '${body.heightCm == null ? ' (sin estatura en tu perfil se usan 0,75 m)' : ''}, y la energía, unas 0,5 kcal por kg y km caminado sobre el reposo: son aproximaciones.',
+              l10n.activity.stepsSource(noHeight: body.heightCm == null),
               style: TextStyle(fontSize: 11, color: c.faint, height: 1.4),
             ),
           ]);
@@ -163,7 +163,7 @@ class _DayHeader extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(_n(steps), style: TextStyle(fontSize: 38, fontWeight: FontWeight.w800, letterSpacing: -1, color: c.fgStrong, fontFeatures: tabular)),
           const SizedBox(width: 6),
-          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('pasos', style: TextStyle(fontSize: 14, color: c.muted))),
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(l10n.activity.stepsUnit, style: TextStyle(fontSize: 14, color: c.muted))),
           const Spacer(),
           if (reached) Padding(padding: const EdgeInsets.only(bottom: 8), child: Icon(Icons.check_circle, color: c.success)),
         ]),
@@ -174,7 +174,7 @@ class _DayHeader extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          reached ? 'Meta de ${_n(goal)} cumplida' : '${(progress * 100).round()} % de tu meta de ${_n(goal)} · faltan ${_n(goal - steps)}',
+          reached ? l10n.activity.goalReached(_n(goal)) : l10n.activity.goalProgress((progress * 100).round(), _n(goal), _n(goal - steps)),
           style: TextStyle(fontSize: 12, color: c.muted),
         ),
         const SizedBox(height: 10),
@@ -186,7 +186,7 @@ class _DayHeader extends StatelessWidget {
             const SizedBox(width: 16),
             Icon(Icons.local_fire_department_outlined, size: 16, color: c.kcal),
             const SizedBox(width: 4),
-            Text('≈ $kcal kcal caminando', style: TextStyle(fontSize: 13, color: c.fg)),
+            Text(l10n.activity.walkingKcal(kcal), style: TextStyle(fontSize: 13, color: c.fg)),
           ],
         ]),
       ]),
@@ -206,11 +206,11 @@ class _HourlyCard extends ConsumerWidget {
     return AppCard(
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Por hora', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+        Text(l10n.activity.byHour, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
         const SizedBox(height: 10),
         AsyncView(
           ref.watch(hourlyStepsProvider(day)),
-          loadingText: 'Leyendo las horas…',
+          loadingText: l10n.activity.readingHours,
           builder: (hours) {
             final byHour = {for (final h in hours) h.hour: h.steps};
             final top = math.max(1, byHour.values.fold<int>(0, math.max));
@@ -220,7 +220,7 @@ class _HourlyCard extends ConsumerWidget {
               SizedBox(
                 height: 80,
                 child: Semantics(
-                  label: 'Pasos por hora',
+                  label: l10n.activity.stepsByHour,
                   child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     for (var h = 0; h < 24; h++)
                       Expanded(
@@ -238,14 +238,14 @@ class _HourlyCard extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               Row(children: [
-                for (final label in const ['0 h', '6 h', '12 h', '18 h', '24 h'])
-                  Expanded(child: Text(label, textAlign: label == '0 h' ? TextAlign.start : (label == '24 h' ? TextAlign.end : TextAlign.center), style: TextStyle(fontSize: 10, color: c.faint))),
+                for (final (i, label) in l10n.activity.dayHours.indexed)
+                  Expanded(child: Text(label, textAlign: i == 0 ? TextAlign.start : (i == 4 ? TextAlign.end : TextAlign.center), style: TextStyle(fontSize: 10, color: c.faint))),
               ]),
               const SizedBox(height: 8),
               Text(
                 peak == null
-                    ? 'Sin pasos registrados por hora este día.'
-                    : 'Más activo entre las ${peak.hour}:00 y las ${peak.hour + 1}:00 (${_n(peak.steps)} pasos). $active ${active == 1 ? 'hora' : 'horas'} con movimiento (250 pasos o más).',
+                    ? l10n.activity.noHourlySteps
+                    : l10n.activity.peakHour(peak.hour, _n(peak.steps), active),
                 style: TextStyle(fontSize: 12, color: c.muted, height: 1.35),
               ),
             ]);
@@ -287,7 +287,7 @@ class _PeriodBars extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   button: true,
-                  label: '${weekdayDate(d)}: ${_n(byDate[d] ?? 0)} pasos',
+                  label: l10n.activity.stepsOn(weekdayDate(d), _n(byDate[d] ?? 0)),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => onSelect(d),

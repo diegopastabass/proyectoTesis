@@ -1,3 +1,4 @@
+import '../../l10n/l10n.dart';
 import '../common/numbers.dart';
 import 'macros.dart';
 import 'models.dart';
@@ -33,7 +34,7 @@ Portion? _defaultPortion(Food food) {
   return food.portions.firstOrNull;
 }
 
-String _fmt(double n) => n == n.truncateToDouble() ? plainEs(n) : plainEs(round1(n));
+String _fmt(double n) => n == n.truncateToDouble() ? plainNumber(n) : plainNumber(round1(n));
 
 /// Convierte la cantidad escrita a gramos usando las porciones del alimento.
 Amount foodAmount(ParsedItem item, Food food) {
@@ -52,25 +53,25 @@ Amount foodAmount(ParsedItem item, Food food) {
     label = '${_fmt(q)} ml';
   } else {
     Portion? portion;
-    if (item.size != null) portion = _findPortion(food, item.size!.label);
+    if (item.size != null) portion = _findPortion(food, item.size!.stored);
     if (portion == null && unit != null && unit != Unit.unidad) portion = _findPortion(food, unit.name);
     if (portion == null && (unit == null || unit == Unit.unidad || item.size != null)) portion = _defaultPortion(food);
 
     if (portion != null) {
       grams = q * portion.grams;
-      label = '${_fmt(q)} × ${portion.name} (${_fmt(portion.grams)} g)';
-      if (item.size != null && !samePortionName(portion.name, item.size!.label)) assumed = true;
+      label = '${_fmt(q)} × ${l10n.terms.portion(portion.name)} (${_fmt(portion.grams)} g)';
+      if (item.size != null && !samePortionName(portion.name, item.size!.stored)) assumed = true;
     } else if (unit != null && genericMl[unit] != null) {
       grams = q * genericMl[unit]! * density;
-      label = '${_fmt(q)} × ${unit.label} (${plainEs(genericMl[unit]!)} ml)';
+      label = '${_fmt(q)} × ${unit.label} (${plainNumber(genericMl[unit]!)} ml)';
       assumed = true;
     } else if (unit != null && genericG[unit] != null) {
       grams = q * genericG[unit]!;
-      label = '${_fmt(q)} × ${unit.label} (${plainEs(genericG[unit]!)} g)';
+      label = '${_fmt(q)} × ${unit.label} (${plainNumber(genericG[unit]!)} g)';
       assumed = true;
     } else {
       grams = _fallbackGrams;
-      label = '${plainEs(_fallbackGrams)} g (supuesto)';
+      label = l10n.nutrition.assumed(plainNumber(_fallbackGrams));
       assumed = true;
     }
   }
@@ -91,7 +92,7 @@ Amount recipeAmount(ParsedItem item, Recipe recipe) {
     servings: servings,
     macros: roundMacros(scaleMacros(recipe.perServing, servings)),
     assumed: item.quantity == null,
-    label: '${_fmt(servings)} ${servings == 1 ? 'porción' : 'porciones'}',
+    label: l10n.terms.servings(_fmt(servings), one: servings == 1),
   );
 }
 

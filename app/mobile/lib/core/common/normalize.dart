@@ -1,4 +1,4 @@
-/// Normalización de texto en español: sin tildes, minúsculas y singular aproximado.
+/// Normalización de texto en español e inglés: sin tildes, minúsculas y singular aproximado.
 library;
 
 const _accents = {
@@ -44,8 +44,26 @@ String singularizeWord(String w) {
 
 String singularize(String phrase) => phrase.split(' ').map(singularizeWord).join(' ');
 
-const _stopwords = {'de', 'del', 'el', 'la', 'los', 'las', 'en', 'al', 'a', 'con', 'y'};
+final _hissEn = RegExp(r'(ch|sh|x|ss|zz)es$');
+
+/// Singular aproximado en inglés: berries → berry, tomatoes → tomato, apples → apple.
+String singularizeWordEn(String w) {
+  if (w.length <= 3 || !w.endsWith('s') || w.endsWith('ss')) return w;
+  if (w.length > 4 && w.endsWith('ies')) return '${w.substring(0, w.length - 3)}y';
+  if (w.endsWith('oes') || _hissEn.hasMatch(w)) return w.substring(0, w.length - 2);
+  return w.substring(0, w.length - 1);
+}
+
+String singularizeEn(String phrase) => phrase.split(' ').map(singularizeWordEn).join(' ');
+
+const _stopwords = {'de', 'del', 'el', 'la', 'los', 'las', 'en', 'al', 'a', 'con', 'y', 'of', 'the', 'an', 'with', 'and', 'in'};
 
 /// Tokens significativos (normalizados, en singular, sin artículos ni preposiciones).
-List<String> keyTokens(String s) =>
-    singularize(normalize(s)).split(' ').where((t) => t.isNotEmpty && !_stopwords.contains(t)).toList();
+List<String> keyTokens(String s) => _tokens(singularize(normalize(s)));
+
+/// Lo mismo, con los plurales del inglés.
+List<String> keyTokensEn(String s) => _tokens(singularizeEn(normalize(s)));
+
+List<String> _tokens(String s) => s.split(' ').where((t) => t.isNotEmpty && !_stopwords.contains(t)).toList();
+
+String capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

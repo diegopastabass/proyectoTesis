@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../app/theme.dart';
 import '../core/training/load.dart';
+import '../l10n/l10n.dart';
 import 'widgets.dart';
 
 /// Color de un valor de la escala: verde (suave) → amarillo → rojo (máximo).
@@ -27,7 +28,7 @@ class RpePicker extends StatelessWidget {
             child: Semantics(
               button: true,
               selected: v == i,
-              label: 'Esfuerzo $i: ${rpeLabel(i)}',
+              label: l10n.common.effortLevel(i, rpeLabel(i)),
               excludeSemantics: true,
               child: Pressable(
                 scale: 0.9,
@@ -58,7 +59,7 @@ class RpePicker extends StatelessWidget {
       ]),
       const SizedBox(height: 6),
       Row(children: [
-        Text('Muy suave', style: TextStyle(fontSize: 11, color: c.faint)),
+        Text(l10n.common.veryEasy, style: TextStyle(fontSize: 11, color: c.faint)),
         Expanded(
           child: Text(
             v == null ? '' : '$v · ${rpeLabel(v)}',
@@ -66,7 +67,7 @@ class RpePicker extends StatelessWidget {
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: v == null ? c.faint : rpeColor(c, v)),
           ),
         ),
-        Text('Máximo', style: TextStyle(fontSize: 11, color: c.faint)),
+        Text(l10n.common.maximum, style: TextStyle(fontSize: 11, color: c.faint)),
       ]),
     ]);
   }
@@ -86,14 +87,14 @@ Future<({int? rpe})?> askSessionRpe(BuildContext context, {required String title
         Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: c.fgStrong)),
         const SizedBox(height: 4),
         Text(
-          'Piensa en la sesión completa: 1 es casi sin esfuerzo y 10 es lo más duro que puedes hacer. Con esto se calcula tu carga de entrenamiento.',
+          l10n.common.effortHelp,
           style: TextStyle(fontSize: 13, color: c.muted, height: 1.35),
         ),
         const SizedBox(height: 16),
         RpePicker(value: initial, onChanged: (v) => Navigator.pop(ctx, (rpe: v))),
         if (allowSkip) ...[
           const SizedBox(height: 8),
-          TextButton(onPressed: () => Navigator.pop(ctx, (rpe: null)), child: const Text('Guardar sin indicar')),
+          TextButton(onPressed: () => Navigator.pop(ctx, (rpe: null)), child: Text(l10n.common.saveWithoutEffort)),
         ],
       ]),
     ),
@@ -101,4 +102,4 @@ Future<({int? rpe})?> askSessionRpe(BuildContext context, {required String title
 }
 
 /// "420 pts": puntos de carga (esfuerzo × minutos).
-String formatLoad(double load) => '${load.round()} pts';
+String formatLoad(double load) => l10n.common.points(load.round());

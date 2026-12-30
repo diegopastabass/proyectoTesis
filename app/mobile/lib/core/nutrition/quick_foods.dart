@@ -31,6 +31,8 @@ class QuickFood {
 
   String get key => '${kind.name}:$refId';
 
+  QuickFood named(String name) => QuickFood(kind: kind, refId: refId, name: name, grams: grams, uses: uses, lastAt: lastAt);
+
   Map<String, dynamic> toJson() => {'kind': kind.name, 'refId': refId, 'name': name, 'grams': grams, 'uses': uses, 'lastAt': lastAt};
 }
 

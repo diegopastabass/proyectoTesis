@@ -170,7 +170,7 @@ ResolvedItem withGrams(ResolvedItem item, double grams, ResolveContext ctx) {
     final food = ctx.foods[match.id];
     if (food == null) return item;
     return item.withAmount(
-      Amount(grams: grams, macros: macrosForGrams(food.per100g, grams), assumed: false, label: '${plainEs(grams)} g'),
+      Amount(grams: grams, macros: macrosForGrams(food.per100g, grams), assumed: false, label: '${plainNumber(grams)} g'),
       status: ItemStatus.ok,
       edited: true,
     );

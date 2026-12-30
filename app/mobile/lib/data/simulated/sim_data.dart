@@ -6,7 +6,11 @@ library;
 
 import 'dart:math' as math;
 
+import '../../core/cardio/activity.dart';
 import '../../core/cardio/geo.dart';
+import '../../core/common/normalize.dart';
+import '../../core/common/numbers.dart';
+import '../../l10n/l10n.dart';
 
 class SimUser {
   const SimUser({required this.id, required this.name, required this.handle, required this.bio, required this.sport, required this.followers, required this.following, required this.tone});
@@ -36,16 +40,16 @@ const simUsers = [
 SimUser simUser(String id) => simUsers.firstWhere((u) => u.id == id);
 
 enum SimPostKind {
-  workout('Sesión de fuerza', 'Agregar a mis rutinas', 'tus rutinas'),
-  route('Ruta', 'Agregar a mi cardio', 'tu módulo de cardio'),
-  meal('Comida', 'Agregar a mis recetas', 'tu módulo de nutrición'),
-  recipe('Receta', 'Agregar a mi nutrición', 'tu módulo de nutrición');
+  workout,
+  route,
+  meal,
+  recipe;
 
-  const SimPostKind(this.label, this.addLabel, this.destination);
+  String get label => l10n.community.postKind(name);
 
-  final String label;
-  final String addLabel;
-  final String destination;
+  /// El botón que la copia a los datos propios, y dónde queda.
+  String get addLabel => l10n.community.addTo(name);
+  String get destination => l10n.community.destination(name);
 }
 
 class SimStat {
@@ -115,15 +119,16 @@ class SimPost {
   final int? routeSeed;
 }
 
-const simPosts = [
+/// Lo que escriben las personas queda en su idioma; los rótulos, en el de la app.
+List<SimPost> get simPosts => [
   SimPost(
     id: 'p1',
     authorId: 'camila',
     kind: SimPostKind.workout,
     title: 'Rutina de pecho y empuje',
     text: 'Hoy tocó empuje antes de la salida larga del domingo. Dejé dos repeticiones en reserva para no llegar cansada a la bici.',
-    when: 'Hace 2 h',
-    stats: [SimStat('Duración', '58 min'), SimStat('Series', '14'), SimStat('Esfuerzo', '7/10')],
+    when: l10n.community.hoursAgo(2),
+    stats: [SimStat(l10n.common.duration, '58 min'), SimStat(l10n.common.sets, '14'), SimStat(l10n.common.effort, '7/10')],
     lines: [
       SimLine('Press de banca con barra', '4 series · 8 repeticiones · 50 kg'),
       SimLine('Press inclinado con mancuernas', '3 series · 10 repeticiones · 18 kg'),
@@ -137,9 +142,9 @@ const simPosts = [
     kind: SimPostKind.recipe,
     title: 'Bowl de pollo, quinoa y palta',
     text: 'Mi almuerzo de los días con doble sesión. Se prepara en 20 minutos y aguanta bien en el refrigerador.',
-    when: 'Hace 5 h',
+    when: l10n.community.hoursAgo(5),
     photos: 2,
-    stats: [SimStat('Calorías', '640 kcal'), SimStat('Proteína', '48 g'), SimStat('Porción', '1')],
+    stats: [SimStat(l10n.common.calories, '640 kcal'), SimStat(l10n.common.protein, '48 g'), SimStat(l10n.community.serving, '1')],
     ingredients: [
       SimIngredient('Pechuga de pollo cocida', 150),
       SimIngredient('Quinoa cocida', 180),
@@ -155,8 +160,8 @@ const simPosts = [
     kind: SimPostKind.route,
     title: 'Vuelta al cerro Manquehue',
     text: 'Subida exigente pero con una vista increíble. Salí temprano para evitar el calor.',
-    when: 'Ayer',
-    stats: [SimStat('Distancia', '9,4 km'), SimStat('Desnivel', '620 m'), SimStat('Tiempo', '1:52:10')],
+    when: capitalize(l10n.format.yesterday),
+    stats: [SimStat(l10n.common.distance, '${plainNumber(9.4)} km'), SimStat(l10n.common.elevation, '620 m'), SimStat(l10n.community.time, '1:52:10')],
     routeSeed: 3,
   ),
   SimPost(
@@ -165,9 +170,9 @@ const simPosts = [
     kind: SimPostKind.meal,
     title: 'Almuerzo post pierna',
     text: 'Arroz, carne y ensalada. Nada elegante, pero hace la pega después de sentadillas pesadas.',
-    when: 'Ayer',
+    when: capitalize(l10n.format.yesterday),
     photos: 1,
-    stats: [SimStat('Calorías', '780 kcal'), SimStat('Proteína', '52 g'), SimStat('Carbohidratos', '88 g')],
+    stats: [SimStat(l10n.common.calories, '780 kcal'), SimStat(l10n.common.protein, '52 g'), SimStat(l10n.common.carbs, '88 g')],
     ingredients: [SimIngredient('Arroz blanco cocido', 250), SimIngredient('Posta negra', 180), SimIngredient('Ensalada surtida', 150)],
     macros: SimMacros(780, 52, 88, 22),
   ),
@@ -197,20 +202,20 @@ class SimWatchSession {
   final List<SimStat> stats;
 }
 
-const simWatchSessions = [
+List<SimWatchSession> get simWatchSessions => [
   SimWatchSession(
     id: 'w1',
-    title: 'Ciclismo',
-    when: 'Hoy, 07:12',
+    title: Discipline.cycling.label,
+    when: '${capitalize(l10n.format.today)}, 07:12',
     source: 'Apple Watch',
-    stats: [SimStat('Duración', '1:24:32'), SimStat('Distancia', '38,6 km'), SimStat('Pulso medio', '142 ppm')],
+    stats: [SimStat(l10n.common.duration, '1:24:32'), SimStat(l10n.common.distance, '${plainNumber(38.6)} km'), SimStat(l10n.cardio.averagePulse, l10n.cardio.bpm(142))],
   ),
   SimWatchSession(
     id: 'w2',
-    title: 'Running',
-    when: 'Ayer, 19:40',
+    title: Discipline.running.label,
+    when: '${capitalize(l10n.format.yesterday)}, 19:40',
     source: 'Apple Watch',
-    stats: [SimStat('Duración', '42:18'), SimStat('Distancia', '8,1 km'), SimStat('Pulso medio', '155 ppm')],
+    stats: [SimStat(l10n.common.duration, '42:18'), SimStat(l10n.common.distance, '${plainNumber(8.1)} km'), SimStat(l10n.cardio.averagePulse, l10n.cardio.bpm(155))],
   ),
 ];
 
@@ -279,10 +284,10 @@ List<double> _wave(double base, double amp, int seed) => [
       for (var i = 0; i < 60; i++) base + amp * math.sin(i / (6 + seed)) + amp * 0.45 * math.sin(i * 0.9 + seed) + amp * 0.25 * math.cos(i * 0.37),
     ];
 
-final simFitSeries = [
-  SimFitSeries('Potencia', 'W', _wave(196, 42, 1), '196 W', '412 W'),
-  SimFitSeries('Cadencia', 'rpm', _wave(84, 7, 2), '84 rpm', '108 rpm'),
-  SimFitSeries('Pulso', 'ppm', _wave(148, 12, 3), '148 ppm', '176 ppm'),
+List<SimFitSeries> get simFitSeries => [
+  SimFitSeries(l10n.cardio.power, 'W', _wave(196, 42, 1), '196 W', '412 W'),
+  SimFitSeries(l10n.cardio.cadenceShort, 'rpm', _wave(84, 7, 2), '84 rpm', '108 rpm'),
+  SimFitSeries(l10n.cardio.heartRate, 'ppm', _wave(148, 12, 3), l10n.cardio.bpm(148), l10n.cardio.bpm(176)),
 ];
 
 /// Sesiones sugeridas de la semana (CU-12).

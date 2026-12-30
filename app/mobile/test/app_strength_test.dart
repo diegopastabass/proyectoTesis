@@ -30,7 +30,7 @@ void main() {
     await go(tester, container, '/fuerza/historial');
     expect(container.read(workoutsProvider).value!.length, greaterThanOrEqualTo(1000));
     expect(find.byType(CardRow).evaluate().length, lessThan(60));
-    await tester.scrollUntilVisible(find.text('Sesión 80'), 600, scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(find.text('Sesión 80'), 600, scrollable: find.descendant(of: find.byType(PageBody), matching: find.byType(Scrollable)).first);
     expect(find.text('Sesión 80'), findsOneWidget);
   });
 
@@ -113,7 +113,9 @@ void main() {
     expect(find.text('Terminar'), findsOneWidget);
 
     // Marca la primera serie: toma los valores de la sesión anterior.
-    await tap(tester, find.bySemanticsLabel('Marcar serie C como hecha').first);
+    final check = find.bySemanticsLabel('Marcar serie C como hecha').first;
+    expect(tester.getSemantics(check), isSemantics(isButton: true, hasEnabledState: true, isEnabled: true, hasToggledState: true, isToggled: false, hasTapAction: true));
+    await tap(tester, check);
     expect(find.text('1 serie'), findsOneWidget);
 
     await tap(tester, find.text('Terminar'));
@@ -209,7 +211,7 @@ void main() {
     expect(body!.heightCm, 178);
     expect(weights!.last.kg, 82);
 
-    expect(find.text('Nivel intermedio · Orientación equilibrada'), findsOneWidget);
+    expect(find.text('Nivel intermedio, con fuerza y resistencia parejas'), findsOneWidget);
     expect(find.text('¿Por qué este plan?'), findsOneWidget);
     await tap(tester, find.text('Aceptar el plan'));
     expect(find.text('Es tu plan de esta semana'), findsOneWidget);
@@ -280,7 +282,7 @@ void main() {
     final last = container.read(workoutsProvider).value!.first.exercises.firstWhere((e) => e.exerciseId == bench);
     final kg = last.sets.last.kg!;
     // Escribe los números de una máquina en libras sin cambiar la unidad (sigue en kg).
-    final lb = plainEs(displayWeight(kg, WeightUnit.lb, decimals: 0));
+    final lb = plainNumber(displayWeight(kg, WeightUnit.lb, decimals: 0));
     container.read(activeWorkoutProvider.notifier).set(ActiveWorkout(name: 'Pecho', startedAt: DateTime.now().millisecondsSinceEpoch, exercises: [
       DraftExercise(key: 'b', exerciseId: bench, sets: [DraftSet(key: '1', kg: lb, reps: '8', done: true), DraftSet(key: '2', kg: lb, reps: '8', done: true)]),
     ]));
@@ -439,19 +441,22 @@ void main() {
     await tap(tester, find.text('Cancelar'));
     expect(find.widgetWithText(TextField, 'Pecho pesado'), findsOneWidget);
 
-    // Tocar la pestaña abierta también la cerraría: pregunta igual.
-    await tap(tester, find.bySemanticsLabel('Entrenar'));
+    // Tocar el módulo abierto también la cerraría: pregunta igual.
+    await tester.tap(find.bySemanticsLabel('Fuerza'));
+    await settle(tester);
     expect(find.textContaining('Tienes cambios sin guardar'), findsOneWidget);
     await tap(tester, find.text('Salir sin guardar'));
     expect(find.text('Editar rutina'), findsNothing);
     expect(container.read(routinesProvider).value!.map((r) => r.name), contains('Rutina de pecho'));
 
-    // Cambiar de pestaña no pierde nada: no pregunta, y al volver sigue ahí.
+    // Cambiar de módulo no pierde nada: no pregunta, y al volver sigue ahí.
     await go(tester, container, '/fuerza/rutinas/demo-pecho');
     await tester.enterText(find.byType(TextField).first, 'Pecho liviano');
     await settle(tester);
-    await tap(tester, find.bySemanticsLabel('Historial'));
-    await tap(tester, find.bySemanticsLabel('Entrenar'));
+    await tester.tap(find.bySemanticsLabel('Cardio'));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Fuerza'));
+    await settle(tester);
     expect(find.widgetWithText(TextField, 'Pecho liviano'), findsOneWidget);
     // Guardar no pregunta.
     await tap(tester, find.text('Guardar'));

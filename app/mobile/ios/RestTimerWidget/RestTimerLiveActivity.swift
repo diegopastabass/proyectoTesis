@@ -63,10 +63,10 @@ struct RestTimerLiveActivity: Widget {
 enum RestText {
   static func title(_ state: AlarmPresentationState) -> String {
     switch state.mode {
-    case .countdown: return "Descanso"
-    case .paused: return "En pausa"
-    case .alert: return "¡A la siguiente serie!"
-    @unknown default: return "Descanso"
+    case .countdown: return appText("Descanso")
+    case .paused: return appText("En pausa")
+    case .alert: return appText("¡A la siguiente serie!")
+    @unknown default: return appText("Descanso")
     }
   }
 
@@ -115,12 +115,12 @@ struct RestControls: View {
       switch state.mode {
       case .countdown:
         Button(intent: PauseRestIntent(alarmID: id)) {
-          Label("Pausar", systemImage: "pause.fill").frame(maxWidth: .infinity)
+          Label(appText("Pausar"), systemImage: "pause.fill").frame(maxWidth: .infinity)
         }
         .tint(tint)
       case .paused:
         Button(intent: ResumeRestIntent(alarmID: id)) {
-          Label("Seguir", systemImage: "play.fill").frame(maxWidth: .infinity)
+          Label(appText("Seguir"), systemImage: "play.fill").frame(maxWidth: .infinity)
         }
         .tint(tint)
       default:
@@ -130,7 +130,7 @@ struct RestControls: View {
         EmptyView()
       } else {
         Button(intent: CancelRestIntent(alarmID: id)) {
-          Label("Cancelar", systemImage: "xmark").frame(maxWidth: .infinity)
+          Label(appText("Cancelar"), systemImage: "xmark").frame(maxWidth: .infinity)
         }
         .tint(.gray)
       }

@@ -41,7 +41,9 @@ enum RouteActivityStyle {
 
   static func distance(_ m: Int) -> String {
     let km = Double(m) / 1000
-    return km < 10 ? String(format: "%.1f km", km).replacingOccurrences(of: ".", with: ",") : String(format: "%.0f km", km)
+    guard km < 10 else { return String(format: "%.0f km", km) }
+    let text = String(format: "%.1f km", km)
+    return AppText.language == "es" ? text.replacingOccurrences(of: ".", with: ",") : text
   }
 }
 

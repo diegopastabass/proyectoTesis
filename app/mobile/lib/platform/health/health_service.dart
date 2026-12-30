@@ -1,4 +1,5 @@
 import '../../core/activity/models.dart';
+import '../../l10n/l10n.dart';
 import '../capability.dart';
 
 /// Tipos de dato de salud que la app podría leer.
@@ -36,12 +37,12 @@ abstract interface class HealthService {
 
 /// Implementación por defecto mientras no se integre HealthKit (ver docs/arquitectura).
 class UnavailableHealthService implements HealthService {
-  const UnavailableHealthService({this.currentStatus = CapabilityStatus.notImplemented, this.providerName = 'Apple Salud'});
+  const UnavailableHealthService({this.currentStatus = CapabilityStatus.notImplemented});
 
   final CapabilityStatus currentStatus;
 
   @override
-  final String providerName;
+  String get providerName => l10n.common.appleHealth;
 
   @override
   Future<CapabilityStatus> status() async => currentStatus;

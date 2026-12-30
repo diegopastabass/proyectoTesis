@@ -2,6 +2,7 @@
 /// incrementos, drop sets, progresión y cálculo de discos.
 library;
 
+import '../../l10n/l10n.dart';
 import '../common/numbers.dart';
 import '../common/units.dart';
 import 'models.dart';
@@ -88,10 +89,10 @@ PlateLoad platesFor(double total, WeightUnit unit, {double? bar, List<double>? p
 
 /// "2 × 20 + 1 × 5" para mostrar los discos de un lado.
 String platesLabel(List<double> perSide) {
-  if (perSide.isEmpty) return 'Solo la barra';
+  if (perSide.isEmpty) return l10n.strength.barOnly;
   final counts = <double, int>{};
   for (final p in perSide) {
     counts[p] = (counts[p] ?? 0) + 1;
   }
-  return counts.entries.map((e) => '${e.value} × ${plainEs(e.key)}').join(' + ');
+  return counts.entries.map((e) => '${e.value} × ${plainNumber(e.key)}').join(' + ');
 }

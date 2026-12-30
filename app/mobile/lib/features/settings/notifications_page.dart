@@ -8,28 +8,16 @@ import '../../core/activity/reminders.dart';
 import '../../core/common/date.dart';
 import '../../core/nutrition/models.dart';
 import '../../core/strength/plan.dart';
+import '../../l10n/l10n.dart';
 import '../../platform/capability.dart';
 import '../../platform/platform_providers.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
-
-const _weekDays = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const _weekDayNames = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+import '../today/reminders_card.dart';
 
 /// Recordatorios para registrar comidas, entrenar y mantener la racha.
 class NotificationsPage extends ConsumerWidget {
   const NotificationsPage({super.key});
-
-  /// Pide el permiso la primera vez que se activa un recordatorio.
-  static Future<void> _ensurePermission(BuildContext context, WidgetRef ref) async {
-    final status = await ref.read(notificationStatusProvider.future);
-    if (status == CapabilityStatus.notDetermined) {
-      final result = await requestNotifications(ref);
-      if (result == CapabilityStatus.denied && context.mounted) {
-        showToast(context, 'Sin permiso no llegarán los avisos. Puedes activarlo en Ajustes de iOS.', error: true);
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,7 +30,7 @@ class NotificationsPage extends ConsumerWidget {
     final ctrl = ref.read(reminderSettingsProvider.notifier);
 
     Future<void> update(ReminderSettings next, {bool enabling = false}) async {
-      if (enabling) await _ensurePermission(context, ref);
+      if (enabling) await ensureNotificationPermission(context, ref);
       ctrl.set(next);
     }
 
@@ -52,45 +40,42 @@ class NotificationsPage extends ConsumerWidget {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Notificaciones')),
+      appBar: AppBar(title: BarTitle(l10n.common.notifications)),
       body: PageBody(gap: 12, children: [
-        _PermissionCard(status: status, onRequest: () => _ensurePermission(context, ref)),
+        _PermissionCard(status: status, onRequest: () => ensureNotificationPermission(context, ref)),
         if (!settings.reminds)
           FilledButton.icon(
-            onPressed: () async {
-              await update(ReminderSettings.suggested, enabling: true);
-              if (plan.weekdays.isEmpty) await ref.read(nutritionActionsProvider).saveTrainingPlan(plan.copyWith(weekdays: defaultWeekdays(3)));
-            },
+            onPressed: () => runGuarded(context, () => turnOnSuggestedReminders(context, ref)),
             icon: const Icon(Icons.notifications_active_outlined, size: 18),
-            label: const Text('Activar los recordatorios sugeridos'),
+            label: Text(l10n.settings.turnOnSuggested),
           ),
-        const SectionTitle('Comidas'),
+        SectionTitle(l10n.settings.meals),
         CardList(children: [
           for (final slot in MealSlot.values)
             _SwitchRow(
-              icon: mealMeta[slot]!.icon,
-              title: mealMeta[slot]!.label,
-              subtitle: 'Solo si aún no la registras ese día',
+              icon: slot.icon,
+              title: slot.label,
+              subtitle: l10n.settings.mealsHint,
               value: settings.meals.containsKey(slot),
               onChanged: (on) => update(settings.withMeal(slot, on ? defaultMealTimes[slot] : null), enabling: on),
               trailing: timeButton(settings.meals[slot] ?? defaultMealTimes[slot]!, (m) => update(settings.withMeal(slot, m)),
                   enabled: settings.meals.containsKey(slot)),
             ),
         ]),
-        const SectionTitle('Entrenamiento'),
+        SectionTitle(l10n.settings.training),
         CardList(children: [
           _SwitchRow(
             icon: Icons.fitness_center,
-            title: 'Hoy toca entrenar',
-            subtitle: nextRoutine != null ? 'Dice qué rutina de tu programa sigue' : 'Los días que elijas, si aún no entrenas',
+            title: l10n.notices.trainToday,
+            subtitle: nextRoutine != null ? l10n.settings.trainingProgramHint : l10n.settings.trainingDaysHint,
             value: settings.training,
             onChanged: (on) => update(settings.copyWith(training: on), enabling: on),
             trailing: timeButton(settings.trainingAt, (m) => update(settings.copyWith(trainingAt: m)), enabled: settings.training),
           ),
           _SwitchRow(
             icon: Icons.speed,
-            title: 'Alertas de fatiga',
-            subtitle: 'El día de una sesión exigente si vienes con mucha carga, 2 h antes de tu hora de entrenar',
+            title: l10n.settings.fatigueAlerts,
+            subtitle: l10n.settings.fatigueAlertsHint,
             value: settings.fatigue,
             onChanged: (on) => update(settings.copyWith(fatigue: on), enabling: on),
             trailing: const SizedBox.shrink(),
@@ -98,7 +83,7 @@ class NotificationsPage extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(plan.hasProgram ? 'Días de tu programa' : 'Días de entrenamiento', style: TextStyle(fontSize: 12, color: c.muted)),
+              Text(plan.hasProgram ? l10n.settings.programDays : l10n.settings.trainingDays, style: TextStyle(fontSize: 12, color: c.muted)),
               const SizedBox(height: 8),
               Row(children: [
                 for (var d = 1; d <= 7; d++)
@@ -106,8 +91,8 @@ class NotificationsPage extends ConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
                       child: _DayToggle(
-                        label: _weekDays[d - 1],
-                        name: _weekDayNames[d - 1],
+                        label: l10n.format.weekdayInitials[d - 1],
+                        name: l10n.format.weekdays[d - 1],
                         selected: plan.weekdays.contains(d),
                         onTap: () {
                           final days = {...plan.weekdays};
@@ -121,19 +106,19 @@ class NotificationsPage extends ConsumerWidget {
             ]),
           ),
         ]),
-        const SectionTitle('Racha'),
+        SectionTitle(l10n.settings.streak),
         CardList(children: [
           _SwitchRow(
             icon: Icons.local_fire_department_outlined,
-            title: 'Racha en riesgo',
-            subtitle: 'Si llega la noche y aún no registras nada',
+            title: l10n.settings.streakAtRisk,
+            subtitle: l10n.settings.streakAtRiskHint,
             value: settings.streak,
             onChanged: (on) => update(settings.copyWith(streak: on), enabling: on),
             trailing: timeButton(settings.streakAt, (m) => update(settings.copyWith(streakAt: m)), enabled: settings.streak),
           ),
         ]),
         if (upcoming.isNotEmpty) ...[
-          const SectionTitle('Próximos avisos'),
+          SectionTitle(l10n.settings.nextReminders),
           CardList(children: [
             for (final r in upcoming.take(6))
               ListTile(
@@ -153,9 +138,7 @@ class NotificationsPage extends ConsumerWidget {
           ]),
         ],
         Text(
-          'Los avisos se programan en el teléfono para los próximos 7 días y se actualizan al registrar: '
-          'si ya anotaste el almuerzo o entrenaste, el aviso de hoy no llega. Las preferencias son de este dispositivo; '
-          'los días de entrenamiento se comparten con tu cuenta.',
+          l10n.settings.remindersHow,
           style: TextStyle(fontSize: 11, color: c.faint, height: 1.5),
         ),
       ]),
@@ -166,8 +149,8 @@ class NotificationsPage extends ConsumerWidget {
 /// "hoy", "mañana" o "jue, 30 oct".
 String relativeDayLabel(String date) {
   final today = todayKey();
-  if (date == today) return 'hoy';
-  if (date == addDays(today, 1)) return 'mañana';
+  if (date == today) return l10n.format.today;
+  if (date == addDays(today, 1)) return l10n.format.tomorrow;
   return weekdayDate(date);
 }
 
@@ -181,10 +164,10 @@ class _PermissionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final (icon, color, text) = switch (status) {
-      CapabilityStatus.granted => (Icons.notifications_active, c.success, 'Notificaciones permitidas.'),
-      CapabilityStatus.denied => (Icons.notifications_off_outlined, c.danger, 'iOS tiene bloqueadas las notificaciones de la app. Actívalas en Ajustes.'),
-      CapabilityStatus.notDetermined => (Icons.notifications_none, c.warning, 'Al activar un recordatorio, iOS te pedirá permiso.'),
-      _ => (Icons.phone_iphone, c.faint, 'Las notificaciones funcionan en el iPhone. Aquí puedes revisar qué avisos se programarían.'),
+      CapabilityStatus.granted => (Icons.notifications_active, c.success, l10n.settings.notificationsAllowed),
+      CapabilityStatus.denied => (Icons.notifications_off_outlined, c.danger, l10n.settings.notificationsBlocked),
+      CapabilityStatus.notDetermined => (Icons.notifications_none, c.warning, l10n.settings.notificationsWillAsk),
+      _ => (Icons.phone_iphone, c.faint, l10n.settings.notificationsOnIphone),
     };
     return AppCard(
       padding: const EdgeInsets.all(12),
@@ -193,9 +176,9 @@ class _PermissionCard extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(child: Text(text, style: TextStyle(fontSize: 13, color: c.fg, height: 1.4))),
         if (status == CapabilityStatus.denied)
-          TextButton(onPressed: () => launchUrl(Uri.parse('app-settings:')), child: const Text('Ajustes'))
+          TextButton(onPressed: () => launchUrl(Uri.parse('app-settings:')), child: Text(l10n.nav.settings))
         else if (status == CapabilityStatus.notDetermined)
-          TextButton(onPressed: onRequest, child: const Text('Permitir')),
+          TextButton(onPressed: onRequest, child: Text(l10n.settings.allow)),
       ]),
     );
   }
@@ -214,6 +197,8 @@ class _SwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // Con texto grande la hora no cabe al lado del interruptor: baja una línea.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
       child: Row(children: [
@@ -223,9 +208,10 @@ class _SwitchRow extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: TextStyle(fontSize: 14, color: c.fgStrong)),
             Text(subtitle, style: TextStyle(fontSize: 11, color: c.faint)),
+            if (large) trailing,
           ]),
         ),
-        trailing,
+        if (!large) trailing,
         Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: c.primary),
       ]),
     );
@@ -246,7 +232,7 @@ class _DayToggle extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: 'Entrenar el $name',
+      label: l10n.settings.trainOn(name),
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,

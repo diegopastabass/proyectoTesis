@@ -12,46 +12,41 @@ library;
 
 import 'models.dart';
 
+import '../../l10n/l10n.dart';
+import '../../l10n/programs.dart';
+
 enum Experience {
-  beginner('Menos de 6 meses'),
-  intermediate('6 meses a 2 años'),
-  advanced('Más de 2 años');
+  beginner,
+  intermediate,
+  advanced;
 
-  const Experience(this.label);
-
-  final String label;
+  String get label => l10n.terms.experience(this);
 }
 
 enum TrainingGoal {
-  strength('Ser más fuerte'),
-  hypertrophy('Ganar músculo'),
-  both('Fuerza y músculo'),
-  endurance('Rendir en mi deporte de resistencia');
+  strength,
+  hypertrophy,
+  both,
+  endurance;
 
-  const TrainingGoal(this.label);
-
-  final String label;
+  String get label => l10n.terms.trainingGoal(this);
 }
 
 enum Equipment {
-  gym('Gimnasio completo'),
-  dumbbells('Mancuernas y banco'),
-  bodyweight('Peso corporal');
+  gym,
+  dumbbells,
+  bodyweight;
 
-  const Equipment(this.label);
-
-  final String label;
+  String get label => l10n.terms.gear(this);
 }
 
 enum CardioType {
-  running('Correr'),
-  cycling('Bicicleta'),
-  swimming('Natación'),
-  mixed('Mixto (HYROX, CrossFit…)');
+  running,
+  cycling,
+  swimming,
+  mixed;
 
-  const CardioType(this.label);
-
-  final String label;
+  String get label => l10n.terms.cardioType(this);
 }
 
 /// Respuestas del cuestionario.
@@ -107,35 +102,63 @@ class ProgramExercise {
   String get reps => repsMin == repsMax ? '$repsMin' : '$repsMin–$repsMax';
 }
 
-class ProgramDay {
-  const ProgramDay(this.name, this.exercises);
+/// Rutinas que traen los programas: su nombre está en `l10n/programs.dart`.
+enum ProgramRoutine {
+  fullBodyA,
+  fullBodyB,
+  enduranceA,
+  enduranceB,
+  tiersA1,
+  tiersB1,
+  tiersA2,
+  tiersB2,
+  upperA,
+  lowerA,
+  upperB,
+  lowerB,
+  upperStrength,
+  lowerStrength,
+  push,
+  pull,
+  lowerVolume,
+  legs,
+  dumbbellsA,
+  dumbbellsB,
+  bodyweightA,
+  bodyweightB;
+}
 
-  final String name;
+class ProgramDay {
+  const ProgramDay(this.routine, this.exercises);
+
+  final ProgramRoutine routine;
   final List<ProgramExercise> exercises;
+
+  String get name => l10n.programs.routine(routine);
 }
 
 class Program {
   const Program({
     required this.id,
-    required this.name,
-    required this.summary,
-    required this.forWhom,
     required this.days,
     required this.levels,
     required this.goals,
     required this.equipment,
     required this.minutes,
     required this.cardioFriendly,
-    required this.rotation,
     required this.routines,
   });
 
   final String id;
-  final String name;
-  final String summary;
+  ProgramText get _text => l10n.programs.program(id);
+  String get name => _text.name;
+  String get summary => _text.summary;
 
   /// Para quién sirve (se muestra en la sugerencia).
-  final String forWhom;
+  String get forWhom => _text.forWhom;
+
+  /// Cómo se reparten las rutinas en la semana.
+  String get rotation => _text.rotation;
 
   /// Sesiones por semana.
   final int days;
@@ -149,8 +172,6 @@ class Program {
   /// Poco volumen de pierna y pocas sesiones: convive bien con mucho cardio.
   final bool cardioFriendly;
 
-  /// Cómo se rotan las rutinas en la semana.
-  final String rotation;
   final List<ProgramDay> routines;
 }
 
@@ -161,25 +182,21 @@ ProgramExercise _e(String id, int sets, int min, int max, {int w = 0}) => Progra
 final programs = <Program>[
   Program(
     id: 'cuerpo-completo-2',
-    name: 'Cuerpo completo · 2 días',
-    summary: 'Dos sesiones A y B con los básicos: el mínimo que sigue dando resultados.',
-    forWhom: 'Quien tiene poco tiempo o mucho cardio y quiere mantener o ganar fuerza.',
     days: 2,
     levels: _all,
     goals: {TrainingGoal.both, TrainingGoal.strength, TrainingGoal.hypertrophy, TrainingGoal.endurance},
     equipment: Equipment.gym,
     minutes: 60,
     cardioFriendly: true,
-    rotation: 'A y B, con 2 o 3 días entre sesiones.',
     routines: [
-      ProgramDay('Cuerpo completo A', [
+      ProgramDay(ProgramRoutine.fullBodyA, [
         _e('Barbell_Squat', 3, 5, 8, w: 2),
         _e('Barbell_Bench_Press_-_Medium_Grip', 3, 6, 10, w: 1),
         _e('Bent_Over_Barbell_Row', 3, 8, 12),
         _e('Romanian_Deadlift', 2, 8, 10),
         _e('Hanging_Leg_Raise', 2, 8, 15),
       ]),
-      ProgramDay('Cuerpo completo B', [
+      ProgramDay(ProgramRoutine.fullBodyB, [
         _e('Barbell_Deadlift', 3, 3, 5, w: 2),
         _e('Standing_Military_Press', 3, 6, 10, w: 1),
         _e('Wide-Grip_Lat_Pulldown', 3, 8, 12),
@@ -190,25 +207,21 @@ final programs = <Program>[
   ),
   Program(
     id: 'resistencia-2',
-    name: 'Fuerza para resistencia · 2 días',
-    summary: 'Cargas altas y pocas repeticiones, trabajo a una pierna y saltos: más economía de carrera o pedaleo con poca fatiga.',
-    forWhom: 'Corredores, ciclistas y triatletas que quieren rendir más y lesionarse menos.',
     days: 2,
     levels: _all,
     goals: {TrainingGoal.endurance},
     equipment: Equipment.gym,
     minutes: 45,
     cardioFriendly: true,
-    rotation: 'A y B. Lejos (mejor 48 h) de la sesión de cardio más exigente.',
     routines: [
-      ProgramDay('Fuerza resistencia A', [
+      ProgramDay(ProgramRoutine.enduranceA, [
         _e('Barbell_Squat', 3, 4, 6, w: 2),
         _e('Split_Squat_with_Dumbbells', 3, 6, 8),
         _e('Romanian_Deadlift', 3, 6, 8),
         _e('Standing_Calf_Raises', 3, 10, 15),
         _e('Pullups', 3, 5, 10),
       ]),
-      ProgramDay('Fuerza resistencia B', [
+      ProgramDay(ProgramRoutine.enduranceB, [
         _e('Barbell_Deadlift', 3, 3, 5, w: 2),
         _e('Barbell_Hip_Thrust', 3, 6, 10),
         _e('Box_Jump_Multiple_Response', 3, 5, 5),
@@ -219,23 +232,19 @@ final programs = <Program>[
   ),
   Program(
     id: 'cuerpo-completo-3',
-    name: 'Cuerpo completo · 3 días',
-    summary: 'Progresión lineal: los básicos con 5 repeticiones y un poco más de peso cada sesión.',
-    forWhom: 'Principiantes: es la forma más rápida de ganar fuerza los primeros meses.',
     days: 3,
     levels: {Experience.beginner},
     goals: {TrainingGoal.strength, TrainingGoal.both},
     equipment: Equipment.gym,
     minutes: 60,
     cardioFriendly: true,
-    rotation: 'A, B, A una semana y B, A, B la siguiente (lunes, miércoles y viernes, por ejemplo).',
     routines: [
-      ProgramDay('Cuerpo completo A', [
+      ProgramDay(ProgramRoutine.fullBodyA, [
         _e('Barbell_Squat', 3, 5, 5, w: 2),
         _e('Barbell_Bench_Press_-_Medium_Grip', 3, 5, 5, w: 1),
         _e('Bent_Over_Barbell_Row', 3, 6, 8),
       ]),
-      ProgramDay('Cuerpo completo B', [
+      ProgramDay(ProgramRoutine.fullBodyB, [
         _e('Barbell_Squat', 3, 5, 5, w: 2),
         _e('Standing_Military_Press', 3, 5, 5, w: 1),
         _e('Barbell_Deadlift', 1, 5, 5, w: 2),
@@ -245,33 +254,29 @@ final programs = <Program>[
   ),
   Program(
     id: 'niveles-3',
-    name: 'Fuerza por niveles · 3 días',
-    summary: 'Al estilo GZCLP: un básico pesado (5×3), uno de volumen (3×10) y un accesorio liviano en cada sesión.',
-    forWhom: 'Quien ya domina los básicos y quiere seguir progresando en fuerza.',
     days: 3,
     levels: {Experience.beginner, Experience.intermediate},
     goals: {TrainingGoal.strength, TrainingGoal.both},
     equipment: Equipment.gym,
     minutes: 75,
     cardioFriendly: false,
-    rotation: 'Cuatro sesiones en orden (A1, B1, A2, B2), tres por semana.',
     routines: [
-      ProgramDay('Niveles A1', [
+      ProgramDay(ProgramRoutine.tiersA1, [
         _e('Barbell_Squat', 5, 3, 3, w: 2),
         _e('Barbell_Bench_Press_-_Medium_Grip', 3, 10, 10, w: 1),
         _e('Wide-Grip_Lat_Pulldown', 3, 15, 20),
       ]),
-      ProgramDay('Niveles B1', [
+      ProgramDay(ProgramRoutine.tiersB1, [
         _e('Standing_Military_Press', 5, 3, 3, w: 2),
         _e('Barbell_Deadlift', 3, 10, 10, w: 1),
         _e('One-Arm_Dumbbell_Row', 3, 15, 20),
       ]),
-      ProgramDay('Niveles A2', [
+      ProgramDay(ProgramRoutine.tiersA2, [
         _e('Barbell_Bench_Press_-_Medium_Grip', 5, 3, 3, w: 2),
         _e('Barbell_Squat', 3, 10, 10, w: 1),
         _e('Wide-Grip_Lat_Pulldown', 3, 15, 20),
       ]),
-      ProgramDay('Niveles B2', [
+      ProgramDay(ProgramRoutine.tiersB2, [
         _e('Barbell_Deadlift', 5, 3, 3, w: 2),
         _e('Standing_Military_Press', 3, 10, 10, w: 1),
         _e('One-Arm_Dumbbell_Row', 3, 15, 20),
@@ -280,18 +285,14 @@ final programs = <Program>[
   ),
   Program(
     id: 'torso-pierna-4',
-    name: 'Torso / Pierna · 4 días',
-    summary: 'Cada músculo dos veces por semana: un día más pesado y otro de más repeticiones.',
-    forWhom: 'La opción más equilibrada entre fuerza y músculo para quien puede entrenar 4 días.',
     days: 4,
     levels: {Experience.beginner, Experience.intermediate},
     goals: {TrainingGoal.both, TrainingGoal.hypertrophy, TrainingGoal.strength},
     equipment: Equipment.gym,
     minutes: 60,
     cardioFriendly: false,
-    rotation: 'Torso A, Pierna A, descanso, Torso B, Pierna B.',
     routines: [
-      ProgramDay('Torso A', [
+      ProgramDay(ProgramRoutine.upperA, [
         _e('Barbell_Bench_Press_-_Medium_Grip', 4, 5, 8, w: 1),
         _e('Bent_Over_Barbell_Row', 4, 6, 10),
         _e('Standing_Military_Press', 3, 8, 10),
@@ -299,14 +300,14 @@ final programs = <Program>[
         _e('Triceps_Pushdown_-_Rope_Attachment', 2, 10, 15),
         _e('Barbell_Curl', 2, 10, 15),
       ]),
-      ProgramDay('Pierna A', [
+      ProgramDay(ProgramRoutine.lowerA, [
         _e('Barbell_Squat', 4, 5, 8, w: 2),
         _e('Romanian_Deadlift', 3, 8, 10),
         _e('Leg_Press', 3, 10, 12),
         _e('Lying_Leg_Curls', 3, 10, 15),
         _e('Standing_Calf_Raises', 3, 10, 15),
       ]),
-      ProgramDay('Torso B', [
+      ProgramDay(ProgramRoutine.upperB, [
         _e('Incline_Dumbbell_Press', 3, 8, 12),
         _e('Seated_Cable_Rows', 3, 10, 12),
         _e('Dumbbell_Shoulder_Press', 3, 10, 12),
@@ -314,7 +315,7 @@ final programs = <Program>[
         _e('Side_Lateral_Raise', 3, 12, 20),
         _e('Hammer_Curls', 2, 10, 15),
       ]),
-      ProgramDay('Pierna B', [
+      ProgramDay(ProgramRoutine.lowerB, [
         _e('Barbell_Deadlift', 3, 3, 5, w: 2),
         _e('Split_Squat_with_Dumbbells', 3, 8, 12),
         _e('Barbell_Hip_Thrust', 3, 8, 12),
@@ -325,44 +326,40 @@ final programs = <Program>[
   ),
   Program(
     id: 'torso-pierna-epp-5',
-    name: 'Torso / Pierna + Empuje / Tirón / Pierna · 5 días',
-    summary: 'Dos días de fuerza (torso y pierna) y tres de volumen por patrón de movimiento.',
-    forWhom: 'Intermedios que se recuperan bien y quieren más volumen sin llegar a 6 días.',
     days: 5,
     levels: {Experience.intermediate, Experience.advanced},
     goals: {TrainingGoal.hypertrophy, TrainingGoal.both},
     equipment: Equipment.gym,
     minutes: 75,
     cardioFriendly: false,
-    rotation: 'Torso, Pierna, descanso, Empuje, Tirón, Pierna.',
     routines: [
-      ProgramDay('Torso fuerza', [
+      ProgramDay(ProgramRoutine.upperStrength, [
         _e('Barbell_Bench_Press_-_Medium_Grip', 4, 4, 6, w: 1),
         _e('Bent_Over_Barbell_Row', 4, 5, 8),
         _e('Standing_Military_Press', 3, 6, 8),
         _e('Pullups', 3, 6, 10),
       ]),
-      ProgramDay('Pierna fuerza', [
+      ProgramDay(ProgramRoutine.lowerStrength, [
         _e('Barbell_Squat', 4, 4, 6, w: 2),
         _e('Romanian_Deadlift', 3, 6, 8),
         _e('Leg_Press', 3, 8, 12),
         _e('Standing_Calf_Raises', 3, 10, 15),
       ]),
-      ProgramDay('Empuje', [
+      ProgramDay(ProgramRoutine.push, [
         _e('Incline_Dumbbell_Press', 3, 8, 12),
         _e('Dumbbell_Shoulder_Press', 3, 8, 12),
         _e('Dips_-_Chest_Version', 3, 8, 12),
         _e('Side_Lateral_Raise', 3, 12, 20),
         _e('Triceps_Pushdown_-_Rope_Attachment', 3, 10, 15),
       ]),
-      ProgramDay('Tirón', [
+      ProgramDay(ProgramRoutine.pull, [
         _e('Wide-Grip_Lat_Pulldown', 3, 8, 12),
         _e('Seated_Cable_Rows', 3, 8, 12),
         _e('Face_Pull', 3, 12, 15),
         _e('Barbell_Curl', 3, 8, 12),
         _e('Hammer_Curls', 2, 10, 15),
       ]),
-      ProgramDay('Pierna volumen', [
+      ProgramDay(ProgramRoutine.lowerVolume, [
         _e('Front_Barbell_Squat', 3, 6, 10, w: 1),
         _e('Barbell_Hip_Thrust', 3, 8, 12),
         _e('Lying_Leg_Curls', 3, 10, 15),
@@ -373,18 +370,14 @@ final programs = <Program>[
   ),
   Program(
     id: 'empuje-tiron-pierna-6',
-    name: 'Empuje / Tirón / Pierna × 2 · 6 días',
-    summary: 'Tres rutinas que se repiten dos veces por semana: mucho volumen por músculo.',
-    forWhom: 'Intermedios o avanzados que priorizan ganar músculo y hacen poco cardio.',
     days: 6,
     levels: {Experience.intermediate, Experience.advanced},
     goals: {TrainingGoal.hypertrophy, TrainingGoal.both},
     equipment: Equipment.gym,
     minutes: 75,
     cardioFriendly: false,
-    rotation: 'Empuje, Tirón, Pierna, Empuje, Tirón, Pierna y un día de descanso.',
     routines: [
-      ProgramDay('Empuje', [
+      ProgramDay(ProgramRoutine.push, [
         _e('Barbell_Bench_Press_-_Medium_Grip', 4, 5, 8, w: 1),
         _e('Standing_Military_Press', 3, 8, 10),
         _e('Incline_Dumbbell_Press', 3, 8, 12),
@@ -392,7 +385,7 @@ final programs = <Program>[
         _e('Triceps_Pushdown_-_Rope_Attachment', 3, 10, 15),
         _e('Cable_Rope_Overhead_Triceps_Extension', 2, 10, 15),
       ]),
-      ProgramDay('Tirón', [
+      ProgramDay(ProgramRoutine.pull, [
         _e('Barbell_Deadlift', 2, 3, 5, w: 2),
         _e('Pullups', 3, 6, 10),
         _e('Seated_Cable_Rows', 3, 8, 12),
@@ -400,7 +393,7 @@ final programs = <Program>[
         _e('Barbell_Curl', 3, 8, 12),
         _e('Hammer_Curls', 2, 10, 15),
       ]),
-      ProgramDay('Pierna', [
+      ProgramDay(ProgramRoutine.legs, [
         _e('Barbell_Squat', 4, 5, 8, w: 2),
         _e('Romanian_Deadlift', 3, 8, 10),
         _e('Leg_Press', 3, 10, 12),
@@ -411,25 +404,21 @@ final programs = <Program>[
   ),
   Program(
     id: 'mancuernas-3',
-    name: 'Mancuernas en casa · 3 días',
-    summary: 'Cuerpo completo A/B solo con mancuernas y un banco.',
-    forWhom: 'Quien entrena en casa: suficiente para ganar músculo los primeros años.',
     days: 3,
     levels: {Experience.beginner, Experience.intermediate},
     goals: {TrainingGoal.hypertrophy, TrainingGoal.both, TrainingGoal.strength},
     equipment: Equipment.dumbbells,
     minutes: 45,
     cardioFriendly: true,
-    rotation: 'A, B, A una semana y B, A, B la siguiente.',
     routines: [
-      ProgramDay('Mancuernas A', [
+      ProgramDay(ProgramRoutine.dumbbellsA, [
         _e('Goblet_Squat', 3, 8, 12),
         _e('Dumbbell_Bench_Press', 3, 8, 12),
         _e('One-Arm_Dumbbell_Row', 3, 8, 12),
         _e('Stiff-Legged_Dumbbell_Deadlift', 3, 10, 12),
         _e('Side_Lateral_Raise', 2, 12, 20),
       ]),
-      ProgramDay('Mancuernas B', [
+      ProgramDay(ProgramRoutine.dumbbellsB, [
         _e('Split_Squat_with_Dumbbells', 3, 8, 12),
         _e('Dumbbell_Shoulder_Press', 3, 8, 12),
         _e('Pushups', 3, 8, 20),
@@ -441,25 +430,21 @@ final programs = <Program>[
   ),
   Program(
     id: 'peso-corporal-3',
-    name: 'Peso corporal · 3 días',
-    summary: 'Cuerpo completo sin pesas. Necesitas una barra de dominadas (o una mesa firme para el remo invertido).',
-    forWhom: 'Quien entrena en casa o viajando, o complementa mucho cardio.',
     days: 3,
     levels: {Experience.beginner, Experience.intermediate},
     goals: {TrainingGoal.both, TrainingGoal.hypertrophy, TrainingGoal.strength},
     equipment: Equipment.bodyweight,
     minutes: 40,
     cardioFriendly: true,
-    rotation: 'A, B, A una semana y B, A, B la siguiente.',
     routines: [
-      ProgramDay('Peso corporal A', [
+      ProgramDay(ProgramRoutine.bodyweightA, [
         _e('Bodyweight_Squat', 3, 12, 20),
         _e('Pushups', 3, 6, 15),
         _e('Inverted_Row', 3, 6, 12),
         _e('Single_Leg_Glute_Bridge', 3, 10, 15),
         _e('Crunches', 3, 12, 20),
       ]),
-      ProgramDay('Peso corporal B', [
+      ProgramDay(ProgramRoutine.bodyweightB, [
         _e('Bodyweight_Walking_Lunge', 3, 10, 16),
         _e('Chin-Up', 3, 3, 8),
         _e('Dips_-_Triceps_Version', 3, 6, 12),
@@ -505,16 +490,16 @@ List<ProgramMatch> recommendPrograms(ProgramAnswers a, {int limit = 3}) {
     // Menos días de los pedidos sirve; más, no.
     if (!_equipmentFits(p.equipment, a.equipment) || p.days > days || p.days < days - 1) continue;
     var score = p.days == days ? 6 : 2;
-    final reasons = <String>[p.days == days ? 'Calza con tus $days días de fuerza' : 'Con ${p.days} días te queda uno libre'];
+    final reasons = <String>[p.days == days ? l10n.plan.fitsDays(days) : l10n.plan.oneDayFree(p.days)];
     if (p.levels.contains(a.experience)) {
       score += 3;
     } else {
       score -= 4;
-      reasons.add(a.experience == Experience.beginner ? 'Exigente para quien recién empieza' : 'Pensado para quien recién empieza');
+      reasons.add(a.experience == Experience.beginner ? l10n.plan.hardForBeginners : l10n.plan.madeForBeginners);
     }
     if (p.goals.contains(a.goal)) {
       score += 3;
-      reasons.add('Apunta a tu objetivo: ${a.goal.label.toLowerCase()}');
+      reasons.add(l10n.plan.matchesGoal(a.goal.label.toLowerCase()));
       // Un programa hecho solo para ese objetivo gana a uno general.
       if (p.goals.length == 1) score += 2;
     }
@@ -522,11 +507,11 @@ List<ProgramMatch> recommendPrograms(ProgramAnswers a, {int limit = 3}) {
       score += 1;
     } else {
       score -= 2;
-      reasons.add('Sesiones de unos ${p.minutes} min, más de lo que tienes');
+      reasons.add(l10n.plan.tooLong(p.minutes));
     }
     if (a.cardioDays >= 3) {
       score += p.cardioFriendly ? 2 : -2;
-      if (p.cardioFriendly) reasons.add('Poca fatiga de pierna: convive con ${a.cardioDays} días de cardio');
+      if (p.cardioFriendly) reasons.add(l10n.plan.easyOnLegs(a.cardioDays));
     }
     if (p.equipment == a.equipment) score += 1;
     matches.add(ProgramMatch(program: p, score: score, reasons: reasons));
@@ -541,24 +526,24 @@ List<String> concurrentTips(ProgramAnswers a) {
   final days = strengthDaysFor(a);
   if (days < a.days) {
     tips.add(a.experience == Experience.beginner && a.cardioDays < 4
-        ? 'Para empezar, $days días de fuerza bastan: progresarás igual y te recuperarás mejor.'
-        : 'Con ${a.cardioDays} días de cardio te sugerimos $days días de fuerza: más días suman fatiga sin sumar resultados.');
+        ? l10n.plan.capForBeginners(days)
+        : l10n.plan.capForCardio(a.cardioDays, days));
   }
   if (a.cardioDays > 0) {
-    tips.add('Si haces fuerza y cardio el mismo día, sepáralos al menos 6 horas; si no se puede, cardio primero y fuerza después.');
+    tips.add(l10n.plan.sameDayTip);
     final sport = switch (a.cardio) {
-      CardioType.running => 'tu fondo o tus series de carrera',
-      CardioType.cycling => 'tu salida larga o tus intervalos en bici',
-      CardioType.swimming => 'tu sesión de natación más exigente',
-      CardioType.mixed => 'tu sesión de competencia o simulacro',
+      CardioType.running => l10n.plan.hardRun,
+      CardioType.cycling => l10n.plan.hardRide,
+      CardioType.swimming => l10n.plan.hardSwim,
+      CardioType.mixed => l10n.plan.hardRace,
     };
-    tips.add('Evita la pierna pesada el día antes de $sport.');
+    tips.add(l10n.plan.avoidLegs(sport));
   }
   if (a.cardioDays >= 3 && a.goal != TrainingGoal.endurance) {
-    tips.add('Con tanto cardio, cuida comer suficiente: un déficit grande frena la ganancia de fuerza y músculo.');
+    tips.add(l10n.plan.eatEnough);
   }
   if (a.goal == TrainingGoal.endurance) {
-    tips.add('Pocas repeticiones con carga alta mejoran la economía de carrera sin ganar mucho peso.');
+    tips.add(l10n.plan.heavyLowReps);
   }
   return tips;
 }

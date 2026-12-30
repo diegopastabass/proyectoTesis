@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../app/theme.dart';
 import '../core/common/date.dart';
 import '../core/nutrition/models.dart';
-import '../core/nutrition/score.dart';
+import '../l10n/l10n.dart';
 import 'format.dart';
 import 'widgets.dart';
 
@@ -27,12 +27,12 @@ class MacroInline extends StatelessWidget {
     for (final k in MacroKey.values) {
       if (spans.isNotEmpty) spans.add(TextSpan(text: '  ', style: TextStyle(color: c.faint)));
       if (k == MacroKey.fiber && fiberMissing) {
-        spans.add(TextSpan(text: '${macroMeta[k]!.short} –', semanticsLabel: 'fibra sin dato', style: TextStyle(color: c.macro(k))));
+        spans.add(TextSpan(text: '${k.short} –', semanticsLabel: l10n.common.noFiberData, style: TextStyle(color: c.macro(k))));
         continue;
       }
       final value = formatMacro(k, macros[k]);
       spans.add(TextSpan(
-        text: k == MacroKey.kcal ? '$value kcal' : '${macroMeta[k]!.short} $value',
+        text: k == MacroKey.kcal ? '$value kcal' : '${k.short} $value',
         style: TextStyle(color: c.macro(k)),
       ));
     }
@@ -45,17 +45,15 @@ class MacroInline extends StatelessWidget {
 
 /// Barra con la zona objetivo marcada y el consumo actual.
 class MacroBar extends StatelessWidget {
-  const MacroBar({super.key, required this.macro, required this.value, required this.range, required this.score});
+  const MacroBar({super.key, required this.macro, required this.value, required this.range});
 
   final MacroKey macro;
   final double value;
   final Range range;
-  final double score;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final meta = macroMeta[macro]!;
     final scale = math.max(math.max(range.max * 1.25, value), 1.0);
     double pct(double n) => math.min(1, n / scale);
     final inRange = value >= range.min && value <= range.max;
@@ -65,7 +63,7 @@ class MacroBar extends StatelessWidget {
       Row(children: [
         Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
-        Text(meta.label, maxLines: 1, style: TextStyle(fontSize: 12, color: c.muted)),
+        Text(macro.label, maxLines: 1, style: TextStyle(fontSize: 12, color: c.muted)),
         const SizedBox(width: 6),
         // El nombre siempre se lee completo; las cifras se achican si no caben.
         Expanded(
@@ -76,7 +74,7 @@ class MacroBar extends StatelessWidget {
               child: Text.rich(
                 TextSpan(children: [
                   TextSpan(text: formatMacro(macro, value), style: TextStyle(fontWeight: FontWeight.w600, color: inRange ? c.fgStrong : color)),
-                  TextSpan(text: ' / ${formatMacro(macro, range.min)}–${formatMacro(macro, range.max)} ${meta.unit}', style: TextStyle(color: c.faint)),
+                  TextSpan(text: ' / ${formatMacro(macro, range.min)}–${formatMacro(macro, range.max)} ${macro.unit}', style: TextStyle(color: c.faint)),
                 ]),
                 style: const TextStyle(fontSize: 12, fontFeatures: tabular),
               ),
@@ -86,7 +84,7 @@ class MacroBar extends StatelessWidget {
       ]),
       const SizedBox(height: 4),
       Semantics(
-        label: '${meta.label}: ${formatMacro(macro, value)} de ${formatMacro(macro, range.min)} a ${formatMacro(macro, range.max)} ${meta.unit}',
+        label: l10n.common.macroStatus(macro.label, formatMacro(macro, value), formatMacro(macro, range.min), formatMacro(macro, range.max), macro.unit),
         child: SizedBox(
           height: 8,
           child: LayoutBuilder(builder: (context, box) {
@@ -123,121 +121,6 @@ class MacroBar extends StatelessWidget {
   }
 }
 
-/// Anillo con el puntaje del día (0–100).
-class ScoreRing extends StatelessWidget {
-  const ScoreRing({super.key, required this.score, this.size = 76, this.empty = false});
-
-  final int score;
-  final double size;
-  final bool empty;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final color = empty
-        ? c.faint
-        : switch (scoreLevel(score)) {
-            ScoreLevel.good => c.success,
-            ScoreLevel.mid => c.warning,
-            ScoreLevel.low => c.danger,
-          };
-    return Semantics(
-      label: empty ? 'Sin puntaje' : 'Puntaje $score de 100',
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: empty ? 0 : score.toDouble()),
-        duration: const Duration(milliseconds: 900),
-        curve: Curves.easeOutCubic,
-        builder: (context, shown, _) => SizedBox(
-          width: size,
-          height: size,
-          child: CustomPaint(
-            painter: _RingPainter(progress: shown / 100, color: color, track: c.bgHard),
-            child: Padding(
-              padding: const EdgeInsets.all(13),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(empty ? '–' : '${shown.round()}',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: c.fgStrong, fontFeatures: tabular)),
-                  Text('PUNTAJE', style: TextStyle(fontSize: 9, letterSpacing: 0.5, color: c.faint)),
-                ]),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  _RingPainter({required this.progress, required this.color, required this.track});
-
-  final double progress;
-  final Color color;
-  final Color track;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 7.0;
-    final rect = Offset.zero & size;
-    final arc = rect.deflate(stroke / 2);
-    final base = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..color = track;
-    canvas.drawArc(arc, 0, math.pi * 2, false, base);
-    if (progress <= 0) return;
-    canvas.drawArc(
-      arc,
-      -math.pi / 2,
-      math.pi * 2 * progress.clamp(0, 1),
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.round
-        ..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) => old.progress != progress || old.color != color || old.track != track;
-}
-
-/// Puntaje del día junto a la barra de cada nutriente. Con el texto grande, el
-/// puntaje queda arriba y las barras usan todo el ancho.
-class DaySummary extends StatelessWidget {
-  const DaySummary({super.key, required this.totals, required this.goals, required this.score, required this.empty, this.note});
-
-  final Macros totals;
-  final Goals goals;
-  final DailyScore score;
-
-  /// Sin registros: el puntaje se muestra con un guion.
-  final bool empty;
-
-  /// Aclaración bajo las barras, por ejemplo si falta la fibra de un alimento.
-  final String? note;
-
-  @override
-  Widget build(BuildContext context) {
-    final ring = ScoreRing(score: score.total, empty: empty);
-    final bars = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final k in MacroKey.values) ...[
-        if (k != MacroKey.kcal) const SizedBox(height: 10),
-        MacroBar(macro: k, value: totals[k], range: goals.range(k), score: score.perMacro[k]!),
-      ],
-      if (note != null) ...[
-        const SizedBox(height: 6),
-        Text(note!, style: TextStyle(fontSize: 11, height: 1.3, color: context.colors.muted)),
-      ],
-    ]);
-    if (largeText(context)) return Column(children: [ring, const SizedBox(height: 16), bars]);
-    return Row(children: [ring, const SizedBox(width: 16), Expanded(child: bars)]);
-  }
-}
-
 /// Selector de día: ‹ Hoy · lun, 27 oct › [ir a hoy]
 class DateNav extends StatelessWidget {
   const DateNav({super.key, required this.date, required this.onChanged});
@@ -253,7 +136,7 @@ class DateNav extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         onPressed: () => onChanged(addDays(date, -1)),
         icon: const Icon(Icons.chevron_left),
-        tooltip: 'Día anterior',
+        tooltip: l10n.common.previousDay,
       ),
       Flexible(
         child: FittedBox(
@@ -266,14 +149,14 @@ class DateNav extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         onPressed: () => onChanged(addDays(date, 1)),
         icon: const Icon(Icons.chevron_right),
-        tooltip: 'Día siguiente',
+        tooltip: l10n.common.nextDay,
       ),
       if (date != today)
         IconButton.filledTonal(
           visualDensity: VisualDensity.compact,
           onPressed: () => onChanged(today),
           icon: const Icon(Icons.today, size: 18),
-          tooltip: 'Ir a hoy',
+          tooltip: l10n.common.goToToday,
         ),
     ]);
   }

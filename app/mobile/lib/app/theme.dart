@@ -190,6 +190,36 @@ class SpringCurve extends Curve {
   double transformInternal(double t) => SpringSimulation(Motion.spring(damping: damping, response: response), 0, 1, 0).x(t * seconds);
 }
 
+/// Borde de los campos de texto: relleno, con esquinas redondas y contorno al escribir. El
+/// rótulo flota adentro, sobre el valor; con el borde de Material queda montado en la orilla.
+class FieldBorder extends OutlineInputBorder {
+  const FieldBorder({super.borderSide, super.borderRadius});
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  FieldBorder copyWith({BorderSide? borderSide, BorderRadius? borderRadius, double? gapPadding}) =>
+      FieldBorder(borderSide: borderSide ?? this.borderSide, borderRadius: borderRadius ?? this.borderRadius);
+
+  @override
+  FieldBorder scale(double t) => FieldBorder(borderSide: borderSide.scale(t), borderRadius: borderRadius * t);
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is FieldBorder ? _lerp(a, this, t) : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => b is FieldBorder ? _lerp(this, b, t) : super.lerpTo(b, t);
+
+  static FieldBorder _lerp(FieldBorder a, FieldBorder b, double t) =>
+      FieldBorder(borderSide: BorderSide.lerp(a.borderSide, b.borderSide, t), borderRadius: BorderRadius.lerp(a.borderRadius, b.borderRadius, t)!);
+
+  // Sin el hueco que deja el contorno de Material para el rótulo.
+  @override
+  void paint(Canvas canvas, Rect rect, {double? gapStart, double gapExtent = 0, double gapPercentage = 0, TextDirection? textDirection}) =>
+      super.paint(canvas, rect, textDirection: textDirection);
+}
+
 ThemeData buildTheme(Brightness brightness) {
   final c = brightness == Brightness.dark ? AppColors.dark : AppColors.light;
   final scheme = ColorScheme(
@@ -212,11 +242,13 @@ ThemeData buildTheme(Brightness brightness) {
     outlineVariant: c.border,
   );
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: brightness);
-  final field = OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none);
+  final field = FieldBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none);
   final text = base.textTheme.apply(bodyColor: c.fg, displayColor: c.fgStrong);
   // Tracking según el tamaño: negativo en títulos grandes, casi cero en el texto.
   TextStyle? track(TextStyle? s, double spacing, [FontWeight? weight]) => s?.copyWith(letterSpacing: spacing, fontWeight: weight);
-  const buttonText = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.2);
+  // Los estilos que reemplazan al del tema tienen que decir la familia: si no, usan otra letra.
+  final family = text.bodyMedium?.fontFamily;
+  final buttonText = TextStyle(fontFamily: family, fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.2);
   return base.copyWith(
     scaffoldBackgroundColor: c.canvas,
     extensions: [c],
@@ -252,7 +284,7 @@ ThemeData buildTheme(Brightness brightness) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
-      titleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: c.fgStrong),
+      titleTextStyle: TextStyle(fontFamily: family, fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: c.fgStrong),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -288,21 +320,21 @@ ThemeData buildTheme(Brightness brightness) {
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: c.primary, textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2)),
+      style: TextButton.styleFrom(foregroundColor: c.primary, textStyle: buttonText.copyWith(fontSize: 15)),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: c.surface2.withValues(alpha: 0.6),
       selectedColor: c.primary,
       side: BorderSide.none,
-      labelStyle: TextStyle(color: c.fg, fontSize: 13),
-      secondaryLabelStyle: TextStyle(color: c.onPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+      labelStyle: TextStyle(fontFamily: family, color: c.fg, fontSize: 13),
+      secondaryLabelStyle: TextStyle(fontFamily: family, color: c.onPrimary, fontSize: 13, fontWeight: FontWeight.w600),
       shape: const StadiumBorder(),
       showCheckmark: false,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: c.surface2,
-      contentTextStyle: TextStyle(color: c.fgStrong, fontSize: 14, fontWeight: FontWeight.w500),
+      contentTextStyle: TextStyle(fontFamily: family, color: c.fgStrong, fontSize: 14, fontWeight: FontWeight.w500),
       shape: smoothShape(16),
       elevation: 6,
     ),

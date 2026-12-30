@@ -1,4 +1,4 @@
-/// Textos de fechas y cantidades en español de Chile (sin depender de datos de locale).
+/// Textos de fechas y cantidades en el idioma de la app (ver `l10n/format.dart`).
 library;
 
 import 'package:flutter/material.dart';
@@ -9,57 +9,40 @@ import '../core/common/units.dart';
 import '../core/nutrition/models.dart';
 import '../core/strength/insights.dart';
 import '../core/strength/models.dart';
+import '../l10n/l10n.dart';
 
-const _weekdaysShort = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
-const _weekdaysLong = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-const _monthsShort = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
-const _monthsLong = [
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
-];
+export '../core/common/normalize.dart' show capitalize;
+export '../core/common/numbers.dart' show formatDuration;
 
-String capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 /// "27 oct"
-String shortDate(String key) {
-  final d = fromDateKey(key);
-  return '${d.day} ${_monthsShort[d.month - 1]}';
-}
+String shortDate(String key) => l10n.format.shortDate(fromDateKey(key));
 
 /// "lun, 27 oct"
-String weekdayDate(String key) {
-  final d = fromDateKey(key);
-  return '${_weekdaysShort[d.weekday - 1]}, ${d.day} ${_monthsShort[d.month - 1]}';
-}
+String weekdayDate(String key) => l10n.format.weekdayDate(fromDateKey(key));
 
 /// "lun, 27 oct 2026"
-String weekdayDateYear(String key) => '${weekdayDate(key)} ${fromDateKey(key).year}';
+String weekdayDateYear(String key) => l10n.format.weekdayDateYear(fromDateKey(key));
 
 /// "lunes, 27 de octubre"
-String longDate(String key) {
-  final d = fromDateKey(key);
-  return '${_weekdaysLong[d.weekday - 1]}, ${d.day} de ${_monthsLong[d.month - 1]}';
-}
+String longDate(String key) => l10n.format.longDate(fromDateKey(key));
+
+/// "27 de octubre de 2026".
+String fullDate(String date) => l10n.format.fullDate(fromDateKey(date));
 
 /// "octubre de 2026"
-String monthYear(String key) {
-  final d = fromDateKey(key);
-  return '${_monthsLong[d.month - 1]} de ${d.year}';
-}
+String monthYear(String key) => l10n.format.monthYear(fromDateKey(key));
 
-String monthShort(String key) => _monthsShort[fromDateKey(key).month - 1];
+String monthShort(String key) => l10n.format.monthsShort[fromDateKey(key).month - 1];
 
 /// "lun 27"
-String weekdayDay(String key) {
-  final d = fromDateKey(key);
-  return '${_weekdaysShort[d.weekday - 1]} ${d.day}';
-}
+String weekdayDay(String key) => l10n.format.weekdayDay(fromDateKey(key));
 
 /// Fecha del selector de días: "Hoy · lun, 27 oct".
-String dateLabel(String key, String today) => key == today ? 'Hoy · ${weekdayDate(key)}' : weekdayDate(key);
+String dateLabel(String key, String today) => key == today ? l10n.format.todayDate(fromDateKey(key)) : weekdayDate(key);
 
 /// "hoy", "ayer", "hace 3 días"…
-String relativeDay(String date) => date == todayKey() ? 'hoy' : sinceText(date, todayKey());
+String relativeDay(String date) => date == todayKey() ? l10n.format.today : sinceText(date, todayKey());
 
 String formatKgValue(num n) => formatNumber(n, maxFractionDigits: 1);
 
@@ -75,22 +58,15 @@ String formatWeight(num kg, [WeightUnit unit = WeightUnit.kg]) => '${formatWeigh
 String formatVolume(num kg, [WeightUnit unit = WeightUnit.kg]) =>
     '${formatNumber(jsRound(fromKg(kg.toDouble(), unit)), maxFractionDigits: 0)} ${unit.symbol}';
 
-String formatDuration(int min) {
-  if (min < 60) return '$min min';
-  final h = min ~/ 60;
-  final m = min % 60;
-  return m > 0 ? '$h h $m min' : '$h h';
-}
-
 /// "55 kg × 5", "45 lb × 10" o "12 reps".
 String formatSet({double? kg, double? reps, WeightUnit unit = WeightUnit.kg}) {
   if (reps == null) return '—';
-  return kg != null && kg > 0 ? '${formatWeight(kg, unit)} × ${plainEs(reps)}' : '${plainEs(reps)} reps';
+  return kg != null && kg > 0 ? '${formatWeight(kg, unit)} × ${plainNumber(reps)}' : l10n.common.reps(plainNumber(reps));
 }
 
 /// Descanso: "1:30", "45 s" o "Sin descanso".
 String formatRest(int seconds) {
-  if (seconds <= 0) return 'Sin descanso';
+  if (seconds <= 0) return l10n.common.noRest;
   if (seconds < 60) return '$seconds s';
   return formatElapsed(Duration(seconds: seconds));
 }
@@ -111,53 +87,51 @@ String formatElapsed(Duration d) {
   return '${h > 0 ? '$h:' : ''}$mm:${s.toString().padLeft(2, '0')}';
 }
 
-/// Etiqueta de cada serie: "C" calentamiento, "F" al fallo, "D" drop y el número de serie efectiva.
+/// Letra de una serie que no es normal: "C" calentamiento ("W" en inglés), "F" al fallo y "D" drop.
+String setTypeLetter(SetType t) => switch (t) {
+      SetType.warmup => l10n.strength.warmupLetter,
+      SetType.failure => 'F',
+      SetType.drop => 'D',
+      SetType.normal => '',
+    };
+
+/// Etiqueta de cada serie: su letra, o el número de serie efectiva.
 List<String> setLabels(List<SetType> types) {
   var n = 0;
   final out = <String>[];
   for (final t in types) {
     if (t == SetType.warmup || t == SetType.drop) {
-      out.add(t == SetType.warmup ? 'C' : 'D');
+      out.add(setTypeLetter(t));
       continue;
     }
     n++;
-    out.add(t == SetType.failure ? 'F' : '$n');
+    out.add(t == SetType.failure ? setTypeLetter(t) : '$n');
   }
   return out;
 }
 
-class MacroMeta {
-  const MacroMeta(this.label, this.short, this.unit);
+extension MacroLabels on MacroKey {
+  String get label => l10n.terms.macro(this);
 
-  final String label;
-  final String short;
-  final String unit;
+  /// "P", "C"… para las filas con todos los nutrientes.
+  String get short => l10n.terms.macroShort(this);
+
+  String get unit => this == MacroKey.kcal ? 'kcal' : 'g';
 }
-
-const macroMeta = {
-  MacroKey.kcal: MacroMeta('Calorías', 'kcal', 'kcal'),
-  MacroKey.protein: MacroMeta('Proteína', 'P', 'g'),
-  MacroKey.carbs: MacroMeta('Carbohidratos', 'C', 'g'),
-  MacroKey.fat: MacroMeta('Grasa', 'G', 'g'),
-  MacroKey.fiber: MacroMeta('Fibra', 'Fib', 'g'),
-};
 
 String formatMacro(MacroKey k, double v) => k == MacroKey.kcal ? '${jsRound(v)}' : formatNumber(v, maxFractionDigits: 1);
 
-class MealMeta {
-  const MealMeta(this.label, this.icon);
+extension MealLabels on MealSlot {
+  String get label => l10n.terms.meal(this);
 
-  final String label;
-  final IconData icon;
+  IconData get icon => switch (this) {
+        MealSlot.desayuno => Icons.coffee_outlined,
+        MealSlot.almuerzo => Icons.soup_kitchen_outlined,
+        MealSlot.once => Icons.bakery_dining_outlined,
+        MealSlot.cena => Icons.nightlight_outlined,
+        MealSlot.snack => Icons.apple,
+      };
 }
-
-const mealMeta = {
-  MealSlot.desayuno: MealMeta('Desayuno', Icons.coffee_outlined),
-  MealSlot.almuerzo: MealMeta('Almuerzo', Icons.soup_kitchen_outlined),
-  MealSlot.once: MealMeta('Once', Icons.bakery_dining_outlined),
-  MealSlot.cena: MealMeta('Cena', Icons.nightlight_outlined),
-  MealSlot.snack: MealMeta('Snack', Icons.apple),
-};
 
 /// Comida sugerida según la hora local.
 MealSlot mealForNow([DateTime? now]) {

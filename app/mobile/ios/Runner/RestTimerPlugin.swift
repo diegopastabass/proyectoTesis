@@ -107,14 +107,14 @@ final class RestTimerController {
   private func presentation() -> AlarmPresentation {
     let alert: AlarmPresentation.Alert
     if #available(iOS 26.1, *) {
-      alert = AlarmPresentation.Alert(title: "Descanso terminado")
+      alert = AlarmPresentation.Alert(title: appResource("Descanso terminado"))
     } else {
-      alert = AlarmPresentation.Alert(title: "Descanso terminado", stopButton: AlarmButton(text: "Listo", textColor: .white, systemImageName: "checkmark"))
+      alert = AlarmPresentation.Alert(title: appResource("Descanso terminado"), stopButton: AlarmButton(text: appResource("Listo"), textColor: .white, systemImageName: "checkmark"))
     }
     return AlarmPresentation(
       alert: alert,
-      countdown: AlarmPresentation.Countdown(title: "Descanso", pauseButton: AlarmButton(text: "Pausar", textColor: RestTimerStyle.tint, systemImageName: "pause.fill")),
-      paused: AlarmPresentation.Paused(title: "Descanso en pausa", resumeButton: AlarmButton(text: "Seguir", textColor: RestTimerStyle.tint, systemImageName: "play.fill"))
+      countdown: AlarmPresentation.Countdown(title: appResource("Descanso"), pauseButton: AlarmButton(text: appResource("Pausar"), textColor: RestTimerStyle.tint, systemImageName: "pause.fill")),
+      paused: AlarmPresentation.Paused(title: appResource("Descanso en pausa"), resumeButton: AlarmButton(text: appResource("Seguir"), textColor: RestTimerStyle.tint, systemImageName: "play.fill"))
     )
   }
 

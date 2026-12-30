@@ -6,10 +6,12 @@ import '../../app/providers.dart';
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
+import '../../core/common/numbers.dart';
 import '../../core/nutrition/macros.dart';
 import '../../core/nutrition/models.dart';
-import '../../core/nutrition/score.dart';
+import '../../core/nutrition/goals.dart';
 import '../../data/simulated/sim_data.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
 import 'community_widgets.dart';
@@ -24,7 +26,7 @@ class _PostContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     if (post.lines.isNotEmpty) {
-      return CardList(header: const CardHeader('Ejercicios', icon: Icons.fitness_center), children: [
+      return CardList(header: CardHeader(l10n.nav.exercises, icon: Icons.fitness_center), children: [
         for (final l in post.lines)
           ListTile(
             dense: true,
@@ -34,7 +36,7 @@ class _PostContent extends StatelessWidget {
       ]);
     }
     if (post.ingredients.isNotEmpty) {
-      return CardList(header: const CardHeader('Ingredientes', icon: Icons.kitchen_outlined), children: [
+      return CardList(header: CardHeader(l10n.community.ingredients, icon: Icons.kitchen_outlined), children: [
         for (final i in post.ingredients)
           ListTile(
             dense: true,
@@ -57,21 +59,21 @@ class PostDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final post = findPost(ref, id);
-    if (post == null) return const Scaffold(body: EmptyState(icon: Icons.search_off, title: 'Publicación no encontrada'));
+    if (post == null) return Scaffold(body: EmptyState(icon: Icons.search_off, title: l10n.community.postNotFound));
     final added = ref.watch(simProvider).added.contains(id);
     final nutrition = post.kind == SimPostKind.recipe || post.kind == SimPostKind.meal;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Publicación'),
+        title: BarTitle(l10n.community.postTitle),
         actions: [
-          IconButton(tooltip: 'Reportar', onPressed: () => context.push('/comunidad/post/$id/reportar'), icon: Icon(Icons.flag_outlined, color: c.muted)),
+          IconButton(tooltip: l10n.community.report, onPressed: () => context.push('/comunidad/post/$id/reportar'), icon: Icon(Icons.flag_outlined, color: c.muted)),
         ],
       ),
       bottomNavigationBar: BottomActions(children: [
         FilledButton.icon(
           onPressed: added ? null : () => context.push(nutrition ? '/comunidad/post/$id/receta' : '/comunidad/post/$id/agregar'),
           icon: Icon(added ? Icons.check : Icons.add_circle_outline),
-          label: Text(added ? 'Ya está en ${post.kind.destination}' : post.kind.addLabel),
+          label: Text(added ? l10n.community.alreadyIn(post.kind.destination) : post.kind.addLabel),
         ),
       ]),
       body: PageBody(children: [
@@ -114,14 +116,14 @@ class _AddPostPageState extends ConsumerState<AddPostPage> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final post = findPost(ref, widget.id);
-    if (post == null) return const Scaffold(body: EmptyState(icon: Icons.search_off, title: 'Publicación no encontrada'));
+    if (post == null) return Scaffold(body: EmptyState(icon: Icons.search_off, title: l10n.community.postNotFound));
     final author = simUser(post.authorId);
     final repeated = widget.repeated || (!_justAdded && ref.watch(simProvider).added.contains(widget.id));
     return Scaffold(
-      appBar: AppBar(title: Text(post.kind.addLabel)),
+      appBar: AppBar(title: BarTitle(post.kind.addLabel)),
       bottomNavigationBar: BottomActions(children: [
         if (_justAdded || repeated)
-          FilledButton(onPressed: () => context.go(post.kind == SimPostKind.route ? '/cardio' : '/fuerza'), child: Text('Ir a ${post.kind.destination}'))
+          FilledButton(onPressed: () => context.go(post.kind == SimPostKind.route ? '/cardio' : '/fuerza'), child: Text(l10n.community.goTo(post.kind.destination)))
         else ...[
           FilledButton(
             onPressed: () {
@@ -130,12 +132,12 @@ class _AddPostPageState extends ConsumerState<AddPostPage> {
             },
             child: Text(post.kind.addLabel),
           ),
-          OutlinedButton(onPressed: () => context.pop(), child: const Text('Cancelar')),
+          OutlinedButton(onPressed: () => context.pop(), child: Text(l10n.common.cancel)),
         ],
       ]),
       body: PageBody(children: [
-        if (_justAdded) InfoNote(icon: Icons.check_circle, color: c.success, title: 'Quedó agregada', text: 'La encuentras en ${post.kind.destination}. Es una copia tuya: puedes cambiarla sin afectar la original.'),
-        if (repeated) InfoNote(icon: Icons.info_outline, color: c.warning, title: 'Ya la habías agregado', text: 'Está en ${post.kind.destination}, así que no creamos una copia nueva.'),
+        if (_justAdded) InfoNote(icon: Icons.check_circle, color: c.success, title: l10n.community.itWasAdded, text: l10n.community.addedHint(post.kind.destination)),
+        if (repeated) InfoNote(icon: Icons.info_outline, color: c.warning, title: l10n.community.alreadyAdded, text: l10n.community.alreadyAddedHint(post.kind.destination)),
         AppCard(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -144,7 +146,7 @@ class _AddPostPageState extends ConsumerState<AddPostPage> {
             Row(children: [
               SimAvatar(author, radius: 13),
               const SizedBox(width: 8),
-              Expanded(child: Text('Creada por ${author.name}', style: TextStyle(fontSize: 13, color: c.muted))),
+              Expanded(child: Text(l10n.community.createdBy(author.name), style: TextStyle(fontSize: 13, color: c.muted))),
             ]),
             if (post.routeSeed != null) ...[const SizedBox(height: 12), SimRoutePreview(seed: post.routeSeed!, height: 180)],
             if (post.stats.isNotEmpty) ...[const SizedBox(height: 12), StatRow(post.stats)],
@@ -181,7 +183,7 @@ class _AddRecipePageState extends ConsumerState<AddRecipePage> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final post = findPost(ref, widget.id);
-    if (post == null || post.macros == null) return const Scaffold(body: EmptyState(icon: Icons.search_off, title: 'Receta no encontrada'));
+    if (post == null || post.macros == null) return Scaffold(body: EmptyState(icon: Icons.search_off, title: l10n.community.recipeNotFound));
     final author = simUser(post.authorId);
     final goals = ref.watch(dayGoalsProvider(todayKey())) ?? defaultGoals;
     final today = todayKey();
@@ -199,72 +201,72 @@ class _AddRecipePageState extends ConsumerState<AddRecipePage> {
     final adjusted = post.macros!.times(factor);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Agregar receta')),
+      appBar: AppBar(title: BarTitle(l10n.community.addRecipe)),
       bottomNavigationBar: BottomActions(children: [
         if (_saved)
-          FilledButton(onPressed: () => context.go('/recetas'), child: const Text('Ver mis recetas'))
+          FilledButton(onPressed: () => context.go('/recetas'), child: Text(l10n.community.seeMyRecipes))
         else ...[
           FilledButton(
             onPressed: () {
               ref.read(simProvider.notifier).add(widget.id);
               setState(() => _saved = true);
             },
-            child: const Text('Agregar a mi nutrición'),
+            child: Text(l10n.community.addToNutrition),
           ),
         ],
       ]),
       body: PageBody(children: [
         if (_saved)
-          InfoNote(icon: Icons.check_circle, color: c.success, title: 'Receta agregada', text: 'Quedó en tu módulo de nutrición, indicando que la creó ${author.name}. Agregarla no la registra como comida.'),
+          InfoNote(icon: Icons.check_circle, color: c.success, title: l10n.community.recipeAdded, text: l10n.community.recipeAddedHint(author.name)),
         Row(children: [
           SimPhoto(icon: Icons.menu_book_outlined, tone: 1, height: 64, width: 64, radius: 12),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(post.title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: c.fgStrong)),
-              Text('Receta de ${author.name}', style: TextStyle(fontSize: 13, color: c.muted)),
+              Text(l10n.community.recipeBy(author.name), style: TextStyle(fontSize: 13, color: c.muted)),
             ]),
           ),
         ]),
         if (metGoals)
-          InfoNote(icon: Icons.emoji_events_outlined, color: c.warning, title: 'Ya cumpliste tus metas de hoy', text: 'Puedes guardarla con sus porciones originales y usarla otro día.')
+          InfoNote(icon: Icons.emoji_events_outlined, color: c.warning, title: l10n.community.goalsMet, text: l10n.community.goalsMetHint)
         else
           AppCard(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Lo que te falta comer hoy', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.muted)),
+              Text(l10n.community.leftToday, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.muted)),
               const SizedBox(height: 8),
               StatRow([
-                SimStat('Calorías', '${left.round()} kcal'),
-                SimStat('Proteína', '${remaining(MacroKey.protein).round()} g'),
-                SimStat('Carbohidratos', '${remaining(MacroKey.carbs).round()} g'),
+                SimStat(l10n.common.calories, '${left.round()} kcal'),
+                SimStat(l10n.common.protein, '${remaining(MacroKey.protein).round()} g'),
+                SimStat(l10n.common.carbs, '${remaining(MacroKey.carbs).round()} g'),
               ]),
               const SizedBox(height: 8),
-              Text('Lo repartimos entre las $_mealsLeft comidas que te quedan hoy.', style: TextStyle(fontSize: 12, color: c.faint)),
+              Text(l10n.community.splitAcross(_mealsLeft), style: TextStyle(fontSize: 12, color: c.faint)),
             ]),
           ),
         AppCard(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: Text('Porción ajustada', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong))),
-              Text('× ${factor.toStringAsFixed(2).replaceAll('.', ',')}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.primary, fontFeatures: tabular)),
+              Expanded(child: Text(l10n.community.adjustedServing, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong))),
+              Text('× ${formatFixed(factor, 2)}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.primary, fontFeatures: tabular)),
             ]),
             Slider(value: factor, min: 0.5, max: 1.5, divisions: 20, onChanged: _saved ? null : (v) => setState(() => _factor = v)),
             StatRow([
-              SimStat('Calorías', '${adjusted.kcal.round()} kcal'),
-              SimStat('Proteína', '${adjusted.protein.round()} g'),
-              SimStat('Carbohidratos', '${adjusted.carbs.round()} g'),
-              SimStat('Grasa', '${adjusted.fat.round()} g'),
+              SimStat(l10n.common.calories, '${adjusted.kcal.round()} kcal'),
+              SimStat(l10n.common.protein, '${adjusted.protein.round()} g'),
+              SimStat(l10n.common.carbs, '${adjusted.carbs.round()} g'),
+              SimStat(l10n.common.fat, '${adjusted.fat.round()} g'),
             ]),
           ]),
         ),
-        CardList(header: const CardHeader('Ingredientes ajustados', icon: Icons.kitchen_outlined), children: [
+        CardList(header: CardHeader(l10n.community.adjustedIngredients, icon: Icons.kitchen_outlined), children: [
           for (final i in post.ingredients)
             ListTile(
               dense: true,
               title: Text(i.name, style: TextStyle(fontSize: 14, color: c.fgStrong)),
-              subtitle: Text('Original: ${i.grams.round()} g', style: TextStyle(fontSize: 12, color: c.faint)),
+              subtitle: Text(l10n.community.originalGrams(i.grams.round()), style: TextStyle(fontSize: 12, color: c.faint)),
               trailing: Text('${(i.grams * factor).round()} g', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.fgStrong, fontFeatures: tabular)),
             ),
         ]),
@@ -272,14 +274,6 @@ class _AddRecipePageState extends ConsumerState<AddRecipePage> {
     );
   }
 }
-
-const _motives = [
-  ('Contenido inapropiado', 'Ofensivo, violento o de contenido sexual.'),
-  ('Peligroso para la salud', 'Dietas extremas, sustancias o ejercicios riesgosos.'),
-  ('Foto sin permiso', 'Aparece alguien que no autorizó su publicación.'),
-  ('Publicidad o spam', 'Promociona productos o se repite sin aportar.'),
-  ('Otro motivo', 'No calza con los anteriores.'),
-];
 
 /// CU-22: reportar una publicación.
 class ReportPostPage extends ConsumerStatefulWidget {
@@ -301,13 +295,13 @@ class _ReportPostPageState extends ConsumerState<ReportPostPage> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final post = findPost(ref, widget.id);
-    if (post == null) return const Scaffold(body: EmptyState(icon: Icons.search_off, title: 'Publicación no encontrada'));
+    if (post == null) return Scaffold(body: EmptyState(icon: Icons.search_off, title: l10n.community.postNotFound));
     final repeated = !_sent && ref.watch(simProvider).reported.contains(widget.id);
     return Scaffold(
-      appBar: AppBar(title: const Text('Reportar publicación')),
+      appBar: AppBar(title: BarTitle(l10n.community.reportPost)),
       bottomNavigationBar: BottomActions(children: [
         if (_sent || repeated)
-          FilledButton(onPressed: () => context.go('/comunidad'), child: const Text('Volver al muro'))
+          FilledButton(onPressed: () => context.go('/comunidad'), child: Text(l10n.community.backToFeed))
         else ...[
           FilledButton(
             onPressed: _motive == null
@@ -316,16 +310,16 @@ class _ReportPostPageState extends ConsumerState<ReportPostPage> {
                     ref.read(simProvider.notifier).report(widget.id);
                     setState(() => _sent = true);
                   },
-            child: const Text('Enviar reporte'),
+            child: Text(l10n.community.sendReport),
           ),
-          OutlinedButton(onPressed: () => context.pop(), child: const Text('Cancelar')),
+          OutlinedButton(onPressed: () => context.pop(), child: Text(l10n.common.cancel)),
         ],
       ]),
       body: PageBody(children: [
         if (_sent)
-          InfoNote(icon: Icons.check_circle, color: c.success, title: 'Gracias por avisar', text: 'El equipo revisará la publicación. Mientras tanto dejará de aparecer en tu muro.')
+          InfoNote(icon: Icons.check_circle, color: c.success, title: l10n.community.thanks, text: l10n.community.thanksHint)
         else if (repeated)
-          InfoNote(icon: Icons.info_outline, color: c.warning, title: 'Ya la reportaste', text: 'Tu reporte está en revisión. No es necesario enviarlo de nuevo.')
+          InfoNote(icon: Icons.info_outline, color: c.warning, title: l10n.community.alreadyReported, text: l10n.community.alreadyReportedHint)
         else ...[
           AppCard(
             padding: const EdgeInsets.all(12),
@@ -334,18 +328,18 @@ class _ReportPostPageState extends ConsumerState<ReportPostPage> {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(post.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
-                  Text('De ${simUser(post.authorId).name}', style: TextStyle(fontSize: 12, color: c.muted)),
+                  ShortText(post.title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+                  Text(l10n.community.by(simUser(post.authorId).name), style: TextStyle(fontSize: 12, color: c.muted)),
                 ]),
               ),
             ]),
           ),
-          const SectionTitle('¿Cuál es el motivo?'),
+          SectionTitle(l10n.community.whatReason),
           CardList(children: [
-            for (var i = 0; i < _motives.length; i++)
-              OptionTile(title: _motives[i].$1, subtitle: _motives[i].$2, selected: _motive == i, onTap: () => setState(() => _motive = i)),
+            for (final (i, (title, hint)) in l10n.community.motives.indexed)
+              OptionTile(title: title, subtitle: hint, selected: _motive == i, onTap: () => setState(() => _motive = i)),
           ]),
-          Text('Quien publicó no sabrá que fuiste tú.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
+          Text(l10n.community.anonymous, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
         ],
       ]),
     );

@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
+import '../../core/cardio/activity.dart';
 import '../../data/simulated/sim_data.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
 import 'community_widgets.dart';
@@ -18,23 +20,23 @@ class WallPage extends ConsumerWidget {
     final sim = ref.watch(simProvider);
     final posts = simPosts.where((p) => sim.followed.contains(p.authorId) && !sim.reported.contains(p.id)).toList();
     return PageBody(children: [
-      Row(children: [
-        const Expanded(child: SectionTitle('Tu muro')),
-        FilledButton.icon(
+      SectionTitle(
+        l10n.community.yourFeed,
+        trailing: FilledButton.icon(
           onPressed: () => context.push('/comunidad/publicar'),
-          style: FilledButton.styleFrom(minimumSize: const Size(64, 38), textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          style: FilledButton.styleFrom(minimumSize: const Size(64, 38)),
           icon: const Icon(Icons.add, size: 18),
-          label: const Text('Publicar'),
+          label: Text(l10n.community.post, style: const TextStyle(fontSize: 14)),
         ),
-      ]),
+      ),
       for (final p in sim.published) PostCard(post: p, me: true),
       if (posts.isEmpty && sim.published.isEmpty)
         AppCard(
           child: Column(children: [
-            const EmptyState(icon: Icons.groups_outlined, title: 'Tu muro está vacío', message: 'Sigue a otras personas para ver sus sesiones, rutas y comidas.'),
+            EmptyState(icon: Icons.groups_outlined, title: l10n.community.emptyFeed, message: l10n.community.emptyFeedHint),
             Padding(
               padding: const EdgeInsets.only(bottom: 18),
-              child: FilledButton(onPressed: () => context.go('/comunidad/buscar'), child: const Text('Buscar personas')),
+              child: FilledButton(onPressed: () => context.go('/comunidad/buscar'), child: Text(l10n.community.findPeople)),
             ),
           ]),
         ),
@@ -71,20 +73,20 @@ class _SearchPeoplePageState extends ConsumerState<SearchPeoplePage> {
       TextField(
         controller: _q,
         onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(hintText: 'Buscar por nombre o deporte', prefixIcon: Icon(Icons.search)),
+        decoration: InputDecoration(hintText: l10n.community.searchPeople, prefixIcon: const Icon(Icons.search)),
       ),
       if (found.isEmpty)
-        AppCard(child: EmptyState(icon: Icons.person_search_outlined, title: 'No encontramos a nadie', message: 'Prueba con otro nombre o con un deporte, por ejemplo "$_exampleSport".'))
+        AppCard(child: EmptyState(icon: Icons.person_search_outlined, title: l10n.community.nobodyFound, message: l10n.community.nobodyFoundHint(l10n.terms.discipline(Discipline.cycling).toLowerCase())))
       else
         CardList(
-          header: CardHeader(query.isEmpty ? 'Personas sugeridas' : 'Resultados'),
+          header: CardHeader(query.isEmpty ? l10n.community.suggestedPeople : l10n.community.results),
           children: [
             for (final u in found)
               ListTile(
                 onTap: () => context.push('/comunidad/usuario/${u.id}'),
                 leading: SimAvatar(u),
                 title: Text(u.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
-                subtitle: Text('${u.sport} · ${u.followers} seguidores', style: TextStyle(fontSize: 12, color: c.muted)),
+                subtitle: Text(l10n.community.userLine(u.sport, u.followers), style: TextStyle(fontSize: 12, color: c.muted)),
                 trailing: FollowButton(u.id),
               ),
           ],
@@ -92,8 +94,6 @@ class _SearchPeoplePageState extends ConsumerState<SearchPeoplePage> {
     ]);
   }
 }
-
-const _exampleSport = 'ciclismo';
 
 /// CU-14: perfil de otra persona.
 class UserProfilePage extends ConsumerWidget {
@@ -108,7 +108,7 @@ class UserProfilePage extends ConsumerWidget {
     final following = ref.watch(simProvider).followed.contains(id);
     final posts = simPosts.where((p) => p.authorId == id).toList();
     return Scaffold(
-      appBar: AppBar(title: Text(u.handle)),
+      appBar: AppBar(title: BarTitle(u.handle)),
       body: PageBody(children: [
         AppCard(
           padding: const EdgeInsets.all(16),
@@ -121,9 +121,9 @@ class UserProfilePage extends ConsumerWidget {
             Text(u.bio, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.35, color: c.fg)),
             const SizedBox(height: 14),
             Row(children: [
-              _Count('${posts.length}', 'Publicaciones'),
-              _Count('${u.followers + (following ? 1 : 0)}', 'Seguidores'),
-              _Count('${u.following}', 'Siguiendo'),
+              _Count('${posts.length}', l10n.community.posts),
+              _Count('${u.followers + (following ? 1 : 0)}', l10n.community.followers),
+              _Count('${u.following}', l10n.community.following),
             ]),
             const SizedBox(height: 14),
             SizedBox(width: double.infinity, child: FollowButton(id, expanded: true)),
@@ -132,7 +132,7 @@ class UserProfilePage extends ConsumerWidget {
         if (following)
           for (final p in posts) PostCard(post: p)
         else
-          const InfoNote(icon: Icons.lock_outline, text: 'Sigue a esta persona para ver sus publicaciones en tu muro.'),
+          InfoNote(icon: Icons.lock_outline, text: l10n.community.followToSee),
       ]),
     );
   }
@@ -170,17 +170,17 @@ class MyCommunityProfilePage extends ConsumerWidget {
         child: Column(children: [
           CircleAvatar(radius: 34, backgroundColor: c.primarySoft, child: Icon(Icons.person, size: 34, color: c.primary)),
           const SizedBox(height: 10),
-          Text('Usuario de prueba', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: c.fgStrong)),
+          Text(l10n.common.demoUser, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: c.fgStrong)),
           const SizedBox(height: 14),
           Row(children: [
-            _Count('${sim.published.length}', 'Publicaciones'),
-            const _Count('12', 'Seguidores'),
-            _Count('${sim.followed.length}', 'Siguiendo'),
+            _Count('${sim.published.length}', l10n.community.posts),
+            _Count('12', l10n.community.followers),
+            _Count('${sim.followed.length}', l10n.community.following),
           ]),
         ]),
       ),
       if (sim.published.isEmpty)
-        const AppCard(child: EmptyState(icon: Icons.post_add, title: 'Aún no has publicado', message: 'Comparte una sesión, una ruta o una comida desde el muro.'))
+        AppCard(child: EmptyState(icon: Icons.post_add, title: l10n.community.noPosts, message: l10n.community.noPostsHint))
       else
         for (final p in sim.published) PostCard(post: p, me: true),
     ]);

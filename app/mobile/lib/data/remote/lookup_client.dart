@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/nutrition/open_food_facts.dart';
 import '../../core/strength/catalog.dart';
+import '../../l10n/l10n.dart';
 import '../repositories.dart';
 
 /// Open Food Facts (datos ODbL) e instrucciones de free-exercise-db, por HTTP.
@@ -27,11 +28,11 @@ class HttpLookupRepository implements LookupRepository {
     try {
       res = await _client.get(uri, headers: {'User-Agent': _userAgent}).timeout(_timeout);
     } on Exception {
-      throw const LookupException('No se pudo contactar a Open Food Facts. Revisa tu conexión.');
+      throw LookupException(l10n.common.offUnreachable);
     }
     // Bajo carga o al superar el límite (~15 lecturas por minuto), la API responde HTML.
     if (!(res.headers['content-type'] ?? '').contains('json')) {
-      throw const LookupException('Open Food Facts no está disponible ahora. Intenta en un minuto.');
+      throw LookupException(l10n.common.offBusy);
     }
     final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     final product = data['product'];
@@ -42,7 +43,7 @@ class HttpLookupRepository implements LookupRepository {
   @override
   Future<List<String>> exerciseInstructions(String exerciseId) async {
     final res = await _client.get(Uri.parse(exerciseSourceUrl(exerciseId))).timeout(_timeout);
-    if (res.statusCode != 200) throw LookupException('Error ${res.statusCode}');
+    if (res.statusCode != 200) throw LookupException(l10n.common.serverError(res.statusCode));
     final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     return (data['instructions'] as List? ?? const []).cast<String>();
   }

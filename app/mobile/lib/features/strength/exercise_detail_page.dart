@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/numbers.dart';
@@ -19,17 +20,16 @@ import 'exercise_widgets.dart';
 import 'exercise_note_sheet.dart';
 import 'unit_history_widgets.dart';
 import '../../data/ai/ai_service.dart';
+import '../../l10n/l10n.dart';
 
 enum _Metric {
-  e1rm('1RM est.', 'Fuerza máxima estimada con tus series de hasta 10 repeticiones (fórmula de Epley)'),
-  maxKg('Peso máx.', 'Mayor peso de la sesión'),
-  volume('Volumen', 'Peso × repeticiones de las series efectivas'),
-  reps('Reps máx.', 'Más repeticiones en una serie');
+  e1rm,
+  maxKg,
+  volume,
+  reps;
 
-  const _Metric(this.label, this.hint);
-
-  final String label;
-  final String hint;
+  String get label => l10n.strength.metric(name).$1;
+  String get hint => l10n.strength.metric(name).$2;
 
   String unitLabel(WeightUnit unit) => this == _Metric.reps ? 'reps' : unit.symbol;
 
@@ -52,7 +52,7 @@ class ExerciseDetailPage extends ConsumerWidget {
     return AsyncView(ref.watch(strengthDataProvider), builder: (data) {
       final exercise = data.exercise(id);
       final fallback = data.workouts.expand((w) => w.exercises).where((e) => e.exerciseId == id).firstOrNull?.name;
-      if (exercise == null && fallback == null) return const LoadingView(text: 'Ejercicio no encontrado.');
+      if (exercise == null && fallback == null) return LoadingView(text: l10n.strength.exerciseNotFound);
       return _ExerciseDetail(key: ValueKey(id), id: id, exercise: exercise, name: exercise?.name ?? fallback!, workouts: data.workouts);
     });
   }
@@ -110,7 +110,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                note.isEmpty ? 'Agregar una nota (ajuste de la máquina, agarre…)' : note,
+                note.isEmpty ? l10n.strength.addNoteLong : note,
                 style: TextStyle(fontSize: 13, color: note.isEmpty ? c.muted : c.fgStrong, height: 1.3),
               ),
             ),
@@ -130,22 +130,22 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
           child: Column(children: [
             Icon(Icons.fitness_center, color: c.primary),
             const SizedBox(height: 6),
-            Text('Aún no registras este ejercicio. Agrégalo a una rutina o a un entrenamiento para ver tu progreso.',
+            Text(l10n.strength.noExerciseHistory,
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
           ]),
         )
       else ...[
         TileGrid(children: [
           if (weighted && bestKg != null)
-            StatTile(icon: Icons.emoji_events_outlined, label: 'Mejor serie', value: formatSet(kg: bestKg.maxKg, reps: bestKg.repsAtMax, unit: unit)),
-          if (hasE1rm) StatTile(icon: Icons.scale_outlined, label: '1RM estimado', value: formatWeight(round1(best1RM), unit)),
-          StatTile(icon: Icons.repeat, label: 'Más repeticiones', value: plainEs(bestReps)),
-          if (weighted) StatTile(icon: Icons.scale_outlined, label: 'Mayor volumen', value: formatVolume(bestVolume, unit)),
+            StatTile(icon: Icons.emoji_events_outlined, label: l10n.strength.bestSet, value: formatSet(kg: bestKg.maxKg, reps: bestKg.repsAtMax, unit: unit)),
+          if (hasE1rm) StatTile(icon: Icons.scale_outlined, label: l10n.strength.estimatedOneRm, value: formatWeight(round1(best1RM), unit)),
+          StatTile(icon: Icons.repeat, label: l10n.strength.mostReps, value: plainNumber(bestReps)),
+          if (weighted) StatTile(icon: Icons.scale_outlined, label: l10n.strength.mostVolume, value: formatVolume(bestVolume, unit)),
         ]),
         AppCard(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Progreso', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+            Text(l10n.nav.progress, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
             const SizedBox(height: 8),
             ChoicePills<_Metric>(
               scrollable: true,
@@ -159,7 +159,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
               key: ValueKey(metric),
               points: [for (final h in points) TrendPoint(date: h.date, value: metric.value(h, unit), data: h)],
               unit: metric.unitLabel(unit),
-              label: '${metric.label} de ${widget.name}',
+              label: l10n.strength.metricOf(metric.label, widget.name),
               format: metric == _Metric.volume ? (n) => formatNumber(jsRound(n), maxFractionDigits: 0) : formatKg,
               axisFormat: metric == _Metric.volume ? compactNumber : formatKg,
               minPad: switch (metric) {
@@ -167,24 +167,24 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
                 _Metric.reps => 1,
                 _ => unit == WeightUnit.kg ? 2.5 : 5,
               },
-              compareLabel: 'vs. sesión anterior',
-              detail: (s) => 'Mejor serie ${formatSet(kg: s.maxKg, reps: s.repsAtMax, unit: unit)} · ${s.sets} series',
-              onSelect: (s) => context.push('/fuerza/historial/${s.workoutId}'),
+              compareLabel: l10n.common.vsLast,
+              detail: (s) => l10n.strength.bestSetLine(formatSet(kg: s.maxKg, reps: s.repsAtMax, unit: unit), s.sets),
+              onSelect: (s) => context.openDetail('/fuerza/historial/${s.workoutId}'),
             ),
             if (points.length == 1)
-              Text('Con una segunda sesión verás la curva.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
+              Text(l10n.strength.needSecondSession, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
             Text('${metric.hint}.', style: TextStyle(fontSize: 11, color: c.faint)),
           ]),
         ),
-        CardList(header: const CardHeader('Historial'), children: [
+        CardList(header: CardHeader(l10n.nav.history), children: [
           for (final h in history.reversed)
             InkWell(
-              onTap: () => context.push('/fuerza/historial/${h.workoutId}'),
+              onTap: () => context.openDetail('/fuerza/historial/${h.workoutId}'),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 child: Row(children: [
                   Expanded(child: Text(capitalize(longDate(h.date)), style: TextStyle(fontSize: 14, color: c.muted))),
-                  Text('${h.sets} series', style: TextStyle(fontSize: 12, color: c.faint)),
+                  Text(l10n.strength.nSets(h.sets), style: TextStyle(fontSize: 12, color: c.faint)),
                   SizedBox(
                     width: 100,
                     child: Text(
@@ -216,7 +216,8 @@ class _Instructions extends ConsumerStatefulWidget {
 class _InstructionsState extends ConsumerState<_Instructions> {
   Future<List<String>>? _steps;
 
-  /// Traducción al español (null mientras no se pide o si no hay asistente).
+  /// Traducción al español (null mientras no se pide, si no hay asistente o si la app está
+  /// en inglés, que es como vienen).
   Future<List<String>>? _spanish;
   bool _showOriginal = false;
 
@@ -230,7 +231,7 @@ class _InstructionsState extends ConsumerState<_Instructions> {
     final nameEn = ref.read(exercisesProvider).value?.byId[widget.id]?.nameEn;
     setState(() {
       _steps = steps;
-      _spanish = ai.mode == AiMode.off
+      _spanish = ai.mode == AiMode.off || l10n.language == AppLanguage.en
           ? null
           : steps.then((en) async {
               if (en.isEmpty) return en;
@@ -254,7 +255,7 @@ class _InstructionsState extends ConsumerState<_Instructions> {
         child: OutlinedButton.icon(
           onPressed: _load,
           icon: const Icon(Icons.menu_book_outlined, size: 18),
-          label: const Text('Instrucciones'),
+          label: Text(l10n.strength.instructions),
         ),
       );
     }
@@ -264,10 +265,10 @@ class _InstructionsState extends ConsumerState<_Instructions> {
         if (snap.connectionState != ConnectionState.done) return const LoadingView();
         if (snap.hasError) {
           return Row(children: [
-            Text('No se pudieron cargar. Revisa tu conexión.', style: TextStyle(fontSize: 12, color: c.danger)),
+            Text(l10n.strength.instructionsFailed, style: TextStyle(fontSize: 12, color: c.danger)),
             TextButton(
               onPressed: _load,
-              child: const Text('Reintentar'),
+              child: Text(l10n.common.retry),
             ),
           ]);
         }
@@ -277,7 +278,7 @@ class _InstructionsState extends ConsumerState<_Instructions> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.muted)),
                 const SizedBox(height: 6),
-                if (steps.isEmpty) Text('Sin instrucciones.', style: TextStyle(fontSize: 12, color: c.faint)),
+                if (steps.isEmpty) Text(l10n.strength.noInstructions, style: TextStyle(fontSize: 12, color: c.faint)),
                 for (var i = 0; i < steps.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
@@ -287,28 +288,28 @@ class _InstructionsState extends ConsumerState<_Instructions> {
               ]),
             );
         final spanish = _spanish;
-        if (spanish == null || original.isEmpty) return card(original, 'Instrucciones (en inglés)');
+        if (spanish == null || original.isEmpty) return card(original, l10n.strength.instructionsInEnglish);
         return FutureBuilder<List<String>>(
           future: spanish,
           builder: (context, es) {
             if (es.connectionState != ConnectionState.done) {
-              return card(original, 'Instrucciones (en inglés)', footer: Text('Traduciendo al español…', style: TextStyle(fontSize: 11, color: c.muted)));
+              return card(original, l10n.strength.instructionsInEnglish, footer: Text(l10n.strength.translating, style: TextStyle(fontSize: 11, color: c.muted)));
             }
             if (es.hasError || _showOriginal) {
               return card(
                 original,
-                'Instrucciones (en inglés)',
+                l10n.strength.instructionsInEnglish,
                 footer: es.hasError
-                    ? Text('No se pudieron traducir. ${es.error is AiException ? (es.error! as AiException).message : ''}', style: TextStyle(fontSize: 11, color: c.faint))
-                    : TextButton(onPressed: () => setState(() => _showOriginal = false), child: const Text('Ver en español')),
+                    ? Text(l10n.strength.translationFailed(es.error is AiException ? (es.error! as AiException).message : ''), style: TextStyle(fontSize: 11, color: c.faint))
+                    : TextButton(onPressed: () => setState(() => _showOriginal = false), child: Text(l10n.strength.seeTranslated)),
               );
             }
             return card(
               es.data ?? original,
-              'Instrucciones',
+              l10n.strength.instructions,
               footer: Row(children: [
-                Expanded(child: Text('Traducidas por el asistente', style: TextStyle(fontSize: 11, color: c.faint))),
-                TextButton(onPressed: () => setState(() => _showOriginal = true), child: const Text('Ver original')),
+                Expanded(child: Text(l10n.strength.translatedByAssistant, style: TextStyle(fontSize: 11, color: c.faint))),
+                TextButton(onPressed: () => setState(() => _showOriginal = true), child: Text(l10n.strength.seeOriginal)),
               ]),
             );
           },

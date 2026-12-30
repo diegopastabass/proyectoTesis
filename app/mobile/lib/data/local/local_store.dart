@@ -84,7 +84,6 @@ class LocalStore {
 
   Future<void> setReminders(ReminderSettings r) => _prefs.setString('reminders', jsonEncode(r.toJson()));
 
-  /// Última disciplina de cardio usada (se propone al abrir el módulo).
   /// Marcas simples del teléfono (avisos vistos, tarjetas ocultas…).
   bool flag(String key) => _prefs.getBool('flag:$key') ?? false;
 
@@ -103,6 +102,7 @@ class LocalStore {
 
   Future<void> setFuelPrefs(String discipline, String json) => _prefs.setString('fuel:$discipline', json);
 
+  /// Última disciplina de cardio usada (se propone al abrir el módulo).
   String? get cardioDiscipline => _prefs.getString('cardio-discipline');
 
   Future<void> setCardioDiscipline(String name) => _prefs.setString('cardio-discipline', name);
@@ -142,7 +142,27 @@ class LocalStore {
 
   Future<void> setFatigueSummary(String json) => _prefs.setString('fatiga-resumen', json);
 
-    /// 'system', 'light' o 'dark'.
+  /// Reparto habitual de las comidas y el día en que se calculó (JSON).
+  String? usualSplit(String uid) => _prefs.getString('reparto-comidas:$uid');
+
+  Future<void> setUsualSplit(String uid, String json) => _prefs.setString('reparto-comidas:$uid', json);
+
+  /// Tarjetas de «Hoy»: su orden y las que se ocultaron.
+  List<String>? get todayOrder => _prefs.getStringList('hoy-orden');
+
+  List<String> get todayHidden => _prefs.getStringList('hoy-ocultas') ?? const [];
+
+  Future<void> setTodayCards({required List<String> order, required List<String> hidden}) async {
+    await _prefs.setStringList('hoy-orden', order);
+    await _prefs.setStringList('hoy-ocultas', hidden);
+  }
+
+  /// Idioma elegido ('es' o 'en'); null = el del iPhone.
+  String? get language => _prefs.getString('language');
+
+  Future<void> setLanguage(String? code) => code == null ? _prefs.remove('language') : _prefs.setString('language', code);
+
+  /// 'system', 'light' o 'dark'.
   String get themeMode => _prefs.getString('theme') ?? 'system';
 
   Future<void> setThemeMode(String mode) => _prefs.setString('theme', mode);

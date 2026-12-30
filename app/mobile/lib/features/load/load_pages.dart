@@ -16,36 +16,35 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/ai/ai_models.dart';
 import '../../core/common/date.dart';
+import '../../core/common/numbers.dart';
 import '../../core/suggestions/alerts.dart';
 import '../../core/suggestions/examples.dart';
 import '../../core/suggestions/reason.dart';
 import '../../core/training/fatigue_view.dart';
 import '../../core/training/load.dart';
 import '../../data/ai/ai_service.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/rpe.dart' show formatLoad;
 import '../../ui/widgets.dart';
 
 (String, String, Color) _zoneText(RatioZone z, AppColors c) => switch (z) {
-      RatioZone.low => ('Por debajo de lo habitual', 'Esta semana cargaste menos que de costumbre. Tienes margen para subir.', c.fiber),
-      RatioZone.normal => ('Dentro de lo habitual', 'Tu carga de la semana es parecida a lo que vienes haciendo.', c.success),
-      RatioZone.high => ('Aumento brusco', 'Esta semana subiste bastante tu carga. Conviene cuidar la recuperación.', c.warning),
-      RatioZone.veryHigh => ('Aumento muy brusco', 'Tu carga subió mucho en poco tiempo. Es buen momento para bajar la intensidad.', c.danger),
+      RatioZone.low => (l10n.load.zoneLow, l10n.load.zoneLowHint, c.fiber),
+      RatioZone.normal => (l10n.load.zoneNormal, l10n.load.zoneNormalHint, c.success),
+      RatioZone.high => (l10n.load.zoneHigh, l10n.load.zoneHighHint, c.warning),
+      RatioZone.veryHigh => (l10n.load.zoneVeryHigh, l10n.load.zoneVeryHighHint, c.danger),
     };
 
-String _ratioText(double v) => v.toStringAsFixed(2).replaceAll('.', ',');
+String _ratioText(double v) => formatFixed(v, 2);
 
 /// Carga y fatiga cruzada: estado, explicación del asistente, alertas, de dónde
 /// viene la carga, evolución de la razón y sesiones de la semana.
 class TrainingLoadPage extends ConsumerWidget {
-  const TrainingLoadPage({super.key, this.showShortHistory = false, this.section = false});
+  const TrainingLoadPage({super.key, this.showShortHistory = false});
 
   /// Fuerza el curso alterno "faltan datos" (lo usa el modo de capturas).
   final bool showShortHistory;
-
-  /// Como pestaña de Fuerza o Cardio (con la barra del módulo): sin barra propia.
-  final bool section;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,14 +76,14 @@ class TrainingLoadPage extends ConsumerWidget {
       deficitPct: deficit != null && deficit > 0 ? deficit : null,
     );
 
-    final body = PageBody(children: [
-        if (section) const SectionTitle('Carga y fatiga cruzada'),
+    return PageBody(children: [
+        SectionTitle(l10n.load.pageTitle),
         if (!reliable)
           InfoNote(
             icon: Icons.hourglass_bottom,
             color: c.fiber,
-            title: 'Faltan datos para estimar tu fatiga',
-            text: 'Necesitamos unas 4 semanas de registros. Llevas ${showShortHistory ? 9 : series.historyDays} días. Mientras tanto puedes ver tu carga semanal.',
+            title: l10n.load.notEnoughData,
+            text: l10n.load.notEnoughDataHint(showShortHistory ? 9 : series.historyDays),
           )
         else if (zone != null)
           () {
@@ -102,39 +101,39 @@ class TrainingLoadPage extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(text, style: TextStyle(fontSize: 14, height: 1.35, color: c.fg)),
                 const SizedBox(height: 6),
-                Text('Carga de los últimos 7 días frente a tus últimas 6 semanas. Es una señal de apoyo, no un diagnóstico.', style: TextStyle(fontSize: 11, color: c.faint)),
+                Text(l10n.load.loadIntro, style: TextStyle(fontSize: 11, color: c.faint)),
               ]),
             );
           }(),
         if (series.days.isNotEmpty) _AiFatigueCard(brief: brief),
         for (final a in alerts) AlertCard(alert: a),
         TileGrid(columns: 3, children: [
-          StatTile(icon: Icons.fitness_center, label: 'Fuerza', value: '${view.strength.week.round()}', caption: 'pts en 7 días'),
-          StatTile(icon: Icons.directions_run, label: 'Cardio', value: '${view.cardio.week.round()}', caption: 'pts en 7 días'),
-          StatTile(icon: Icons.bolt, label: 'Total', value: '${(view.strength.week + view.cardio.week).round()}', caption: 'pts en 7 días'),
+          StatTile(icon: Icons.fitness_center, label: l10n.nav.strength, value: '${view.strength.week.round()}', caption: l10n.load.pointsIn7Days),
+          StatTile(icon: Icons.directions_run, label: l10n.nav.cardio, value: '${view.cardio.week.round()}', caption: l10n.load.pointsIn7Days),
+          StatTile(icon: Icons.bolt, label: l10n.common.total, value: '${(view.strength.week + view.cardio.week).round()}', caption: l10n.load.pointsIn7Days),
         ]),
         Text(
-          'Los puntos de carga (pts) son tu esfuerzo, de 1 a 10, por los minutos de cada sesión. Así fuerza y cardio se suman en la misma medida.',
+          l10n.load.pointsHint,
           style: TextStyle(fontSize: 11, height: 1.4, color: c.faint),
         ),
         if (reliable) _SourcesCard(view: view),
         AppCard(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Carga de esta semana', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+            Text(l10n.load.thisWeeksLoad, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
             const SizedBox(height: 12),
             _WeekBars(days: week),
             const SizedBox(height: 10),
-            Row(children: [LegendDot(c.primary, 'Fuerza'), const SizedBox(width: 14), LegendDot(c.kcal, 'Cardio')]),
+            Row(children: [LegendDot(c.primary, l10n.nav.strength), const SizedBox(width: 14), LegendDot(c.kcal, l10n.nav.cardio)]),
           ]),
         ),
         if (reliable && trend.length > 2)
           AppCard(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Tu razón aguda/crónica', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+              Text(l10n.load.yourRatio, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
               const SizedBox(height: 2),
-              Text('La banda verde es lo habitual (0,8 a 1,3); la línea punteada, tu umbral de aviso.', style: TextStyle(fontSize: 12, color: c.muted)),
+              Text(l10n.load.ratioHint, style: TextStyle(fontSize: 12, color: c.muted)),
               const SizedBox(height: 12),
               // Antes de 28 días de historial la razón sale inflada (la crónica aún se forma): no se dibuja.
               _RatioChart(
@@ -149,38 +148,37 @@ class TrainingLoadPage extends ConsumerWidget {
           AppCard(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Tu carga en el tiempo', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+              Text(l10n.load.loadOverTime, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
               const SizedBox(height: 2),
-              Text(trend.length >= 14 ? 'Últimas ${(trend.length / 7).round()} semanas' : 'Últimos ${trend.length} días', style: TextStyle(fontSize: 12, color: c.muted)),
+              Text(trend.length >= 14 ? l10n.load.lastWeeks((trend.length / 7).round()) : l10n.load.lastDays(trend.length), style: TextStyle(fontSize: 12, color: c.muted)),
               const SizedBox(height: 12),
               SparkLine(height: 110, series: [
                 ([for (final d in trend) d.total.atl], c.kcal),
                 ([for (final d in trend) d.total.ctl], c.primary),
               ]),
               const SizedBox(height: 10),
-              Row(children: [LegendDot(c.kcal, 'Fatiga reciente'), const SizedBox(width: 14), LegendDot(c.primary, 'Lo habitual')]),
+              Row(children: [LegendDot(c.kcal, l10n.load.recentFatigue), const SizedBox(width: 14), LegendDot(c.primary, l10n.load.usual)]),
             ]),
           ),
         _SessionsCard(view: view),
         AppCard(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Avisar desde', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+            Text(l10n.load.alertFrom, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
             const SizedBox(height: 2),
-            Text('Cuántas veces tu carga de la semana puede superar a lo habitual antes de avisarte.', style: TextStyle(fontSize: 12, color: c.muted)),
+            Text(l10n.load.alertFromHint, style: TextStyle(fontSize: 12, color: c.muted)),
             const SizedBox(height: 10),
             ChoicePills<double>(
               options: const [1.2, 1.3, 1.4, 1.5],
               selected: threshold,
-              label: (v) => '${v.toStringAsFixed(1).replaceAll('.', ',')}${v == defaultRatioThreshold ? ' (sugerido)' : ''}',
+              label: (v) => l10n.load.thresholdValue(formatFixed(v, 1), suggested: v == defaultRatioThreshold),
               onSelected: (v) => ref.read(fatigueThresholdProvider.notifier).set(v),
             ),
             const SizedBox(height: 8),
-            Text('1,3 es el límite de lo habitual según Gabbett (2016).', style: TextStyle(fontSize: 11, color: c.faint)),
+            Text(l10n.load.thresholdSource, style: TextStyle(fontSize: 11, color: c.faint)),
           ]),
         ),
       ]);
-    return section ? body : Scaffold(appBar: AppBar(title: const Text('Carga y fatiga cruzada')), body: body);
   }
 }
 
@@ -280,22 +278,22 @@ class _AiFatigueCardState extends ConsumerState<_AiFatigueCard> {
         Row(children: [
           const GradientIcon(Icons.auto_awesome, size: 30),
           const SizedBox(width: 10),
-          Expanded(child: Text('Lo que dice el asistente', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong))),
-          if (s != null) IconButton(tooltip: 'Volver a explicar', onPressed: _loading ? null : _ask, icon: Icon(Icons.refresh, size: 20, color: c.muted)),
+          Expanded(child: Text(l10n.load.assistantSays, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong))),
+          if (s != null) IconButton(tooltip: l10n.load.explainAgain, onPressed: _loading ? null : _ask, icon: Icon(Icons.refresh, size: 20, color: c.muted)),
         ]),
         const SizedBox(height: 8),
         if (_loading && s == null)
           Row(children: [
             SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: c.primary)),
             const SizedBox(width: 10),
-            Expanded(child: Text('Leyendo tu semana…', style: TextStyle(fontSize: 13, color: c.muted))),
+            Expanded(child: Text(l10n.load.readingYourWeek, style: TextStyle(fontSize: 13, color: c.muted))),
           ])
         else if (s == null) ...[
           Text(
             switch (_error) {
-              null => 'Puede explicarte con palabras simples de dónde viene tu carga y qué te conviene hacer.',
+              null => l10n.load.assistantCanExplain,
               final AiException e => e.message,
-              _ => 'No se pudo preparar la explicación.',
+              _ => l10n.load.explanationFailed,
             },
             style: TextStyle(fontSize: 13, height: 1.35, color: _error == null ? c.muted : c.danger),
           ),
@@ -303,7 +301,7 @@ class _AiFatigueCardState extends ConsumerState<_AiFatigueCard> {
           FilledButton.tonalIcon(
             onPressed: _ask,
             icon: Icon(_error == null ? Icons.auto_awesome : Icons.refresh, size: 18),
-            label: Text(_error == null ? 'Explicar mi semana' : 'Reintentar'),
+            label: Text(_error == null ? l10n.load.explainMyWeek : l10n.common.retry),
           ),
         ] else ...[
           if (s.headline.isNotEmpty) Text(s.headline, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.25, color: c.fgStrong)),
@@ -332,9 +330,9 @@ class _AiFatigueCardState extends ConsumerState<_AiFatigueCard> {
         const SizedBox(height: 8),
         Text(
           switch (ai.mode) {
-            AiMode.demo => 'Modo demostración: texto de ejemplo con tus cifras.',
-            _ when s == null => 'Al pedirla, se envían a Gemini (Google) las cifras de esta pantalla, sin tu nombre ni otros datos personales.',
-            _ => 'Escrito por Gemini con las cifras de esta pantalla (sin tus datos personales). Las cifras y las alertas son las de la app; es apoyo, no un diagnóstico.',
+            AiMode.demo => l10n.load.demoExplanation,
+            _ when s == null => l10n.load.whatIsSent,
+            _ => l10n.load.writtenByGemini,
           },
           style: TextStyle(fontSize: 11, color: c.faint, height: 1.35),
         ),
@@ -361,7 +359,7 @@ class _SourcesCard extends StatelessWidget {
             Icon(icon, size: 18, color: color),
             const SizedBox(width: 8),
             Expanded(child: Text(name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong))),
-            Text('${(d.share * 100).round()} % de la semana', style: TextStyle(fontSize: 12, color: c.muted)),
+            Text(l10n.load.shareOfWeek((d.share * 100).round()), style: TextStyle(fontSize: 12, color: c.muted)),
           ]),
           const SizedBox(height: 4),
           ClipRRect(
@@ -370,7 +368,7 @@ class _SourcesCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Reciente ${d.state.atl.round()} · habitual ${d.state.ctl.round()} pts por día${r == null ? '' : ' · razón ${_ratioText(r)}'}',
+            l10n.load.recentUsual(d.state.atl.round(), d.state.ctl.round()) + (r == null ? '' : l10n.load.ratio(_ratioText(r))),
             style: TextStyle(fontSize: 12, color: c.faint, fontFeatures: tabular),
           ),
         ]),
@@ -380,9 +378,9 @@ class _SourcesCard extends StatelessWidget {
     return AppCard(
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('De dónde viene la carga', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
-        row('Fuerza', Icons.fitness_center, c.primary, view.strength),
-        row('Cardio', Icons.directions_run, c.kcal, view.cardio),
+        Text(l10n.load.whereFrom, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+        row(l10n.nav.strength, Icons.fitness_center, c.primary, view.strength),
+        row(l10n.nav.cardio, Icons.directions_run, c.kcal, view.cardio),
       ]),
     );
   }
@@ -399,7 +397,7 @@ class _RatioChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Semantics(
-      label: 'Razón aguda/crónica de los últimos ${points.length} días',
+      label: l10n.load.ratioChart(points.length),
       child: SizedBox(
         height: 130,
         width: double.infinity,
@@ -479,20 +477,20 @@ class _SessionsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final sessions = view.sessions;
-    return CardList(header: const CardHeader('Sesiones de la semana', icon: Icons.event_note_outlined), children: [
+    return CardList(header: CardHeader(l10n.load.weekSessions, icon: Icons.event_note_outlined), children: [
       if (sessions.isEmpty)
         Padding(
           padding: const EdgeInsets.all(14),
-          child: Text('Sin sesiones en los últimos 7 días.', style: TextStyle(fontSize: 13, color: c.muted)),
+          child: Text(l10n.load.noSessions, style: TextStyle(fontSize: 13, color: c.muted)),
         ),
       for (final s in sessions)
         ListTile(
           dense: true,
-          onTap: () => context.openSection(s.route),
+          onTap: () => context.openDetail(s.route),
           leading: Icon(s.load.kind == LoadKind.strength ? Icons.fitness_center : Icons.directions_run, size: 20, color: s.load.kind == LoadKind.strength ? c.primary : c.kcal),
-          title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.fgStrong)),
+          title: ShortText(s.title, style: TextStyle(fontSize: 14, color: c.fgStrong)),
           subtitle: Text(
-            '${capitalize(relativeDay(s.load.date))} · ${s.load.minutes.round()} min · RPE ${s.load.rpe}${s.load.estimated ? ' estimado' : ''}',
+            l10n.load.sessionLine(capitalize(relativeDay(s.load.date)), s.load.minutes.round(), s.load.rpe, estimated: s.load.estimated),
             style: TextStyle(fontSize: 12, color: s.load.estimated ? c.warning : c.muted),
           ),
           trailing: Text(formatLoad(s.load.load), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: tabular)),
@@ -501,7 +499,7 @@ class _SessionsCard extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
           child: Text(
-            'Varias sesiones tienen el esfuerzo estimado. Anotarlo al terminar (o desde el detalle de la sesión) hace el cálculo más confiable.',
+            l10n.load.estimatedHint,
             style: TextStyle(fontSize: 11, color: c.faint, height: 1.35),
           ),
         ),
@@ -575,7 +573,7 @@ class AlertCard extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(alert.title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
-            if (alert.suggestion != null) Text(alert.suggestion!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted)),
+            if (alert.suggestion != null) ShortText(alert.suggestion!, style: TextStyle(fontSize: 12, color: c.muted)),
           ]),
         ),
         Icon(Icons.chevron_right, color: c.faint),
@@ -624,10 +622,10 @@ class _FatigueAlertPageState extends ConsumerState<FatigueAlertPage> {
     if (alert == null) {
       if (!_example && !alerts.hasValue) return const Scaffold(body: LoadingView());
       return Scaffold(
-        appBar: AppBar(title: const Text('Alerta de fatiga')),
+        appBar: AppBar(title: BarTitle(l10n.load.fatigueAlert)),
         body: PageBody(children: [
-          const AppCard(child: EmptyState(icon: Icons.check_circle_outline, title: 'Esta alerta ya no está vigente', message: 'La respondiste o cambiaron tus datos.')),
-          FilledButton(onPressed: () => context.go('/fuerza/carga'), child: const Text('Ver mi carga')),
+          AppCard(child: EmptyState(icon: Icons.check_circle_outline, title: l10n.load.alertGone, message: l10n.load.alertGoneHint)),
+          FilledButton(onPressed: () => context.go('/progreso/carga'), child: Text(l10n.load.seeMyLoad)),
         ]),
       );
     }
@@ -635,19 +633,19 @@ class _FatigueAlertPageState extends ConsumerState<FatigueAlertPage> {
     final (icon, color) = _severityStyle(alert.severity, c);
     final hasPlanChoice = alert.session != null;
     return Scaffold(
-      appBar: AppBar(title: Text(alert.kind == AlertKind.crossFatigue ? 'Alerta de fatiga' : 'Aviso')),
+      appBar: AppBar(title: BarTitle(alert.kind == AlertKind.crossFatigue ? l10n.load.fatigueAlert : l10n.load.notice)),
       bottomNavigationBar: _response != null
-          ? BottomActions(children: [FilledButton(onPressed: () => context.canPop() ? context.pop() : context.go('/fuerza/carga'), child: const Text('Volver a mi resumen'))])
+          ? BottomActions(children: [FilledButton(onPressed: () => context.canPop() ? context.pop() : context.go('/progreso/carga'), child: Text(l10n.load.backToSummary))])
           : BottomActions(children: [
               if (hasPlanChoice) ...[
-                FilledButton(onPressed: () => _respond(alert, ResponseKind.followed), child: const Text('Seguir la sugerencia')),
-                OutlinedButton(onPressed: () => _respond(alert, ResponseKind.kept), child: const Text('Mantener mi plan')),
+                FilledButton(onPressed: () => _respond(alert, ResponseKind.followed), child: Text(l10n.load.followAdvice)),
+                OutlinedButton(onPressed: () => _respond(alert, ResponseKind.kept), child: Text(l10n.load.keepPlan)),
               ] else
-                FilledButton(onPressed: () => _respond(alert, ResponseKind.dismissed), child: const Text('Entendido')),
+                FilledButton(onPressed: () => _respond(alert, ResponseKind.dismissed), child: Text(l10n.common.gotIt)),
             ]),
       body: PageBody(children: [
         if (_example)
-          const InfoNote(icon: Icons.science_outlined, title: 'Alerta de ejemplo', text: 'Calculada con datos simulados: seis semanas de ciclismo suave y una semana con mucho más, y pierna mañana.'),
+          InfoNote(icon: Icons.science_outlined, title: l10n.load.sampleAlert, text: l10n.load.sampleAlertHint),
         if (alert.kind == AlertKind.crossFatigue)
           // Cómo se ve el aviso que llega al teléfono.
           AppCard(
@@ -659,7 +657,7 @@ class _FatigueAlertPageState extends ConsumerState<FatigueAlertPage> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Expanded(child: Text('NutriApp', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong))),
-                    Text('aviso', style: TextStyle(fontSize: 12, color: c.faint)),
+                    Text(l10n.load.alertPoint, style: TextStyle(fontSize: 12, color: c.faint)),
                   ]),
                   const SizedBox(height: 2),
                   Text(alert.notificationBody, style: TextStyle(fontSize: 13, height: 1.3, color: c.fg)),
@@ -681,7 +679,7 @@ class _FatigueAlertPageState extends ConsumerState<FatigueAlertPage> {
           ]),
         ),
         if (alert.suggestion != null) ...[
-          const SectionTitle('Te sugerimos'),
+          SectionTitle(l10n.load.weSuggest),
           AppCard(
             padding: const EdgeInsets.all(14),
             child: Row(children: [
@@ -691,7 +689,7 @@ class _FatigueAlertPageState extends ConsumerState<FatigueAlertPage> {
             ]),
           ),
         ],
-        const SectionTitle('Qué notamos'),
+        SectionTitle(l10n.load.whatWeNoticed),
         CardList(children: [
           for (final r in alert.why)
             ListTile(
@@ -701,10 +699,10 @@ class _FatigueAlertPageState extends ConsumerState<FatigueAlertPage> {
             ),
         ]),
         if (_response == ResponseKind.followed)
-          InfoNote(icon: Icons.check_circle, color: c.success, title: 'Anotado', text: 'Cuando empieces esa sesión, ajusta la carga como te sugerimos. Tu plan semanal no cambia.'),
-        if (_response == ResponseKind.kept) const InfoNote(title: 'Tu plan sigue igual', text: 'No cambiamos nada. Si llegas cansado, escucha a tu cuerpo.'),
-        if (_response == ResponseKind.dismissed) const InfoNote(title: 'Listo', text: 'No te volveremos a mostrar este aviso.'),
-        Text('Es una señal de apoyo y no un diagnóstico médico.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
+          InfoNote(icon: Icons.check_circle, color: c.success, title: l10n.load.noted, text: l10n.load.notedHint),
+        if (_response == ResponseKind.kept) InfoNote(title: l10n.load.planUnchanged, text: l10n.load.planUnchangedHint),
+        if (_response == ResponseKind.dismissed) InfoNote(title: l10n.common.done, text: l10n.load.wontShowAgain),
+        Text(l10n.load.notMedical, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
       ]),
     );
   }

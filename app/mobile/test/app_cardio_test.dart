@@ -176,7 +176,10 @@ void main() {
     container.read(recordingProvider);
     await settle(tester);
     expect(container.read(recordingProvider)?.recording.id, 'en-curso');
-    await go(tester, container, '/cardio');
-    expect(find.text('Actividad sin guardar'), findsOneWidget);
+    // Se ve desde cualquier módulo, no solo en Cardio.
+    for (final module in ['/', '/cardio', '/progreso']) {
+      await go(tester, container, module);
+      expect(find.bySemanticsLabel(RegExp('^Grabación de Trekking en curso')), findsOneWidget, reason: module);
+    }
   });
 }

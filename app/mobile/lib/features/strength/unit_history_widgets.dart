@@ -13,6 +13,7 @@ import '../../core/common/numbers.dart';
 import '../../core/common/units.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/unit_history.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 import 'set_options.dart';
@@ -45,16 +46,14 @@ class UnitIssuesBanner extends ConsumerWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              n == 1 ? 'Un registro parece anotado en la otra unidad' : '$n registros parecen anotados en la otra unidad',
+              n == 1 ? l10n.strength.unitIssue : l10n.strength.unitIssues(n),
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong),
             ),
           ),
         ]),
         const SizedBox(height: 6),
         Text(
-          'Por ejemplo, ${example.name} el ${_dateLabel(example.date)}: ${formatWeight(example.recordedKg, example.recorded)} '
-          'cuando las sesiones cercanas rondan ${formatWeight(example.referenceKg, example.likely)}. '
-          'Mientras no se corrijan, el progreso muestra subidas y caídas que no existieron.',
+          l10n.strength.unitIssueExample(example.name, _dateLabel(example.date), formatWeight(example.recordedKg, example.recorded), formatWeight(example.referenceKg, example.likely)),
           style: TextStyle(fontSize: 12, color: c.muted, height: 1.35),
         ),
         Align(
@@ -62,7 +61,7 @@ class UnitIssuesBanner extends ConsumerWidget {
           child: TextButton.icon(
             onPressed: () => showUnitIssuesSheet(context, filter: _matches),
             icon: const Icon(Icons.fact_check_outlined, size: 18),
-            label: const Text('Revisar'),
+            label: Text(l10n.strength.review),
           ),
         ),
       ]),
@@ -72,7 +71,7 @@ class UnitIssuesBanner extends ConsumerWidget {
 
 /// Hoja con cada registro sospechoso: corregirlo o darlo por bueno.
 Future<void> showUnitIssuesSheet(BuildContext context, {bool Function(HistoricUnitIssue)? filter}) =>
-    showSheet<void>(context, title: 'Revisar unidades', builder: (_) => _UnitIssuesList(filter: filter ?? (_) => true));
+    showSheet<void>(context, title: l10n.strength.reviewUnits, builder: (_) => _UnitIssuesList(filter: filter ?? (_) => true));
 
 class _UnitIssuesList extends ConsumerStatefulWidget {
   const _UnitIssuesList({required this.filter});
@@ -90,7 +89,7 @@ class _UnitIssuesListState extends ConsumerState<_UnitIssuesList> {
   Future<void> _fix(List<HistoricUnitIssue> issues) async {
     setState(() => _busy.addAll(issues.map((i) => i.id)));
     final ok = await runGuarded(context, () => ref.read(strengthActionsProvider).fixUnits(issues),
-        success: issues.length == 1 ? 'Registro corregido' : '${issues.length} registros corregidos');
+        success: issues.length == 1 ? l10n.strength.recordFixed : l10n.strength.recordsFixed(issues.length));
     if (!mounted) return;
     setState(() => _busy.removeAll(issues.map((i) => i.id)));
     if (ok) HapticFeedback.lightImpact();
@@ -108,16 +107,15 @@ class _UnitIssuesListState extends ConsumerState<_UnitIssuesList> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.check_circle_outline, size: 40, color: c.success),
           const SizedBox(height: 8),
-          Text('Todo revisado. Tu progreso ya compara pesos en la misma unidad.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.fg)),
+          Text(l10n.strength.allReviewed, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.fg)),
           const SizedBox(height: 12),
-          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Listo')),
+          FilledButton(onPressed: () => Navigator.pop(context), child: Text(l10n.common.done)),
         ]),
       );
     }
     return ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
       Text(
-        'Al leerlos en la otra unidad calzan con las sesiones cercanas: lo más probable es que hayas anotado el número '
-        'de la máquina con la unidad equivocada. Al corregir, los números anotados se mantienen y cambia la unidad.',
+        l10n.strength.reviewHint,
         style: TextStyle(fontSize: 13, color: c.muted, height: 1.35),
       ),
       const SizedBox(height: 12),
@@ -125,7 +123,7 @@ class _UnitIssuesListState extends ConsumerState<_UnitIssuesList> {
         FilledButton.icon(
           onPressed: _busy.isNotEmpty ? null : () => _fix(issues),
           icon: const Icon(Icons.done_all),
-          label: Text('Corregir los ${issues.length}'),
+          label: Text(l10n.strength.fixAll(issues.length)),
         ),
         const SizedBox(height: 12),
       ],
@@ -139,18 +137,16 @@ class _UnitIssuesListState extends ConsumerState<_UnitIssuesList> {
               Text(capitalize(longDate(i.date)), style: TextStyle(fontSize: 12, color: c.faint)),
               const SizedBox(height: 6),
               Text(
-                'Anotaste ${plainEs(round1(i.typical))} ${i.recorded.symbol} (${formatWeight(i.recordedKg)}). '
-                'Las sesiones cercanas rondan ${formatWeight(i.referenceKg, i.likely)} (${formatWeight(i.referenceKg)}). '
-                'Si la máquina estaba en ${i.likely.plural}: ${plainEs(round1(i.typical))} ${i.likely.symbol} = ${formatWeight(i.correctedKg)}.',
+                l10n.strength.unitIssueDetail(plainNumber(round1(i.typical)), i.recorded.symbol, formatWeight(i.recordedKg), formatWeight(i.referenceKg, i.likely), formatWeight(i.referenceKg), i.likely.plural, plainNumber(round1(i.typical)), i.likely.symbol, formatWeight(i.correctedKg)),
                 style: TextStyle(fontSize: 12, color: c.muted, height: 1.35),
               ),
               const SizedBox(height: 6),
               Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                TextButton(onPressed: _busy.contains(i.id) ? null : () => _keep(i), child: const Text('Está bien')),
+                TextButton(onPressed: _busy.contains(i.id) ? null : () => _keep(i), child: Text(l10n.strength.itsFine)),
                 const SizedBox(width: 8),
                 FilledButton.tonal(
                   onPressed: _busy.contains(i.id) ? null : () => _fix([i]),
-                  child: Text('Era en ${i.likely.plural}'),
+                  child: Text(l10n.strength.wasIn(i.likely.plural)),
                 ),
               ]),
             ]),
@@ -167,22 +163,22 @@ Future<void> askSavedExerciseUnit(BuildContext context, WidgetRef ref, Workout w
   final to = e.unit.other;
   final typed = typicalEntered(e);
   final c = context.colors;
-  final change = await compactSheet<bool>(context, title: '¿Se anotó en ${to.plural}?', children: (sheet) => [
+  final change = await compactSheet<bool>(context, title: l10n.strength.loggedIn(to.plural), children: (sheet) => [
     Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
       child: Text(
-        'Úsalo si la máquina estaba en ${to.plural} y quedó anotado en ${e.unit.plural}. Los números se mantienen y cambia la unidad'
-        '${typed == null ? '' : ': ${plainEs(round1(typed))} ${e.unit.symbol} pasa a ${plainEs(round1(typed))} ${to.symbol} (${formatWeight(toKg(typed, to))})'}. '
-        'Las curvas de progreso se recalculan.',
+        '${l10n.strength.wrongUnitHint(to.plural, e.unit.plural)}'
+        '${typed == null ? '' : l10n.strength.becomes('${plainNumber(round1(typed))} ${e.unit.symbol}', '${plainNumber(round1(typed))} ${to.symbol}', formatWeight(toKg(typed, to)))}. '
+        '${l10n.strength.curvesRecalculated}',
         style: TextStyle(fontSize: 13, color: c.muted, height: 1.35),
       ),
     ),
     Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      child: FilledButton(onPressed: () => Navigator.pop(sheet, true), child: Text('Sí, estaba en ${to.plural}')),
+      child: FilledButton(onPressed: () => Navigator.pop(sheet, true), child: Text(l10n.strength.yesItWas(to.plural))),
     ),
-    TextButton(onPressed: () => Navigator.pop(sheet, false), child: const Text('Cancelar')),
+    TextButton(onPressed: () => Navigator.pop(sheet, false), child: Text(l10n.common.cancel)),
   ]);
   if (change != true || !context.mounted) return;
-  await runGuarded(context, () => ref.read(strengthActionsProvider).setExerciseUnit(w, index, to), success: 'Unidad corregida');
+  await runGuarded(context, () => ref.read(strengthActionsProvider).setExerciseUnit(w, index, to), success: l10n.strength.unitFixed);
 }

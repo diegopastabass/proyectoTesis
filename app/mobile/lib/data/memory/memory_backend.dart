@@ -7,6 +7,7 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 
+import '../../core/account/consent.dart';
 import '../../core/activity/calendar.dart';
 import '../../core/activity/streak.dart';
 import '../../core/body/energy.dart';
@@ -19,7 +20,7 @@ import '../../core/nutrition/macros.dart';
 import '../../core/nutrition/models.dart';
 import '../../core/nutrition/open_food_facts.dart';
 import '../../core/nutrition/recipe.dart';
-import '../../core/nutrition/score.dart';
+import '../../core/nutrition/goals.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/plan.dart';
 import '../../core/suggestions/profile.dart';
@@ -250,11 +251,20 @@ class MemoryDiaryRepository implements DiaryRepository {
 }
 
 class MemoryProfileRepository implements ProfileRepository {
-  MemoryProfileRepository({List<WeightEntry> weights = const [], BodyGoal? bodyGoal, BodyProfile body = const BodyProfile(), AthleteProfile? athlete})
+  MemoryProfileRepository({List<WeightEntry> weights = const [], BodyGoal? bodyGoal, BodyProfile body = const BodyProfile(), AthleteProfile? athlete, Consent? consent})
       : _weights = _Live(sortByDate(weights)),
         _bodyGoal = _Live(bodyGoal),
         _body = _Live(body),
-        _athlete = _Live(athlete);
+        _athlete = _Live(athlete),
+        _consent = _Live(consent);
+
+  final _Live<Consent?> _consent;
+
+  @override
+  Stream<Consent?> watchConsent(String uid) => _consent.stream;
+
+  @override
+  Future<void> saveConsent(String uid, Consent consent) async => _consent.value = consent;
 
   final _Live<AthleteProfile?> _athlete;
   final _weekly = _Live<WeeklyPlan?>(null);
@@ -481,7 +491,16 @@ class OfflineLookupRepository implements LookupRepository {
 
 /// Backend de demostración con el catálogo base cargado y algunos datos de ejemplo,
 /// para recorrer la app sin configurar nada.
-Backend memoryBackend({required List<Food> seedFoods, required LookupRepository lookup, bool withSampleData = true, bool signedIn = false, bool richSample = false}) {
+Backend memoryBackend({
+  required List<Food> seedFoods,
+  required LookupRepository lookup,
+  bool withSampleData = true,
+  bool signedIn = false,
+  bool richSample = false,
+
+  /// La cuenta ya pasó por los términos.
+  bool consented = true,
+}) {
   final today = todayKey();
   final weights = withSampleData
       ? [for (var i = 35; i >= 0; i -= 3) WeightEntry(date: addDays(today, -i), kg: 84.6 - (35 - i) * 0.07 + (i % 2) * 0.2)]
@@ -562,6 +581,7 @@ Backend memoryBackend({required List<Food> seedFoods, required LookupRepository 
       bodyGoal: withSampleData ? BodyGoal(type: GoalType.lose, targetKg: 80, startDate: addDays(today, -35)) : null,
       // Cuestionario ya respondido: el plan semanal sugerido se ve sin llenarlo.
       athlete: withSampleData ? exampleAthlete.copyWith(answeredAt: addDays(today, -1)) : null,
+      consent: consented ? Consent(version: termsVersion, date: addDays(today, -35)) : null,
     ),
     strength: MemoryStrengthRepository(
       routines: withSampleData

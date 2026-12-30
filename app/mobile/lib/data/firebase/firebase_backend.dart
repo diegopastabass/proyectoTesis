@@ -12,6 +12,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fa;
 import 'package:flutter/foundation.dart';
 
+import '../../core/account/consent.dart';
 import '../../core/activity/calendar.dart';
 import '../../core/activity/streak.dart';
 import '../../core/body/energy.dart';
@@ -21,12 +22,13 @@ import '../../core/cardio/activity.dart';
 import '../../core/common/date.dart';
 import '../../core/common/units.dart';
 import '../../core/nutrition/models.dart';
-import '../../core/nutrition/score.dart';
+import '../../core/nutrition/goals.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/plan.dart';
 import '../../core/suggestions/profile.dart';
 import '../../core/suggestions/reason.dart';
 import '../../core/suggestions/weekly_plan.dart';
+import '../../l10n/l10n.dart';
 import '../repositories.dart';
 
 AppUser? _toUser(fa.User? u) =>
@@ -409,6 +411,13 @@ class FirestoreProfileRepository implements ProfileRepository {
       _sent(_user(uid).set({'body': profile.toMap(), 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true)));
 
   @override
+  Stream<Consent?> watchConsent(String uid) => _user(uid).snapshots().map((s) => Consent.fromMap(s.data()?['consent']));
+
+  @override
+  Future<void> saveConsent(String uid, Consent consent) =>
+      _sent(_user(uid).set({'consent': consent.toMap(), 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true)));
+
+  @override
   Stream<Set<int>> watchStreakRestDays(String uid) => _user(uid).snapshots().map((s) => weekdaysFrom(s.data()?['streakRestDays']));
 
   @override
@@ -516,7 +525,7 @@ class FirestoreStrengthRepository implements StrengthRepository {
           Workout(
             id: d.id,
             routineId: d.data()['routineId'] as String?,
-            name: d.data()['name'] as String? ?? 'Entrenamiento',
+            name: d.data()['name'] as String? ?? l10n.strength.workout,
             date: d.data()['date'] as String? ?? '',
             startedAt: _millis(d.data()['startedAt']),
             finishedAt: _millis(d.data()['finishedAt']),

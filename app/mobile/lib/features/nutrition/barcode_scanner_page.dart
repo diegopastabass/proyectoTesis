@@ -4,6 +4,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../app/theme.dart';
 import '../../core/nutrition/barcode.dart';
+import '../../l10n/l10n.dart';
 
 /// Abre la cámara y devuelve el primer código válido (EAN-13, EAN-8, UPC-A, UPC-E).
 Future<String?> scanBarcode(BuildContext context) => Navigator.of(context, rootNavigator: true)
@@ -53,9 +54,9 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> {
         // Sobre negro: el tema dejaría el título y la barra de estado oscuros.
         systemOverlayStyle: SystemUiOverlayStyle.light,
         titleTextStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: Colors.white),
-        title: const Text('Escanear código'),
+        title: Text(l10n.nutrition.scanCode),
         actions: [
-          IconButton(tooltip: 'Linterna', onPressed: () => _controller.toggleTorch(), icon: const Icon(Icons.flashlight_on_outlined)),
+          IconButton(tooltip: l10n.nutrition.flashlight, onPressed: () => _controller.toggleTorch(), icon: const Icon(Icons.flashlight_on_outlined)),
         ],
       ),
       body: Column(children: [
@@ -77,8 +78,8 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> {
                   padding: const EdgeInsets.all(24),
                   child: Text(
                     error.errorCode == MobileScannerErrorCode.permissionDenied
-                        ? 'Sin permiso para usar la cámara. Actívalo en Ajustes › NutriApp, o escribe el código abajo.'
-                        : 'No se pudo abrir la cámara (el simulador no tiene). Escribe el código abajo.',
+                        ? l10n.nutrition.noCamera
+                        : l10n.nutrition.cameraFailed,
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white70),
                   ),
@@ -106,11 +107,11 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> {
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() {}),
                 onSubmitted: _accept,
-                decoration: const InputDecoration(hintText: 'O escribe el código', prefixIcon: Icon(Icons.keyboard)),
+                decoration: InputDecoration(hintText: l10n.nutrition.orTypeCode, prefixIcon: const Icon(Icons.keyboard)),
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton(onPressed: manualValid ? () => _accept(_manual.text) : null, child: const Text('Usar')),
+            FilledButton(onPressed: manualValid ? () => _accept(_manual.text) : null, child: Text(l10n.common.use)),
           ]),
         ),
       ]),

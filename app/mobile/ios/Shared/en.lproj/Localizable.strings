@@ -1,0 +1,49 @@
+/* Textos de los widgets y de las actividades en vivo. La clave es el texto en español. */
+
+/* Widget de inicio */
+"Resumen de hoy" = "Today's summary";
+"Tu racha, calorías, dos métricas a elección y la rutina que toca." = "Your streak, calories, two metrics you choose and the routine that is next.";
+"Elige qué mostrar bajo la racha." = "Choose what to show below the streak.";
+"Métrica" = "Metric";
+"Primera métrica" = "First metric";
+"Segunda métrica" = "Second metric";
+"Proteína" = "Protein";
+"Carbohidratos" = "Carbohydrates";
+"Carbos" = "Carbs";
+"Grasa" = "Fat";
+"Fibra" = "Fiber";
+"Agua" = "Water";
+"Pasos" = "Steps";
+"Abre la app para ver tu resumen" = "Open the app to see your summary";
+"abre la app" = "open the app";
+"hace %d h" = "%d h ago";
+"%d día" = "%d day";
+"%d días" = "%d days";
+"%d días de racha" = "%d-day streak";
+"de %@" = "of %@";
+"kcal de hoy" = "kcal today";
+"+%@ ruta" = "+%@ route";
+"Hoy: %@" = "Today: %@";
+"%@ de %@ kcal" = "%@ of %@ kcal";
+"Pierna A" = "Legs A";
+
+/* Descanso entre series */
+"Descanso" = "Rest";
+"En pausa" = "Paused";
+"¡A la siguiente serie!" = "Time for the next set!";
+"Pausar" = "Pause";
+"Seguir" = "Resume";
+"Cancelar" = "Cancel";
+"Descanso terminado" = "Rest finished";
+"Descanso en pausa" = "Rest paused";
+"Listo" = "Done";
+"Pausar el descanso" = "Pause the rest";
+"Seguir el descanso" = "Resume the rest";
+"Cancelar el descanso" = "Cancel the rest";
+"Alarma" = "Alarm";
+
+/* Ruta en curso */
+"Comer en" = "Eat in";
+"Hora de comer" = "Time to eat";
+"Comí" = "I ate";
+"EN PAUSA" = "PAUSED";

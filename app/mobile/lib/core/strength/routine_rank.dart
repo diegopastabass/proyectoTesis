@@ -12,6 +12,7 @@ library;
 
 import 'dart:math' as math;
 
+import '../../l10n/l10n.dart';
 import '../common/date.dart';
 import 'models.dart';
 
@@ -20,8 +21,6 @@ const rankWeeks = 8;
 
 /// Cuánto pesa cada semana más antigua respecto de la anterior.
 const _weekDecay = 0.8;
-
-const _dayNames = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'];
 
 class RoutineRank {
   const RoutineRank({required this.routine, required this.score, this.reason, this.doneToday = false, this.likely = false});
@@ -106,18 +105,17 @@ List<RoutineRank> rankRoutines(List<Routine> routines, List<Workout> workouts, S
     score -= index * 1e-4;
     if (isDoneToday) score -= 100;
 
-    final day = _dayNames[weekday - 1];
     final String? reason;
     if (isDoneToday) {
-      reason = 'Hecha hoy';
+      reason = l10n.strength.doneToday;
     } else if (streak >= 2) {
-      reason = 'Los $day: las últimas $streak semanas';
+      reason = l10n.strength.usualWeekday(weekday, streak);
     } else if (hits >= 2) {
-      reason = 'Sueles hacerla los $day';
+      reason = l10n.strength.usuallyOn(weekday);
     } else if (isNext) {
-      reason = 'Toca en tu programa';
+      reason = l10n.strength.nextInProgram;
     } else if (follows >= 0.5 && last != null) {
-      reason = 'Suele venir después de la anterior';
+      reason = l10n.strength.usuallyFollows;
     } else {
       reason = null;
     }

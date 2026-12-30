@@ -10,7 +10,7 @@ La regla para decidir: si la función necesita **una clave secreta, validar un p
 
 | Caso de uso | Qué falta | Notas |
 |---|---|---|
-| CU-26 Términos y aviso legal | Guardar `consent { termsVersion, grantedAt, dataProcessing }` en `users/{uid}` y redirigir en `router.dart` hasta aceptar | RNF-17. La versión vigente puede ser una constante en la app |
+| ~~CU-26 Términos y aviso legal~~ | Hecho el 30-12-2026: `users/{uid}.consent` y redirección hasta aceptar ([hoy-navegacion-e-idiomas.md](hoy-navegacion-e-idiomas.md) §3) | RNF-17. La versión vigente es una constante de la app |
 | ~~CU-12 Cuestionario y plan semanal~~ | Hecho: fase 1 del motor (§3) | — |
 | ~~CU-05 Fatiga y alertas~~ | Hecho: fase 2 del motor (§4), con notificaciones locales | En el MVP el aviso pasa a FCM desde el servidor; la regla es la misma |
 | CU-18 Metas del día según el entrenamiento | Metas dinámicas (§2.5) | `core/body/energy.dart` ya estima el gasto (Mifflin-St Jeor) |
@@ -164,7 +164,7 @@ Cada fase termina con pruebas de valor conocido en `test/core/`, que sirven adem
 - **Plan semanal** (`/bienvenida/plan`): nivel y orientación, una fila por día con sus sesiones (fuerza con su rutina; cardio con disciplina, intensidad y minutos), la carga planificada en UA y **"¿Por qué este plan?"**, con cada razón y su fuente.
 - **Aceptar** guarda el plan en `users/{uid}.weeklyPlan`, deja el programa de fuerza con los días de fuerza del plan (recordatorios y "Toca: …" de siempre) y crea sus rutinas. Si ya se sigue ese programa, reutiliza las rutinas en vez de duplicarlas.
 - **Fuerza** muestra "Hoy en tu plan" (o lo próximo si hoy es descanso) y marca en la semana también los días de cardio. **Ajustes** tiene "Mi plan semanal".
-- Funciona igual con Firebase real: estas rutas ya no son pantallas de diseño (solo los términos siguen siéndolo).
+- Funciona igual con Firebase real: estas rutas ya no son pantallas de diseño (los términos, desde el 30-12-2026).
 
 ### Cómo decide (`lib/core/suggestions/`)
 
@@ -208,7 +208,7 @@ Una rutina es "pesada de pierna" si al menos un tercio de sus series efectivas s
 ### Qué hace
 
 - **Fuerza** muestra arriba la alerta más importante, y la entrada **"Carga de entrenamiento"** (ya no es pantalla de diseño) lleva un contador de alertas.
-- **Carga de entrenamiento** (`/carga`): la carga real de fuerza y cardio, las alertas vigentes y **"Avisar desde"**, el umbral configurable (1,2 · **1,3 sugerido** · 1,4 · 1,5), que se guarda en el teléfono.
+- **Carga de entrenamiento** (`/progreso/carga`): la carga real de fuerza y cardio, las alertas vigentes y **"Avisar desde"**, el umbral configurable (1,2 · **1,3 sugerido** · 1,4 · 1,5), que se guarda en el teléfono.
 - **Detalle de la alerta** (`/carga/alerta/{id}`): cómo se vería la notificación, qué pasó, **qué te sugerimos** y **qué notamos**, cada razón con su fuente. Con una sesión del plan de por medio se responde **"Seguir la sugerencia"** o **"Mantener mi plan"**; si no, **"Entendido"**. La respuesta se guarda en `users/{uid}/suggestions/{id}` (tipo, respuesta, fecha y título): la alerta no vuelve a aparecer y queda el registro de qué se sugirió y qué se decidió (RNF-14).
 - **`/carga/alerta`** sin id muestra una **alerta de ejemplo** calculada por el motor con datos simulados (`core/suggestions/examples.dart`), marcada como ejemplo: sirve para conocerla y para las capturas del documento.
 - **Aviso en el teléfono:** las alertas de fatiga cruzada sin responder se programan como notificación local el día de la sesión, 2 horas antes de la hora de entrenar de los recordatorios (no antes de las 8:00). Vienen activadas y se apagan en Ajustes › Notificaciones › "Alertas de fatiga". Se recalculan al registrar algo y al volver a abrir la app.
@@ -229,7 +229,7 @@ Desde el 30-12-2026, las alertas que duran varios días (como el aumento brusco)
 
 ### Ejemplo de valor conocido
 
-`exampleAlertContext()`: seis semanas de ciclismo de 60 min (RPE 4) día por medio y fuerza martes y viernes (60 min, RPE 6), y una última semana con 150, 90, 120 y 90 min de bici (RPE 6–7). La razón queda en 2,00, la fatiga viene del cardio, mañana el plan tiene pierna, y la alerta dice: *"Vienes con harta carga y mañana toca fuerza (Pierna A)"* con la sugerencia de bajar 10–20 % el peso. Es el caso que pide la tesis para el objetivo 5 (alerta generada con datos simulados).
+`exampleAlertContext()`: seis semanas de ciclismo de 60 min (RPE 4) día por medio y fuerza martes y viernes (60 min, RPE 6), y una última semana con 150, 90, 120 y 90 min de bici (RPE 6–7). La razón queda en 2,00, la fatiga viene del cardio, mañana el plan tiene pierna, y la alerta dice: *"Vienes con mucha carga y mañana toca fuerza (Pierna A)"* con la sugerencia de bajar 10–20 % el peso. Es el caso que pide la tesis para el objetivo 5 (alerta generada con datos simulados).
 
 ### Pruebas
 
@@ -244,7 +244,7 @@ Desde el 30-12-2026, las alertas que duran varios días (como el aumento brusco)
 
 ## 5. Sección "Carga y fatiga cruzada" ampliada (16-11-2026)
 
-La pantalla `/carga` reúne todo lo de la fatiga cruzada, en este orden:
+La pantalla `/progreso/carga` reúne todo lo de la fatiga cruzada, en este orden:
 
 1. **Estado:** la zona de la razón aguda/crónica con su valor (o "faltan datos" con menos de 28 días).
 2. **Lo que dice el asistente:** explicación en palabras escrita por Gemini con las cifras del motor ([ia-gemini.md](ia-gemini.md) §7), solo cuando la persona toca **"Explicar mi semana"**.
@@ -268,7 +268,7 @@ Ordenadas por valor para el usuario y para la tesis (lo hecho está en §3 a §5
 | 3 | **Entrenamientos del Apple Watch** desde Apple Salud | CU-03 | Ya está el permiso de Salud; suma cardio con pulso medio y mejora la confianza del RPE |
 | 4 | **Cardio sin GPS** (disciplina, minutos, RPE) | CU-17 | Pocas horas: entra directo a la carga |
 | 5 | **"Cómo me sentí"** en sesiones y comidas | CU-20, R07 | Texto libre que también puede usar el asistente al explicar la semana |
-| 6 | **Términos de uso y consentimiento reales** | CU-26, RNF-17 | Necesario antes de probar con otras personas |
+| 6 | ~~Términos de uso y consentimiento reales~~ | CU-26, RNF-17 | Hecho el 30-12-2026 |
 | 7 | **Exportar y borrar mis datos** | CU-21, R09 | Requisito legal (Ley 19.628) antes de pruebas con usuarios |
 | 8 | Pasos en la carga del día (como actividad baja) y en el gasto | — | Ya están los pasos y su estimación de energía |
 | 9 | Notas por ejercicio que se recuerdan, series de calentamiento sugeridas, superseries | — | Mejoras de uso en Fuerza |

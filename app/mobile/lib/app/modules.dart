@@ -1,109 +1,94 @@
 import 'package:flutter/material.dart';
 
-enum ModuleId { nutricion, fuerza, cardio, comunidad }
+import '../l10n/l10n.dart';
 
+enum ModuleId { hoy, nutricion, fuerza, cardio, progreso, comunidad }
+
+/// Pantalla principal de un módulo: conserva su estado al cambiar a otra (ver router.dart).
 class Section {
-  const Section(this.path, this.icon, this.label, {this.exact = false});
+  const Section(this.path, this.text, {this.exact = false});
 
   final String path;
-  final IconData icon;
-  final String label;
+  final String Function(L10n t) text;
 
-  /// Solo se marca activa con la ruta exacta (las demás también con sus subrutas).
+  /// Solo la marca la ruta exacta (las demás, también sus subrutas).
   final bool exact;
+
+  String get label => text(l10n);
 
   bool matches(String location) => exact ? location == path : location == path || location.startsWith('$path/');
 }
 
 class AppModule {
-  const AppModule({required this.id, required this.label, required this.icon, required this.path, required this.ready, required this.summary, this.sections = const [], this.previewOnly = false});
+  const AppModule({required this.id, required this.text, required this.icon, required this.path, required this.sections, this.previewOnly = false});
 
   final ModuleId id;
-  final String label;
+  final String Function(L10n t) text;
   final IconData icon;
 
-  /// Ruta de entrada del módulo.
+  /// Prefijo de sus rutas.
   final String path;
-
-  /// false mientras el módulo se muestra como "En desarrollo".
-  final bool ready;
 
   /// Solo se muestra en modo demostración (pantallas de diseño con datos simulados).
   final bool previewOnly;
 
-  /// Qué hace (o hará) el módulo.
-  final String summary;
-
-  /// Secciones de la barra inferior.
+  /// Con más de una, se eligen en la fila de textos bajo el título.
   final List<Section> sections;
+
+  String get label => text(l10n);
 }
 
-const modules = [
-  AppModule(
-    id: ModuleId.nutricion,
-    label: 'Nutrición',
-    icon: Icons.restaurant,
-    path: '/',
-    ready: true,
-    summary: 'Registro de comidas, macros, recetas y progreso corporal.',
-    sections: [
-      Section('/', Icons.calendar_month, 'Diario', exact: true),
-      Section('/registrar', Icons.playlist_add, 'Registrar'),
-      Section('/alimentos', Icons.local_grocery_store_outlined, 'Alimentos'),
-      Section('/recetas', Icons.menu_book_outlined, 'Recetas'),
-      Section('/progreso', Icons.show_chart, 'Progreso'),
-      Section('/objetivos', Icons.track_changes, 'Objetivos'),
-    ],
-  ),
-  AppModule(
-    id: ModuleId.fuerza,
-    label: 'Fuerza',
-    icon: Icons.fitness_center,
-    path: '/fuerza',
-    ready: true,
-    summary: 'Registro de rutinas, ejercicios, series, repeticiones y carga.',
-    sections: [
-      Section('/fuerza', Icons.fitness_center, 'Entrenar', exact: true),
-      Section('/fuerza/historial', Icons.history, 'Historial'),
-      Section('/fuerza/progreso', Icons.show_chart, 'Progreso'),
-      Section('/fuerza/ejercicios', Icons.library_books_outlined, 'Ejercicios'),
-      Section('/fuerza/carga', Icons.bolt, 'Carga'),
-    ],
-  ),
-  AppModule(
-    id: ModuleId.cardio,
-    label: 'Cardio',
-    icon: Icons.monitor_heart_outlined,
-    path: '/cardio',
-    ready: true,
-    summary: 'Rutas de running, ciclismo y trekking con el GPS del teléfono: distancia, ritmo, velocidad y desnivel.',
-    sections: [
-      Section('/cardio', Icons.radio_button_checked, 'Grabar', exact: true),
-      Section('/cardio/historial', Icons.history, 'Historial'),
-      Section('/cardio/carga', Icons.bolt, 'Carga'),
-    ],
-  ),
-  AppModule(
-    id: ModuleId.comunidad,
-    label: 'Comunidad',
-    icon: Icons.groups_outlined,
-    path: '/comunidad',
-    ready: true,
-    previewOnly: true,
-    summary: 'Muro, publicaciones y personas que sigues.',
-    sections: [
-      Section('/comunidad', Icons.dynamic_feed_outlined, 'Muro', exact: true),
-      Section('/comunidad/buscar', Icons.search, 'Buscar'),
-      Section('/comunidad/perfil', Icons.person_outline, 'Mi perfil'),
-    ],
-  ),
+/// Los de la barra flotante, en su orden, y Comunidad, que se abre desde el encabezado.
+final modules = <AppModule>[
+  AppModule(id: ModuleId.hoy, text: (t) => t.nav.today, icon: Icons.wb_sunny_outlined, path: '/', sections: [
+    Section('/', (t) => t.nav.today, exact: true),
+  ]),
+  AppModule(id: ModuleId.nutricion, text: (t) => t.nav.nutrition, icon: Icons.restaurant, path: '/diario', sections: [
+    Section('/diario', (t) => t.nav.diary),
+    Section('/registrar', (t) => t.nav.log),
+    Section('/alimentos', (t) => t.nav.foods),
+    Section('/recetas', (t) => t.nav.recipes),
+    Section('/objetivos', (t) => t.nav.goals),
+  ]),
+  AppModule(id: ModuleId.fuerza, text: (t) => t.nav.strength, icon: Icons.fitness_center, path: '/fuerza', sections: [
+    Section('/fuerza', (t) => t.nav.train, exact: true),
+    Section('/fuerza/historial', (t) => t.nav.history),
+    Section('/fuerza/ejercicios', (t) => t.nav.exercises),
+  ]),
+  AppModule(id: ModuleId.cardio, text: (t) => t.nav.cardio, icon: Icons.monitor_heart_outlined, path: '/cardio', sections: [
+    Section('/cardio', (t) => t.nav.record, exact: true),
+    Section('/cardio/historial', (t) => t.nav.history),
+  ]),
+  AppModule(id: ModuleId.progreso, text: (t) => t.nav.progress, icon: Icons.show_chart, path: '/progreso', sections: [
+    Section('/progreso', (t) => t.nav.body, exact: true),
+    Section('/progreso/fuerza', (t) => t.nav.strength),
+    Section('/progreso/carga', (t) => t.nav.load),
+    Section('/progreso/calendario', (t) => t.nav.calendar),
+  ]),
+  AppModule(id: ModuleId.comunidad, text: (t) => t.nav.community, icon: Icons.groups_outlined, path: '/comunidad', previewOnly: true, sections: [
+    Section('/comunidad', (t) => t.nav.wall, exact: true),
+    Section('/comunidad/buscar', (t) => t.nav.search),
+    Section('/comunidad/perfil', (t) => t.nav.myProfile),
+  ]),
 ];
 
-/// Todas las pestañas, en el orden de sus ramas (ver router.dart).
+/// Módulos de la barra flotante.
+final dockModules = [for (final m in modules) if (!m.previewOnly) m];
+
+/// Todas las secciones, en el orden de sus ramas (ver router.dart).
 final allSections = [for (final m in modules) ...m.sections];
 
 AppModule moduleById(ModuleId id) => modules.firstWhere((m) => m.id == id);
 
-/// Las rutas de nutrición viven en la raíz; los demás módulos, bajo su propio prefijo.
-AppModule moduleForPath(String location) =>
-    modules.where((m) => m.path != '/' && (location == m.path || location.startsWith('${m.path}/'))).firstOrNull ?? modules.first;
+/// Módulo al que pertenece una sección.
+AppModule moduleOf(Section section) => modules.firstWhere((m) => m.sections.contains(section));
+
+/// Rutas que cambiaron de lugar: los avisos ya programados y los enlaces guardados
+/// siguen llegando a su pantalla.
+const movedRoutes = {
+  '/fuerza/progreso': '/progreso/fuerza',
+  '/fuerza/carga': '/progreso/carga',
+  '/cardio/carga': '/progreso/carga',
+  '/carga': '/progreso/carga',
+  '/actividad': '/progreso/calendario',
+};

@@ -9,6 +9,7 @@ import '../../app/cardio_providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/geo.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 import 'cardio_widgets.dart';
 import 'fueling_widgets.dart';
@@ -66,22 +67,22 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
 
     final live = switch (r.discipline) {
       Discipline.running => [
-        Metric('Distancia', formatKm(stats.distanceM)),
-        Metric('Ritmo medio', formatPace(stats.paceSPerKm)),
-        Metric('Ritmo actual', currentSpeed > 0.5 ? formatPace(1000 / currentSpeed) : '–'),
-        Metric('Desnivel +', formatMeters(stats.gainM)),
+        Metric(l10n.common.distance, formatKm(stats.distanceM)),
+        Metric(l10n.cardio.averagePace, formatPace(stats.paceSPerKm)),
+        Metric(l10n.cardio.currentPace, currentSpeed > 0.5 ? formatPace(1000 / currentSpeed) : '–'),
+        Metric(l10n.cardio.elevationShort, formatMeters(stats.gainM)),
       ],
       Discipline.cycling => [
-        Metric('Distancia', formatKm(stats.distanceM)),
-        Metric('Velocidad', formatSpeed(currentSpeed)),
-        Metric('Vel. media', formatSpeed(stats.avgSpeedMs)),
-        Metric('Desnivel +', formatMeters(stats.gainM)),
+        Metric(l10n.common.distance, formatKm(stats.distanceM)),
+        Metric(l10n.cardio.speed, formatSpeed(currentSpeed)),
+        Metric(l10n.cardio.avgSpeedShort, formatSpeed(stats.avgSpeedMs)),
+        Metric(l10n.cardio.elevationShort, formatMeters(stats.gainM)),
       ],
       Discipline.trekking => [
-        Metric('Distancia', formatKm(stats.distanceM)),
-        Metric('Desnivel +', formatMeters(stats.gainM)),
-        Metric('Altura', fix?.altitude == null ? '–' : formatMeters(fix!.altitude!)),
-        Metric('Ritmo medio', formatPace(stats.paceSPerKm)),
+        Metric(l10n.common.distance, formatKm(stats.distanceM)),
+        Metric(l10n.cardio.elevationShort, formatMeters(stats.gainM)),
+        Metric(l10n.cardio.altitude, fix?.altitude == null ? '–' : formatMeters(fix!.altitude!)),
+        Metric(l10n.cardio.averagePace, formatPace(stats.paceSPerKm)),
       ],
     };
 
@@ -94,7 +95,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
               padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
               child: Row(
                 children: [
-                  IconButton(tooltip: 'Minimizar (sigue grabando)', onPressed: () => context.canPop() ? context.pop() : context.go('/cardio'), icon: const Icon(Icons.keyboard_arrow_down)),
+                  IconButton(tooltip: l10n.cardio.minimizeRecording, onPressed: () => context.canPop() ? context.pop() : context.go('/cardio'), icon: const Icon(Icons.keyboard_arrow_down)),
                   Expanded(
                     child: Center(
                       child: DisciplinePicker(value: r.discipline, onChanged: ctrl.setDiscipline, compact: true),
@@ -102,13 +103,13 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
                   ),
                   if (r.fuel == null)
                     IconButton(
-                      tooltip: 'Activar alimentación en ruta',
+                      tooltip: l10n.cardio.turnOnFueling,
                       onPressed: () => showFuelPlanSheet(context, discipline: r.discipline, live: true),
                       icon: Icon(Icons.restaurant_outlined, size: 20, color: c.muted),
                     ),
                   Icon(Icons.gps_fixed, size: 16, color: !fresh ? c.danger : (fix.accuracy != null && fix.accuracy! <= 20 ? c.success : c.warning)),
                   const SizedBox(width: 4),
-                  Text(!fresh ? 'Sin señal' : '±${fix.accuracy?.round() ?? '?'} m', style: TextStyle(fontSize: 11, color: c.muted)),
+                  Text(!fresh ? l10n.cardio.noSignal : '±${fix.accuracy?.round() ?? '?'} m', style: TextStyle(fontSize: 11, color: c.muted)),
                 ],
               ),
             ),
@@ -123,7 +124,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
                       padding: const EdgeInsets.symmetric(vertical: 5),
                       decoration: ShapeDecoration(color: c.warning.withValues(alpha: 0.18), shape: const StadiumBorder()),
                       child: Text(
-                        'EN PAUSA',
+                        l10n.cardio.pausedCaps,
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1, color: c.warning),
                       ),
@@ -135,7 +136,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
               child: Column(
                 children: [
                   Text(
-                    'TIEMPO',
+                    l10n.cardio.timeCaps,
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1, color: c.faint),
                   ),
                   Text(
@@ -147,22 +148,28 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Row(
-                children: [
-                  for (final m in live)
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Text(
-                            m.value,
-                            maxLines: 1,
-                            style: TextStyle(fontSize: m.label == 'Distancia' ? 20 : 17, fontWeight: FontWeight.w700, color: c.fgStrong, fontFeatures: tabular),
-                          ),
-                          Text(m.label, style: TextStyle(fontSize: 11, color: c.muted)),
-                        ],
+              child: LayoutBuilder(
+                builder: (context, box) => Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  runSpacing: 4,
+                  children: [
+                    for (final (i, m) in live.indexed)
+                      SizedBox(
+                        // Con letra grande, de a dos por fila.
+                        width: box.maxWidth / (largeText(context) ? 2 : live.length),
+                        child: Column(
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              // La distancia va primero y más grande.
+                              child: Text(m.value, style: TextStyle(fontSize: i == 0 ? 20 : 17, fontWeight: FontWeight.w700, color: c.fgStrong, fontFeatures: tabular)),
+                            ),
+                            Text(m.label, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.muted)),
+                          ],
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
             if (r.fuel case final fuel?) FuelLiveBar(session: fuel, activeS: r.activeMs(now) ~/ 1000, discipline: r.discipline),
@@ -200,7 +207,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
                               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
                               onPressed: ctrl.resume,
                               icon: const Icon(Icons.play_arrow),
-                              label: const Text('Reanudar'),
+                              label: Text(l10n.cardio.resume),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -209,7 +216,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
                               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56), foregroundColor: c.fgStrong),
                               onPressed: _finish,
                               icon: const Icon(Icons.stop),
-                              label: const Text('Terminar'),
+                              label: Text(l10n.common.finish),
                             ),
                           ),
                         ],
@@ -219,7 +226,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
                         child: Semantics(
                           container: true,
                           button: true,
-                          label: 'Pausar',
+                          label: l10n.cardio.pause,
                           excludeSemantics: true,
                           child: Pressable(
                             scale: 0.9,
@@ -252,7 +259,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
-                  'Puedes bloquear el teléfono: la ruta se sigue grabando.',
+                  l10n.cardio.canLock,
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 11, color: c.faint),
                 ),

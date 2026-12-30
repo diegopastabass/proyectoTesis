@@ -22,18 +22,19 @@ import 'barcode_scanner_page.dart';
 import 'food_form_page.dart';
 import 'food_picker.dart';
 import '../../data/ai/ai_service.dart';
-
-/// Ejemplo de cómo se escribe la lista (texto gris del campo). Nunca se registra solo.
-const _placeholder = 'Arroz 100g\n1 Tomate mediano\nHuevos x3\nAtún 150g';
+import '../../l10n/l10n.dart';
 
 /// Registrar: lista en lenguaje natural → alimentos con gramos y macros.
 class LogPage extends ConsumerStatefulWidget {
-  const LogPage({super.key, this.initialDate, this.initialMeal, this.request, this.demo});
+  const LogPage({super.key, this.initialDate, this.initialMeal, this.returnTo, this.request, this.demo});
 
   final String? initialDate;
 
   /// Comida elegida al llegar desde un recordatorio; si no, se propone según la hora.
   final MealSlot? initialMeal;
+
+  /// Pantalla a la que se vuelve al guardar (desde el «+»); si no, se ve el diario.
+  final String? returnTo;
 
   /// Salto que pidió ese día y esa comida (ver `newRequest`).
   final int? request;
@@ -61,6 +62,7 @@ class _LogPageState extends ConsumerState<LogPage> {
 
   /// Salto ya atendido y si la pestaña está a la vista.
   late int? _request = widget.request;
+  late String? _returnTo = widget.returnTo;
   bool _visible = true;
 
   /// Hay algo escrito o elegido que todavía no se guarda.
@@ -76,6 +78,7 @@ class _LogPageState extends ConsumerState<LogPage> {
   void _applyRequest() {
     if (_request == widget.request) return;
     _request = widget.request;
+    _returnTo = widget.returnTo;
     if (isDateKey(widget.initialDate)) _date = widget.initialDate!;
     _meal = widget.initialMeal ?? _meal;
   }
@@ -135,11 +138,11 @@ class _LogPageState extends ConsumerState<LogPage> {
   void _addQuick(QuickFood q, ResolveContext ctx) {
     final exists = q.kind == EntryKind.food ? ctx.foods.containsKey(q.refId) : ctx.recipes.containsKey(q.refId);
     if (!exists) {
-      showToast(context, '${q.name} ya no está en el catálogo', error: true);
+      showToast(context, l10n.nutrition.notInCatalogAnymore(q.name), error: true);
       return;
     }
     HapticFeedback.selectionClick();
-    final parsed = ParsedItem(raw: '${q.name} ${plainEs(q.grams)} g', query: q.name, quantity: q.grams, unit: Unit.g);
+    final parsed = ParsedItem(raw: '${q.name} ${plainNumber(q.grams)} g', query: q.name, quantity: q.grams, unit: Unit.g);
     final candidate = Candidate(kind: q.kind, id: q.refId, name: q.name, confidence: 1);
     final item = withGrams(resolveItem(parsed, ctx, 'quick-${q.key}-${DateTime.now().microsecondsSinceEpoch}', forced: candidate), q.grams, ctx);
     setState(() => _items = [...?_items, item]);
@@ -151,15 +154,15 @@ class _LogPageState extends ConsumerState<LogPage> {
     if (m == null) return;
     final fav = ref.read(quickFoodsProvider.notifier).toggleFavorite(QuickFood(kind: m.kind, refId: m.id, name: m.name, grams: item.grams));
     HapticFeedback.selectionClick();
-    showToast(context, fav ? '${m.name} en favoritos (${plainEs(item.grams)} g)' : '${m.name} quitado de favoritos');
+    showToast(context, fav ? l10n.nutrition.favoriteWithAmount(m.name, plainNumber(item.grams)) : l10n.nutrition.unfavorited(m.name));
   }
 
   /// Agrega un alimento escaneado con su porción por defecto, para que el usuario la ajuste.
   void _addScanned(Food food, String code, ResolveContext ctx) {
-    final parsed = ParsedItem(raw: 'Código $code', query: food.name);
+    final parsed = ParsedItem(raw: l10n.nutrition.code(code), query: food.name);
     final item = resolveItem(parsed, ctx.withFood(food), 'scan-$code-${DateTime.now().millisecondsSinceEpoch}', forced: _forced(food));
     setState(() => _items = [...?_items, item.withStatus(item.assumed ? ItemStatus.review : ItemStatus.ok)]);
-    showToast(context, '${food.name}: ajusta la porción');
+    showToast(context, l10n.nutrition.adjustPortion(food.name));
   }
 
   Future<void> _scan(ResolveContext ctx) async {
@@ -182,7 +185,7 @@ class _LogPageState extends ConsumerState<LogPage> {
   }
 
   Future<void> _pick(ResolvedItem item, ResolveContext ctx) async {
-    final result = await showFoodPicker(context, matcher: ctx.matcher, ctx: ctx, title: 'Elegir alimento o receta', initialQuery: item.parsed.query);
+    final result = await showFoodPicker(context, matcher: ctx.matcher, ctx: ctx, title: l10n.nutrition.pickFoodOrRecipe, initialQuery: item.parsed.query);
     if (!mounted) return;
     switch (result) {
       case Picked(:final candidate):
@@ -220,17 +223,18 @@ class _LogPageState extends ConsumerState<LogPage> {
     final ok = await runGuarded(
       context,
       () => ref.read(nutritionActionsProvider).addEntries(_date, entries),
-      success: '${entries.length} ${entries.length == 1 ? 'alimento registrado' : 'alimentos registrados'}',
+      success: l10n.nutrition.foodsLogged(entries.length),
     );
     if (!mounted) return;
     if (!ok) {
       setState(() => _saving = false);
       return;
     }
-    context.openDiary(_date);
+    _returnTo == null ? context.openDiary(_date) : context.go(_returnTo!);
     // Guardado: la próxima vez se parte de cero.
     setState(() {
       _saving = false;
+      _returnTo = null;
       _items = null;
       _analyzed = '';
       _addedPending = false;
@@ -257,10 +261,10 @@ class _LogPageState extends ConsumerState<LogPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (widget.demo == 'escaneo') {
-          final food = ctx.foods.values.where((f) => f.name.startsWith('Atún en lata al agua')).firstOrNull ?? ctx.foods.values.first;
+          final food = ctx.foods['atun-lata-agua'] ?? ctx.foods.values.first;
           _addScanned(food, '7802900123456', ctx);
         } else {
-          _text.text = _placeholder;
+          _text.text = l10n.nutrition.listExample;
           _analyze(ctx);
         }
       });
@@ -271,28 +275,24 @@ class _LogPageState extends ConsumerState<LogPage> {
       Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
         for (final m in MealSlot.values)
           ChoiceChip(
-            avatar: Icon(mealMeta[m]!.icon, size: 16, color: m == _meal ? c.onPrimary : c.muted),
-            label: Text(mealMeta[m]!.label),
+            avatar: Icon(m.icon, size: 16, color: m == _meal ? c.onPrimary : c.muted),
+            label: Text(m.label),
             selected: m == _meal,
             onSelected: (_) => setState(() => _meal = m),
           ),
       ]),
       if (ref.watch(aiServiceProvider).mode != AiMode.off)
-        Row(children: [
+        ButtonRow(children: [
           // El día y la comida elegidos aquí viajan con el registro.
-          for (final (i, (icon, label, route)) in const [
-            (Icons.photo_camera_outlined, 'Con foto', '/ia/foto'),
-            (Icons.auto_awesome, 'Con palabras', '/ia/comida'),
-          ].indexed) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => context.push('$route?d=$_date&m=${_meal.name}'),
-                icon: Icon(icon, size: 18),
-                label: Text(label),
-              ),
+          for (final (icon, label, route) in [
+            (Icons.photo_camera_outlined, l10n.nutrition.withPhoto, '/ia/foto'),
+            (Icons.auto_awesome, l10n.nutrition.inWords, '/ia/comida'),
+          ])
+            OutlinedButton.icon(
+              onPressed: () => context.push('$route?d=$_date&m=${_meal.name}'),
+              icon: Icon(icon, size: 18),
+              label: Text(label),
             ),
-          ],
         ]),
       if (data is AsyncError) ErrorView(data.error!),
       AppCard(
@@ -314,8 +314,8 @@ class _LogPageState extends ConsumerState<LogPage> {
               scrollPadding: const EdgeInsets.only(top: 20, bottom: 200),
               style: const TextStyle(fontFamily: 'Menlo', fontSize: 14, height: 1.5),
               decoration: InputDecoration(
-                hintText: _placeholder,
-                helperText: 'Una línea por alimento',
+                hintText: l10n.nutrition.listExample,
+                helperText: l10n.nutrition.oneFoodPerLine,
                 helperStyle: TextStyle(fontSize: 11, color: c.faint),
               ),
             ),
@@ -323,7 +323,7 @@ class _LogPageState extends ConsumerState<LogPage> {
           const SizedBox(height: 4),
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             IconButton.filledTonal(
-              tooltip: 'Escanear código de barras',
+              tooltip: l10n.nutrition.scanBarcode,
               onPressed: ctx == null ? null : () => _scan(ctx),
               icon: const Icon(Icons.qr_code_scanner),
             ),
@@ -335,7 +335,7 @@ class _LogPageState extends ConsumerState<LogPage> {
                 builder: (_, _) => FilledButton.icon(
                   onPressed: ctx == null || _text.text.trim().isEmpty ? null : () => _analyze(ctx),
                   icon: const Icon(Icons.document_scanner_outlined, size: 18),
-                  label: const Text('Analizar'),
+                  label: Text(l10n.nutrition.analyze),
                 ),
               ),
             ),
@@ -349,7 +349,7 @@ class _LogPageState extends ConsumerState<LogPage> {
             if (items.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text('No se reconocieron ítems en el texto.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
+                child: Text(l10n.nutrition.nothingRecognized, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
               ),
             for (var i = 0; i < items.length; i++) ...[
               if (i > 0) const Divider(),
@@ -370,25 +370,22 @@ class _LogPageState extends ConsumerState<LogPage> {
               Container(
                 color: c.surface2.withValues(alpha: 0.5),
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      if (_addedPending) ...[
-                        Text('Sumamos lo que escribiste. Revísalo y guarda.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.3, color: c.fgStrong)),
-                        const SizedBox(height: 4),
-                      ],
-                      MacroInline(totals, fontSize: 13),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${counts[ItemStatus.ok]} ok · ${counts[ItemStatus.review]} revisar · ${counts[ItemStatus.missing]} faltan'
-                        '${counts[ItemStatus.missing]! > 0 ? ' — crea o busca los faltantes para guardar' : ''}',
-                        style: TextStyle(fontSize: 11, color: c.faint),
-                      ),
-                    ]),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(onPressed: canSave ? () => _save(ctx) : null, icon: const Icon(Icons.check), label: const Text('Guardar')),
-                ]),
+                child: SideBySide(
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (_addedPending) ...[
+                      Text(l10n.nutrition.addedWhatYouTyped, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.3, color: c.fgStrong)),
+                      const SizedBox(height: 4),
+                    ],
+                    MacroInline(totals, fontSize: 13),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.nutrition.reviewCounts(counts[ItemStatus.ok], counts[ItemStatus.review], counts[ItemStatus.missing], anyMissing: counts[ItemStatus.missing]! > 0),
+                      style: TextStyle(fontSize: 11, color: c.faint),
+                    ),
+                  ]),
+                  FilledButton.icon(onPressed: canSave ? () => _save(ctx) : null, icon: const Icon(Icons.check), label: Text(l10n.common.save)),
+                  gap: 8,
+                ),
               ),
             ],
           ]),
@@ -417,12 +414,12 @@ class _QuickAdd extends ConsumerWidget {
             onLongPress: () {
               final fav = ref.read(quickFoodsProvider.notifier).toggleFavorite(q);
               HapticFeedback.mediumImpact();
-              showToast(context, fav ? '${q.name} en favoritos' : '${q.name} quitado de favoritos');
+              showToast(context, fav ? l10n.nutrition.favorited(q.name) : l10n.nutrition.unfavorited(q.name));
             },
             child: ActionChip(
               avatar: Icon(favorite ? Icons.star_rounded : (q.kind == EntryKind.recipe ? Icons.menu_book_outlined : Icons.history), size: 16, color: favorite ? c.warning : c.muted),
-              label: Text('${q.name} · ${plainEs(q.grams)} g', overflow: TextOverflow.ellipsis),
-              tooltip: 'Agregar ${q.name}, ${plainEs(q.grams)} g. Mantén presionado para ${favorite ? 'quitar de' : 'agregar a'} favoritos',
+              label: Text('${q.name} · ${plainNumber(q.grams)} g', overflow: TextOverflow.ellipsis),
+              tooltip: l10n.nutrition.quickLabel(q.name, plainNumber(q.grams), favorite: favorite),
               onPressed: () => onAdd(q),
             ),
           ),
@@ -440,11 +437,11 @@ class _QuickAdd extends ConsumerWidget {
     return AppCard(
       padding: const EdgeInsets.all(12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (quick.favorites.isNotEmpty) row('Favoritos', quick.favorites, favorite: true),
+        if (quick.favorites.isNotEmpty) row(l10n.nutrition.favorites, quick.favorites, favorite: true),
         if (quick.favorites.isNotEmpty && recent.isNotEmpty) const SizedBox(height: 10),
-        if (recent.isNotEmpty) row('Recientes', recent, favorite: false),
+        if (recent.isNotEmpty) row(l10n.nutrition.recent, recent, favorite: false),
         const SizedBox(height: 6),
-        Text('Toca para agregar con la última cantidad · mantén presionado para marcar favorito', style: TextStyle(fontSize: 11, color: c.faint)),
+        Text(l10n.nutrition.quickHint, style: TextStyle(fontSize: 11, color: c.faint)),
       ]),
     );
   }
@@ -477,9 +474,9 @@ class _ItemRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final (icon, color, label) = switch (item.status) {
-      ItemStatus.ok => (Icons.check_circle_outline, c.success, 'Reconocido'),
-      ItemStatus.review => (Icons.error_outline, c.warning, 'Revisar coincidencia o cantidad'),
-      ItemStatus.missing => (Icons.help_outline, c.danger, 'No está en el catálogo'),
+      ItemStatus.ok => (Icons.check_circle_outline, c.success, l10n.nutrition.recognized),
+      ItemStatus.review => (Icons.error_outline, c.warning, l10n.nutrition.checkMatch),
+      ItemStatus.missing => (Icons.help_outline, c.danger, l10n.nutrition.notInCatalog),
     };
     final match = item.match;
 
@@ -490,7 +487,7 @@ class _ItemRow extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(item.parsed.raw, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Menlo', fontSize: 11, color: c.faint)),
+            ShortText(item.parsed.raw, style: TextStyle(fontFamily: 'Menlo', fontSize: 11, color: c.faint)),
             if (match != null) ...[
               InkWell(
                 onTap: onPick,
@@ -498,7 +495,7 @@ class _ItemRow extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(children: [
                     if (match.kind == EntryKind.recipe) ...[Icon(Icons.menu_book_outlined, size: 14, color: c.primary), const SizedBox(width: 4)],
-                    Flexible(child: Text(match.name, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.fg))),
+                    Flexible(child: ShortText(match.name, style: TextStyle(fontSize: 14, color: c.fg))),
                     const SizedBox(width: 6),
                     Text('${(match.confidence * 100).round()}%', style: TextStyle(fontSize: 10, color: c.faint)),
                     Icon(Icons.unfold_more, size: 14, color: c.faint),
@@ -513,19 +510,19 @@ class _ItemRow extends StatelessWidget {
               ]),
             ] else
               Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text('"${item.parsed.query}" no está en el catálogo', style: TextStyle(fontSize: 13, color: c.fg)),
-                TextButton.icon(onPressed: onPick, icon: const Icon(Icons.search, size: 16), label: const Text('Buscar')),
-                TextButton.icon(onPressed: onCreate, icon: const Icon(Icons.add, size: 16), label: const Text('Crear')),
+                Text(l10n.nutrition.queryNotInCatalog(item.parsed.query), style: TextStyle(fontSize: 13, color: c.fg)),
+                TextButton.icon(onPressed: onPick, icon: const Icon(Icons.search, size: 16), label: Text(l10n.nutrition.search)),
+                TextButton.icon(onPressed: onCreate, icon: const Icon(Icons.add, size: 16), label: Text(l10n.nutrition.create)),
               ]),
           ]),
         ),
         if (match != null && onFavorite != null)
           IconButton(
-            tooltip: favorite ? 'Quitar de favoritos' : 'Agregar a favoritos',
+            tooltip: favorite ? l10n.nutrition.removeFavorite : l10n.nutrition.addFavorite,
             onPressed: onFavorite,
             icon: Icon(favorite ? Icons.star_rounded : Icons.star_outline_rounded, size: 20, color: favorite ? c.warning : c.muted),
           ),
-        IconButton(tooltip: 'Quitar de la lista', onPressed: onRemove, icon: Icon(Icons.close, size: 18, color: c.muted)),
+        IconButton(tooltip: l10n.nutrition.removeFromList, onPressed: onRemove, icon: Icon(Icons.close, size: 18, color: c.muted)),
       ]),
     );
   }
@@ -543,7 +540,7 @@ class _GramsInput extends StatefulWidget {
 }
 
 class _GramsInputState extends State<_GramsInput> {
-  late final _controller = TextEditingController(text: plainEs(widget.grams));
+  late final _controller = TextEditingController(text: plainNumber(widget.grams));
   final _focus = FocusNode();
 
   @override
@@ -557,7 +554,7 @@ class _GramsInputState extends State<_GramsInput> {
   @override
   void didUpdateWidget(_GramsInput old) {
     super.didUpdateWidget(old);
-    if (old.grams != widget.grams && !_focus.hasFocus) _controller.text = plainEs(widget.grams);
+    if (old.grams != widget.grams && !_focus.hasFocus) _controller.text = plainNumber(widget.grams);
   }
 
   @override
@@ -572,7 +569,7 @@ class _GramsInputState extends State<_GramsInput> {
     if (g != null && g >= 0 && g != widget.grams) {
       widget.onCommit(g);
     } else {
-      _controller.text = plainEs(widget.grams);
+      _controller.text = plainNumber(widget.grams);
     }
   }
 

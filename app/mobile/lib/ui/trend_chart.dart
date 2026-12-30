@@ -6,6 +6,7 @@ import '../app/theme.dart';
 import '../core/common/date.dart';
 import '../core/common/numbers.dart';
 import '../core/common/trend.dart';
+import '../l10n/l10n.dart';
 import 'format.dart';
 
 class TrendPoint<T> {
@@ -49,7 +50,7 @@ class TrendChart<T> extends StatefulWidget {
     this.axisFormat,
     this.reference,
     this.minPad = 0.5,
-    this.compareLabel = 'vs. registro anterior',
+    this.compareLabel,
     this.detail,
     this.onSelect,
     this.showTrend = true,
@@ -64,7 +65,7 @@ class TrendChart<T> extends StatefulWidget {
   final String Function(num)? axisFormat;
   final ChartReference? reference;
   final double minPad;
-  final String compareLabel;
+  final String? compareLabel;
   final String? Function(T data)? detail;
   final void Function(T data)? onSelect;
 
@@ -172,7 +173,7 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
     final change = t.slope * (monthly ? 30 : 7);
     final shown = widget.format(change.abs());
     final sign = shown == widget.format(0) ? '' : (change > 0 ? '+' : '−');
-    return 'Tendencia: $sign$shown ${widget.unit} por ${monthly ? 'mes' : 'semana'}';
+    return l10n.common.trend(sign, shown, widget.unit, monthly: monthly);
   }
 
   int _nearest(_Geometry g, double x) {
@@ -190,7 +191,7 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
     if (data.isEmpty) return const SizedBox(height: _height);
     final trendText = _trendText(_trend());
     final summary =
-        'Gráfica de ${widget.label}: ${data.length} registros, de ${widget.format(data.first.value)} ${widget.unit} a ${widget.format(data.last.value)} ${widget.unit}.'
+        '${l10n.common.chart(widget.label, data.length, '${widget.format(data.first.value)} ${widget.unit}', '${widget.format(data.last.value)} ${widget.unit}')}'
         '${trendText == null ? '' : ' $trendText.'}';
 
     return LayoutBuilder(builder: (context, box) {
@@ -275,9 +276,9 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: const [FontFeature.tabularFigures()])),
             if (extra != null) Text(extra, style: TextStyle(fontSize: 11, color: c.muted)),
             if (delta != null && delta != 0)
-              Text('${delta > 0 ? '+' : '−'}${widget.format(delta.abs())} ${widget.unit} ${widget.compareLabel}',
+              Text('${delta > 0 ? '+' : '−'}${widget.format(delta.abs())} ${widget.unit} ${widget.compareLabel ?? l10n.common.vsPrevious}',
                   style: TextStyle(fontSize: 11, color: c.muted)),
-            if (widget.onSelect != null) Text('Toca de nuevo para abrir', style: TextStyle(fontSize: 10, color: c.faint)),
+            if (widget.onSelect != null) Text(l10n.common.tapToOpen, style: TextStyle(fontSize: 10, color: c.faint)),
           ]),
         ),
       ),

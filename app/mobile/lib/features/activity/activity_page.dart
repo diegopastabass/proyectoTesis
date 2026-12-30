@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/cardio_providers.dart';
-import '../../app/sim_providers.dart';
-import '../../app/modules.dart';
 import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
@@ -13,19 +11,13 @@ import '../../core/activity/streak.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/common/date.dart';
 import '../../core/nutrition/models.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
-import '../../ui/sim_widgets.dart';
 import '../cardio/cardio_widgets.dart';
 
-const _weekDays = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const _weekDayNames = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-
 /// "sábado y domingo", "lunes, miércoles y viernes".
-String _restDaysLabel(Set<int> days) {
-  final names = [for (final d in days.toList()..sort()) _weekDayNames[d - 1]];
-  return names.length <= 1 ? names.join() : '${names.take(names.length - 1).join(', ')} y ${names.last}';
-}
+String _restDaysLabel(Set<int> days) => l10n.format.list([for (final d in days.toList()..sort()) l10n.format.weekdays[d - 1]]);
 
 /// Elegir los días de descanso de la racha. null si se cierra sin guardar.
 Future<Set<int>?> _pickRestDays(BuildContext context, Set<int> current) {
@@ -40,11 +32,10 @@ Future<Set<int>?> _pickRestDays(BuildContext context, Set<int> current) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Días de descanso', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: c.fgStrong)),
+          Text(l10n.activity.restDays, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: c.fgStrong)),
           const SizedBox(height: 6),
           Text(
-            'Esos días no necesitas registrar nada: la racha sigue sin sumar ni gastar el protector, y no llegan recordatorios '
-            'de comidas ni de racha. Si igual registras algo, el día suma. Hasta $maxStreakRestDays por semana.',
+            l10n.activity.restDaysHint(maxStreakRestDays),
             style: TextStyle(fontSize: 12, color: c.muted, height: 1.35),
           ),
           const SizedBox(height: 14),
@@ -54,12 +45,12 @@ Future<Set<int>?> _pickRestDays(BuildContext context, Set<int> current) {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: Semantics(
-                    label: _weekDayNames[d - 1],
+                    label: l10n.format.weekdays[d - 1],
                     selected: selected.contains(d),
                     button: true,
                     excludeSemantics: true,
                     child: ChoiceChip(
-                      label: SizedBox(width: double.infinity, child: Text(_weekDays[d - 1], textAlign: TextAlign.center)),
+                      label: SizedBox(width: double.infinity, child: Text(l10n.format.weekdayInitials[d - 1], textAlign: TextAlign.center)),
                       labelPadding: EdgeInsets.zero,
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       showCheckmark: false,
@@ -73,19 +64,12 @@ Future<Set<int>?> _pickRestDays(BuildContext context, Set<int> current) {
               ),
           ]),
           const SizedBox(height: 16),
-          FilledButton(onPressed: () => Navigator.pop(context, selected), child: const Text('Guardar')),
+          FilledButton(onPressed: () => Navigator.pop(context, selected), child: Text(l10n.common.save)),
         ]),
       );
     }),
   );
 }
-
-const _kindLabels = {ActivityKind.nutrition: 'Nutrición', ActivityKind.strength: 'Fuerza', ActivityKind.cardio: 'Cardio'};
-
-const _kindModules = {ActivityKind.nutrition: ModuleId.nutricion, ActivityKind.strength: ModuleId.fuerza, ActivityKind.cardio: ModuleId.cardio};
-
-/// Módulos que ya registran actividad (cardio aparece cuando su módulo esté listo).
-List<ActivityKind> get _readyKinds => [for (final k in ActivityKind.values) if (moduleById(_kindModules[k]!).ready) k];
 
 Color kindColor(AppColors c, ActivityKind k) => switch (k) {
       ActivityKind.nutrition => c.kcal,
@@ -115,15 +99,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final activity = ref.watch(activityProvider);
     final streak = ref.watch(streakProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Actividad')),
-      body: AsyncView(
+    return AsyncView(
         combineAsync([activity, streak], () => (activity.requireValue, streak.requireValue)),
         builder: (data) {
           final (days, s) = data;
           return PageBody(children: [
-            if (ref.watch(previewEnabledProvider))
-              EntryCard(icon: Icons.show_chart, title: 'Carga en el tiempo', subtitle: 'Cómo ha cambiado tu carga de entrenamiento', onTap: () => context.push('/carga')),
             _StreakCard(
               streak: s,
               restDays: ref.watch(streakRestDaysProvider).value ?? const {},
@@ -136,14 +116,14 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                 child: Row(children: [
                   Icon(Icons.notifications_none, color: context.colors.primary),
                   const SizedBox(width: 12),
-                  Expanded(child: Text('Activa recordatorios para no olvidar registrar y entrenar.', style: TextStyle(fontSize: 13, color: context.colors.fg))),
+                  Expanded(child: Text(l10n.activity.remindersPrompt, style: TextStyle(fontSize: 13, color: context.colors.fg))),
                   Icon(Icons.chevron_right, color: context.colors.faint),
                 ]),
               ),
             ChoicePills<ActivityKind?>(
-              options: [null, ..._readyKinds],
+              options: const [null, ...ActivityKind.values],
               selected: _filter,
-              label: (k) => k == null ? 'Todo' : _kindLabels[k]!,
+              label: (k) => k == null ? l10n.common.everything : l10n.activity.kind(k),
               onSelected: (k) => setState(() => _filter = k),
             ),
             _MonthCard(
@@ -161,8 +141,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             _Legend(filter: _filter),
           ]);
         },
-      ),
-    );
+      );
   }
 
   void _showDay(String date, DayActivity? day) {
@@ -183,11 +162,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             if (day != null && day.late)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text('Registrado después del día siguiente: no suma a la racha.', style: TextStyle(fontSize: 12, color: c.muted)),
+                child: Text(l10n.activity.loggedLate, style: TextStyle(fontSize: 12, color: c.muted)),
               ),
             ListTile(
               leading: Icon(Icons.restaurant, color: kindColor(c, ActivityKind.nutrition)),
-              title: Text(day?.has(ActivityKind.nutrition) ?? false ? '${day!.entries} ${day.entries == 1 ? 'registro' : 'registros'}' : 'Sin comidas registradas'),
+              title: Text(day?.has(ActivityKind.nutrition) ?? false ? l10n.activity.entries(day!.entries, day.entries) : l10n.activity.noMeals),
               subtitle: day?.has(ActivityKind.nutrition) ?? false ? Text('${formatMacro(MacroKey.kcal, day!.kcal)} kcal') : null,
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
@@ -208,7 +187,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             if (workouts.isEmpty)
               ListTile(
                 leading: Icon(Icons.fitness_center, color: c.faint),
-                title: Text('Sin entrenamientos', style: TextStyle(color: c.muted)),
+                title: Text(l10n.activity.noWorkouts, style: TextStyle(color: c.muted)),
               ),
             for (final a in routes)
               ListTile(
@@ -245,12 +224,12 @@ class _StreakCard extends StatelessWidget {
     final previous = s.current == 0 ? 0 : [0, 5, 7, 10, for (var m = 30; m < next; m += 30) m].lastWhere((m) => m <= s.current);
     final shieldUsed = s.protectorUsedInWeek(today);
     final message = s.current == 0
-        ? 'Registra una comida o un entrenamiento para empezar tu racha.'
+        ? l10n.activity.startStreak
         : s.restToday && !s.activeToday
-            ? 'Hoy es tu día de descanso: la racha sigue aunque no registres nada.'
+            ? l10n.activity.restToday
             : s.activeToday
-            ? 'Hoy ya sumaste. Faltan ${next - s.current} ${next - s.current == 1 ? 'día' : 'días'} para ${streakMilestoneTitle(next).replaceAll(RegExp('[¡!]'), '').toLowerCase()}.'
-            : 'Registra algo hoy para llegar a ${s.current + 1} ${s.current + 1 == 1 ? 'día' : 'días'}.';
+            ? l10n.activity.countedToday(next - s.current, streakMilestoneTitle(next).replaceAll(RegExp('[¡!]'), '').toLowerCase())
+            : l10n.activity.logToReach(s.current + 1);
 
     return AppCard(
       padding: const EdgeInsets.all(16),
@@ -260,9 +239,9 @@ class _StreakCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${s.current} ${s.current == 1 ? 'día' : 'días'} seguidos',
+              Text(l10n.activity.daysStreak(s.current),
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: c.fgStrong, fontFeatures: tabular)),
-              Text('Mejor racha: ${s.best} ${s.best == 1 ? 'día' : 'días'}', style: TextStyle(fontSize: 12, color: c.muted)),
+              Text(l10n.activity.bestStreak(s.best), style: TextStyle(fontSize: 12, color: c.muted)),
             ]),
           ),
         ]),
@@ -274,7 +253,7 @@ class _StreakCard extends StatelessWidget {
             minHeight: 6,
             backgroundColor: c.bgHard,
             color: c.warning,
-            semanticsLabel: 'Avance hacia el próximo hito',
+            semanticsLabel: l10n.activity.toNextMilestone,
           ),
         ),
         const SizedBox(height: 8),
@@ -286,8 +265,8 @@ class _StreakCard extends StatelessWidget {
           Expanded(
             child: Text(
               shieldUsed
-                  ? 'Ya usaste el protector de esta semana: una falta más corta la racha.'
-                  : 'Protector disponible: si un día de esta semana no registras nada, la racha no se corta.',
+                  ? l10n.activity.shieldUsed
+                  : l10n.activity.shieldReady,
               style: TextStyle(fontSize: 12, color: c.muted, height: 1.4),
             ),
           ),
@@ -306,11 +285,11 @@ class _StreakCard extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  restDays.isEmpty ? 'Sin días de descanso' : 'Días de descanso: ${_restDaysLabel(restDays)}',
+                  restDays.isEmpty ? l10n.activity.noRestDays : l10n.activity.restDaysList(_restDaysLabel(restDays)),
                   style: TextStyle(fontSize: 12, color: c.muted, height: 1.4),
                 ),
               ),
-              Text('Cambiar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.primary)),
+              Text(l10n.common.change, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.primary)),
             ]),
           ),
         ),
@@ -354,23 +333,23 @@ class _MonthCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          IconButton(onPressed: () => onMonth(addMonths(month, -1)), icon: const Icon(Icons.chevron_left), tooltip: 'Mes anterior'),
+          IconButton(onPressed: () => onMonth(addMonths(month, -1)), icon: const Icon(Icons.chevron_left), tooltip: l10n.activity.previousMonth),
           Expanded(
             child: Column(children: [
               Text(capitalize(monthYear(month)), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
-              Text('$marked ${marked == 1 ? 'día' : 'días'} ${filter == null ? 'con registro' : 'de ${_kindLabels[filter]!.toLowerCase()}'}',
+              Text(l10n.activity.markedDays(marked, filter),
                   style: TextStyle(fontSize: 12, color: c.muted)),
             ]),
           ),
           IconButton(
             onPressed: isCurrent ? null : () => onMonth(addMonths(month, 1)),
             icon: const Icon(Icons.chevron_right),
-            tooltip: 'Mes siguiente',
+            tooltip: l10n.activity.nextMonth,
           ),
         ]),
         const SizedBox(height: 8),
         Row(children: [
-          for (final d in _weekDays)
+          for (final d in l10n.format.weekdayInitials)
             Expanded(child: Text(d, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: c.faint))),
         ]),
         const SizedBox(height: 4),
@@ -449,10 +428,10 @@ class _DayCell extends StatelessWidget {
     final number = fromDateKey(date).day;
     final label = [
       longDate(date),
-      if (marked) 'con registro',
-      if (late) 'registrado tarde',
-      if (shield) 'protegido',
-      if (rest && !marked) 'día de descanso',
+      if (marked) l10n.activity.withLog,
+      if (late) l10n.activity.lateLog,
+      if (shield) l10n.activity.shielded,
+      if (rest && !marked) l10n.activity.restDay,
     ].join(', ');
 
     return Semantics(
@@ -527,18 +506,16 @@ class _Legend extends StatelessWidget {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(spacing: 14, runSpacing: 6, children: [
-        item(dot(c.success, 12), filter == null ? 'Suma a la racha' : 'Con registro'),
+        item(dot(c.success, 12), filter == null ? l10n.activity.countsForStreak : l10n.activity.hasLog),
         if (filter == null) ...[
-          item(dot(c.success.withValues(alpha: 0.25), 12), 'Registrado tarde'),
-          item(Icon(Icons.shield, size: 12, color: c.primary), 'Protector'),
-          for (final k in _readyKinds) item(dot(kindColor(c, k)), _kindLabels[k]!),
+          item(dot(c.success.withValues(alpha: 0.25), 12), l10n.activity.lateLogTitle),
+          item(Icon(Icons.shield, size: 12, color: c.primary), l10n.activity.shield),
+          for (final k in ActivityKind.values) item(dot(kindColor(c, k)), l10n.activity.kind(k)),
         ],
       ]),
       const SizedBox(height: 10),
       Text(
-        'Un día suma a la racha si registras una comida, un entrenamiento o una ruta. Puedes completar el día anterior: '
-        'lo que anotes hoy sobre ayer también cuenta. Cada semana (lunes a domingo) tienes un protector: '
-        'una falta no corta la racha, aunque ese día no suma.',
+        l10n.activity.streakHelp,
         style: TextStyle(fontSize: 11, color: c.faint, height: 1.5),
       ),
     ]);

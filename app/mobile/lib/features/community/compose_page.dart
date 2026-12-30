@@ -9,6 +9,7 @@ import '../../core/nutrition/models.dart';
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
 import '../../data/simulated/sim_data.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
@@ -16,14 +17,15 @@ import '../../ui/widgets.dart';
 const _maxPhotos = 4;
 
 enum _Visibility {
-  everyone('Todos', Icons.public),
-  followers('Seguidores', Icons.group_outlined),
-  private('Solo yo', Icons.lock_outline);
+  everyone(Icons.public),
+  followers(Icons.group_outlined),
+  private(Icons.lock_outline);
 
-  const _Visibility(this.label, this.icon);
+  const _Visibility(this.icon);
 
-  final String label;
   final IconData icon;
+
+  String get label => l10n.community.visibility(name);
 }
 
 /// CU-09: publicar una sesión, ruta o comida ya registrada.
@@ -47,7 +49,7 @@ class _ComposePostPageState extends ConsumerState<ComposePostPage> {
     'receta' => SimPostKind.recipe,
     _ => SimPostKind.workout,
   };
-  late final _text = TextEditingController(text: widget.example ? 'Buena sesión antes del fin de semana. ¡Se sintió liviano!' : '');
+  late final _text = TextEditingController(text: widget.example ? l10n.community.postExample : '');
   late int _photos = widget.example && _kind != SimPostKind.route ? 2 : 0;
   late bool _declared = widget.example;
   _Visibility _visibility = _Visibility.followers;
@@ -60,7 +62,7 @@ class _ComposePostPageState extends ConsumerState<ComposePostPage> {
 
   void _addPhoto() {
     if (_photos >= _maxPhotos) {
-      showToast(context, 'Puedes agregar hasta $_maxPhotos fotos.', error: true);
+      showToast(context, l10n.community.upToPhotos(_maxPhotos), error: true);
       return;
     }
     setState(() => _photos++);
@@ -75,21 +77,21 @@ class _ComposePostPageState extends ConsumerState<ComposePostPage> {
           kind: _kind,
           title: title,
           text: _text.text.trim(),
-          when: 'Ahora · ${_visibility.label}',
+          when: l10n.community.nowVisibility(_visibility.label),
           photos: _photos,
           routeSeed: _kind == SimPostKind.route ? 2 : null,
           // Una receta lleva sus ingredientes y lo que aporta cada porción.
-          ingredients: [if (recipe != null) for (final i in recipe.ingredients) SimIngredient(names[i.foodId] ?? 'Alimento', i.grams)],
+          ingredients: [if (recipe != null) for (final i in recipe.ingredients) SimIngredient(names[i.foodId] ?? l10n.community.food, i.grams)],
           macros: recipe == null ? null : SimMacros(recipe.perServing.kcal, recipe.perServing.protein, recipe.perServing.carbs, recipe.perServing.fat),
           stats: recipe == null
               ? const []
               : [
-                  SimStat('Calorías', '${recipe.perServing.kcal.round()} kcal'),
-                  SimStat('Proteína', '${recipe.perServing.protein.round()} g'),
-                  SimStat('Porciones', plainEs(recipe.servings)),
+                  SimStat(l10n.common.calories, '${recipe.perServing.kcal.round()} kcal'),
+                  SimStat(l10n.common.protein, '${recipe.perServing.protein.round()} g'),
+                  SimStat(l10n.common.servings, plainNumber(recipe.servings)),
                 ],
         ));
-    showToast(context, 'Publicación compartida');
+    showToast(context, l10n.community.postShared);
     context.go('/comunidad');
   }
 
@@ -101,27 +103,27 @@ class _ComposePostPageState extends ConsumerState<ComposePostPage> {
     final recipes = ref.watch(recipesProvider).value ?? const <Recipe>[];
     final (recordTitle, recordDetail) = switch (_kind) {
       SimPostKind.recipe => recipes.isEmpty
-          ? ('Aún no tienes recetas', 'Crea una en Nutrición › Recetas')
-          : (recipes.first.name, '${plainEs(recipes.first.servings)} ${recipes.first.servings == 1 ? 'porción' : 'porciones'} · ${recipes.first.ingredients.length} ingredientes'),
-      SimPostKind.route => routes.isEmpty ? ('Sin rutas registradas', '') : (routes.first.title, capitalize(weekdayDate(routes.first.date))),
-      SimPostKind.meal => ('Almuerzo de hoy', 'Pechuga de pollo y arroz'),
-      _ => workouts.isEmpty ? ('Sin sesiones registradas', '') : (workouts.first.name, capitalize(weekdayDate(workouts.first.date))),
+          ? (l10n.community.noRecipes, l10n.community.createRecipe)
+          : (recipes.first.name, l10n.community.recipeSummary(plainNumber(recipes.first.servings), recipes.first.ingredients.length, recipes.first.servings)),
+      SimPostKind.route => routes.isEmpty ? (l10n.community.noRoutes, '') : (routes.first.title, capitalize(weekdayDate(routes.first.date))),
+      SimPostKind.meal => (l10n.community.todaysLunch, l10n.community.chickenAndRice),
+      _ => workouts.isEmpty ? (l10n.community.noSessions, '') : (workouts.first.name, capitalize(weekdayDate(workouts.first.date))),
     };
     final canPublish = _text.text.trim().isNotEmpty && (_photos == 0 || _declared) && (_kind != SimPostKind.recipe || recipes.isNotEmpty);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Nueva publicación')),
+      appBar: AppBar(title: BarTitle(l10n.community.newPost)),
       bottomNavigationBar: BottomActions(children: [
-        FilledButton(onPressed: canPublish ? () => _publish(recordTitle, recipe: _kind == SimPostKind.recipe ? recipes.first : null) : null, child: const Text('Publicar')),
+        FilledButton(onPressed: canPublish ? () => _publish(recordTitle, recipe: _kind == SimPostKind.recipe ? recipes.first : null) : null, child: Text(l10n.community.post)),
       ]),
       body: PageBody(children: [
         AppSegmented<SimPostKind>(
           value: _kind,
-          segments: const {
-            SimPostKind.workout: Text('Sesión'),
-            SimPostKind.route: Text('Ruta'),
-            SimPostKind.meal: Text('Comida'),
-            SimPostKind.recipe: Text('Receta'),
+          segments: {
+            SimPostKind.workout: Text(l10n.community.session),
+            SimPostKind.route: Text(l10n.community.route),
+            SimPostKind.meal: Text(l10n.community.meal),
+            SimPostKind.recipe: Text(l10n.community.recipe),
           },
           onChanged: (k) => setState(() => _kind = k),
         ),
@@ -141,26 +143,26 @@ class _ComposePostPageState extends ConsumerState<ComposePostPage> {
                 Text(recordDetail, style: TextStyle(fontSize: 12, color: c.muted)),
               ]),
             ),
-            TextButton(onPressed: () {}, child: const Text('Cambiar')),
+            TextButton(onPressed: () {}, child: Text(l10n.common.change)),
           ]),
         ),
         if (_kind == SimPostKind.route) ...[
           const SimRoutePreview(seed: 2, height: 150),
-          InfoNote(icon: Icons.shield_outlined, text: 'Ocultamos el inicio y el final del recorrido para que nadie sepa dónde vives.', color: c.fiber),
+          InfoNote(icon: Icons.shield_outlined, text: l10n.community.routeEndsHidden, color: c.fiber),
         ],
         TextField(
           controller: _text,
           onChanged: (_) => setState(() {}),
           minLines: 3,
           maxLines: 6,
-          decoration: const InputDecoration(hintText: 'Cuéntales cómo te fue…'),
+          decoration: InputDecoration(hintText: l10n.community.tellThem),
         ),
         AppCard(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: Text('Fotos', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong))),
-              Text('$_photos de $_maxPhotos', style: TextStyle(fontSize: 12, color: c.muted, fontFeatures: tabular)),
+              Expanded(child: Text(l10n.community.photos, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong))),
+              Text(l10n.community.nOfMax(_photos, _maxPhotos), style: TextStyle(fontSize: 12, color: c.muted, fontFeatures: tabular)),
             ]),
             const SizedBox(height: 10),
             Row(children: [
@@ -190,13 +192,13 @@ class _ComposePostPageState extends ConsumerState<ComposePostPage> {
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 dense: true,
-                title: Text('Son mías o tengo permiso para publicarlas.', style: TextStyle(fontSize: 13, color: c.fg)),
+                title: Text(l10n.community.photosAreMine, style: TextStyle(fontSize: 13, color: c.fg)),
               ),
-              Text('Las comprimimos y les borramos la ubicación antes de subirlas.', style: TextStyle(fontSize: 11, color: c.faint)),
+              Text(l10n.community.photosHint, style: TextStyle(fontSize: 11, color: c.faint)),
             ],
           ]),
         ),
-        Text('¿Quién la puede ver?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+        Text(l10n.community.whoCanSee, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
         AppSegmented<_Visibility>(
           value: _visibility,
           segments: {

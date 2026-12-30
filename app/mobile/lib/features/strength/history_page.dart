@@ -14,20 +14,21 @@ import '../../core/common/units.dart';
 import '../../core/strength/export_csv.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/stats.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 
 /// Comparte el historial como CSV (una fila por serie) para abrirlo en una planilla.
 Future<void> exportWorkoutsCsv(BuildContext context, List<Workout> workouts) async {
   if (kIsWeb) {
-    showToast(context, 'Exportar funciona en el iPhone.');
+    showToast(context, l10n.strength.exportOnIphone);
     return;
   }
   // El iPad necesita saber desde dónde abrir el menú para compartir.
   final box = context.findRenderObject() as RenderBox?;
   final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
   await runGuarded(context, () async {
-    final file = File('${(await getTemporaryDirectory()).path}/entrenamientos-${todayKey()}.csv');
+    final file = File('${(await getTemporaryDirectory()).path}/${l10n.strength.csvFile}-${todayKey()}.csv');
     await file.writeAsString(workoutsCsv(workouts), flush: true);
     await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'text/csv')], sharePositionOrigin: origin));
   });
@@ -52,17 +53,17 @@ class HistoryPage extends ConsumerWidget {
       ];
       return PageBody(rowCount: rows.length, rowBuilder: (_, i) => rows[i], children: [
         SectionTitle(
-          'Historial',
+          l10n.nav.history,
           trailing: workouts.isEmpty
               ? null
-              : TextButton.icon(onPressed: () => exportWorkoutsCsv(context, workouts), icon: const Icon(Icons.ios_share, size: 18), label: const Text('Exportar')),
+              : TextButton.icon(onPressed: () => exportWorkoutsCsv(context, workouts), icon: const Icon(Icons.ios_share, size: 18), label: Text(l10n.strength.export)),
         ),
         if (workouts.isEmpty)
-          const AppCard(
+          AppCard(
             child: EmptyState(
               icon: Icons.history,
-              title: 'Aún no terminas ningún entrenamiento',
-              message: 'Cuando termines uno, aparecerá aquí con su volumen total y tus avances.',
+              title: l10n.strength.noWorkoutsYet,
+              message: l10n.strength.noWorkoutsHint,
             ),
           ),
       ]);
@@ -82,7 +83,7 @@ class _MonthTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(left: 4, top: 16, bottom: 6),
         child: Text(
-          '${capitalize(monthYear('$month-01'))} · $count ${count == 1 ? 'entrenamiento' : 'entrenamientos'}',
+          l10n.strength.monthWorkouts(capitalize(monthYear('$month-01')), count),
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: context.colors.muted),
         ),
       );
@@ -111,8 +112,8 @@ class _WorkoutRow extends StatelessWidget {
           SizedBox(width: 52, child: Text(weekdayDay(w.date), style: TextStyle(fontSize: 12, color: c.muted))),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(w.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.fg)),
-              Text('${t.exercises} ejercicios · ${t.sets} series · ${formatDuration(t.durationMin)}', style: TextStyle(fontSize: 12, color: c.faint)),
+              ShortText(w.name, style: TextStyle(fontSize: 14, color: c.fg)),
+              Text(l10n.strength.workoutSummary(t.exercises, t.sets, formatDuration(t.durationMin)), style: TextStyle(fontSize: 12, color: c.faint)),
             ]),
           ),
           const SizedBox(width: 8),

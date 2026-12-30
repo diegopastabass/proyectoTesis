@@ -97,20 +97,20 @@ struct MetricValue {
 
   static func of(_ m: SummaryMetric, _ s: HomeSummary, now: Date = Date()) -> MetricValue {
     switch m {
-    case .protein: return MetricValue(title: "Proteína", icon: "fork.knife", value: s.protein, goal: s.proteinMin, unit: "g")
-    case .carbs: return MetricValue(title: "Carbos", icon: "leaf.fill", value: s.carbs ?? 0, goal: s.carbsMin ?? 0, unit: "g")
-    case .fat: return MetricValue(title: "Grasa", icon: "drop.triangle.fill", value: s.fat ?? 0, goal: s.fatMax ?? 0, unit: "g")
-    case .fiber: return MetricValue(title: "Fibra", icon: "carrot.fill", value: s.fiber ?? 0, goal: s.fiberMin ?? 0, unit: "g")
-    case .water: return MetricValue(title: "Agua", icon: "drop.fill", value: s.waterMl, goal: s.waterGoalMl, unit: "ml")
+    case .protein: return MetricValue(title: appText("Proteína"), icon: "fork.knife", value: s.protein, goal: s.proteinMin, unit: "g")
+    case .carbs: return MetricValue(title: appText("Carbos"), icon: "leaf.fill", value: s.carbs ?? 0, goal: s.carbsMin ?? 0, unit: "g")
+    case .fat: return MetricValue(title: appText("Grasa"), icon: "drop.triangle.fill", value: s.fat ?? 0, goal: s.fatMax ?? 0, unit: "g")
+    case .fiber: return MetricValue(title: appText("Fibra"), icon: "carrot.fill", value: s.fiber ?? 0, goal: s.fiberMin ?? 0, unit: "g")
+    case .water: return MetricValue(title: appText("Agua"), icon: "drop.fill", value: s.waterMl, goal: s.waterGoalMl, unit: "ml")
     case .steps:
       var note: String?
       if s.steps == nil {
-        note = "abre la app"
+        note = appText("abre la app")
       } else if let at = s.updatedAt {
         let hours = Int(now.timeIntervalSince1970 - Double(at) / 1000) / 3600
-        if hours >= 1 { note = "hace \(hours) h" }
+        if hours >= 1 { note = appText("hace %d h", hours) }
       }
-      return MetricValue(title: "Pasos", icon: "figure.walk", value: s.steps ?? 0, goal: s.stepsGoal ?? 0, unit: "", note: note)
+      return MetricValue(title: appText("Pasos"), icon: "figure.walk", value: s.steps ?? 0, goal: s.stepsGoal ?? 0, unit: "", note: note)
     }
   }
 }
@@ -130,7 +130,7 @@ struct HomeSummaryView: View {
     } else {
       VStack(spacing: 6) {
         Image(systemName: "figure.strengthtraining.traditional").font(.title2).foregroundStyle(summaryTint)
-        Text("Abre la app para ver tu resumen").font(.caption).multilineTextAlignment(.center).foregroundStyle(.secondary)
+        Text(appText("Abre la app para ver tu resumen")).font(.caption).multilineTextAlignment(.center).foregroundStyle(.secondary)
       }
     }
   }
@@ -138,7 +138,7 @@ struct HomeSummaryView: View {
   private func progress(_ value: Int, _ goal: Int) -> Double { goal <= 0 ? 0 : min(1, Double(value) / Double(goal)) }
 
   private func streakLabel(_ s: HomeSummary) -> some View {
-    Label("\(s.streak) \(s.streak == 1 ? "día" : "días")", systemImage: "flame.fill")
+    Label(appText(s.streak == 1 ? "%d día" : "%d días", s.streak), systemImage: "flame.fill")
       .font(.caption.weight(.semibold))
       .foregroundStyle(s.activeToday ? .orange : .secondary)
   }
@@ -151,8 +151,8 @@ struct HomeSummaryView: View {
         .stroke(summaryTint, style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round))
         .rotationEffect(.degrees(-90))
       VStack(spacing: 0) {
-        Text("\(s.kcal)").font(.system(size: size * 0.24, weight: .bold, design: .rounded)).minimumScaleFactor(0.6)
-        Text("de \(s.kcalMin)").font(.system(size: size * 0.11)).foregroundStyle(.secondary)
+        Text(appNumber(s.kcal)).font(.system(size: size * 0.24, weight: .bold, design: .rounded)).minimumScaleFactor(0.6)
+        Text(appText("de %@", appNumber(s.kcalMin))).font(.system(size: size * 0.11)).foregroundStyle(.secondary)
       }
     }
     .frame(width: size, height: size)
@@ -163,7 +163,7 @@ struct HomeSummaryView: View {
       HStack {
         Label(m.title, systemImage: m.icon).font(.caption2).foregroundStyle(.secondary)
         Spacer()
-        Text(m.note.map { "\(m.value) · \($0)" } ?? "\(m.value)/\(m.goal)\(m.unit.isEmpty ? "" : " \(m.unit)")")
+        Text(verbatim: m.note.map { "\(appNumber(m.value)) · \($0)" } ?? "\(appNumber(m.value))/\(appNumber(m.goal))\(m.unit.isEmpty ? "" : " \(m.unit)")")
           .font(.caption2.monospacedDigit())
           .lineLimit(1)
           .minimumScaleFactor(0.8)
@@ -178,7 +178,7 @@ struct HomeSummaryView: View {
       Spacer(minLength: 0)
       HStack { Spacer(); kcalRing(s, size: 78); Spacer() }
       Spacer(minLength: 0)
-      Text("kcal de hoy").font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+      Text(appText("kcal de hoy")).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
     }
   }
 
@@ -187,7 +187,7 @@ struct HomeSummaryView: View {
       VStack(spacing: 6) {
         kcalRing(s, size: 84)
         if let bonus = s.routeBonusKcal, bonus > 0 {
-          Label("+\(bonus) ruta", systemImage: "bolt.fill").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+          Label(appText("+%@ ruta", appNumber(bonus)), systemImage: "bolt.fill").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
         } else {
           Text("kcal").font(.caption2).foregroundStyle(.secondary)
         }
@@ -197,7 +197,7 @@ struct HomeSummaryView: View {
         bar(MetricValue.of(entry.config.first, s, now: entry.date))
         bar(MetricValue.of(entry.config.second, s, now: entry.date))
         if let routine = s.nextRoutine {
-          Label("Hoy: \(routine)", systemImage: "dumbbell.fill").font(.caption2.weight(.medium)).lineLimit(1)
+          Label(appText("Hoy: %@", routine), systemImage: "dumbbell.fill").font(.caption2.weight(.medium)).lineLimit(1)
         }
       }
     }
@@ -206,9 +206,9 @@ struct HomeSummaryView: View {
   private func rectangular(_ s: HomeSummary) -> some View {
     let m = MetricValue.of(entry.config.first, s, now: entry.date)
     return VStack(alignment: .leading, spacing: 2) {
-      Label("\(s.streak) días de racha", systemImage: "flame.fill").font(.caption.weight(.semibold))
-      Text("\(s.kcal) de \(s.kcalMin) kcal · \(m.value)\(m.unit.isEmpty ? "" : " \(m.unit)") \(m.title.lowercased())").font(.caption2)
-      if let routine = s.nextRoutine { Text("Hoy: \(routine)").font(.caption2).lineLimit(1) }
+      Label(appText("%d días de racha", s.streak), systemImage: "flame.fill").font(.caption.weight(.semibold))
+      Text(verbatim: "\(appText("%@ de %@ kcal", appNumber(s.kcal), appNumber(s.kcalMin))) · \(appNumber(m.value))\(m.unit.isEmpty ? "" : " \(m.unit)") \(m.title.lowercased())").font(.caption2)
+      if let routine = s.nextRoutine { Text(appText("Hoy: %@", routine)).font(.caption2).lineLimit(1) }
     }
   }
 

@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D3C4E5F6A708192A3B4C5D02 /* AppText.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C4E5F6A708192A3B4C5D01 /* AppText.swift */; };
+		D3C4E5F6A708192A3B4C5D03 /* AppText.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C4E5F6A708192A3B4C5D01 /* AppText.swift */; };
+		D3C4E5F6A708192A3B4C5D12 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = D3C4E5F6A708192A3B4C5D11 /* Localizable.strings */; };
+		D3C4E5F6A708192A3B4C5D13 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = D3C4E5F6A708192A3B4C5D11 /* Localizable.strings */; };
+		D3C4E5F6A708192A3B4C5D22 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = D3C4E5F6A708192A3B4C5D21 /* InfoPlist.strings */; };
+		D3C4E5F6A708192A3B4C5D32 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = D3C4E5F6A708192A3B4C5D31 /* InfoPlist.strings */; };
 		C2B3D4E5F6A70819203A4B02 /* RouteActivityShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B3D4E5F6A70819203A4B01 /* RouteActivityShared.swift */; };
 		C2B3D4E5F6A70819203A4B03 /* RouteActivityShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B3D4E5F6A70819203A4B01 /* RouteActivityShared.swift */; };
 		C2B3D4E5F6A70819203A4B05 /* RouteActivityPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B3D4E5F6A70819203A4B04 /* RouteActivityPlugin.swift */; };
@@ -80,6 +86,13 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D3C4E5F6A708192A3B4C5D01 /* AppText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppText.swift; sourceTree = "<group>"; };
+		D3C4E5F6A708192A3B4C5D14 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
+		D3C4E5F6A708192A3B4C5D15 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		D3C4E5F6A708192A3B4C5D24 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		D3C4E5F6A708192A3B4C5D25 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		D3C4E5F6A708192A3B4C5D34 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		D3C4E5F6A708192A3B4C5D35 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		C2B3D4E5F6A70819203A4B01 /* RouteActivityShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RouteActivityShared.swift; sourceTree = "<group>"; };
 		C2B3D4E5F6A70819203A4B04 /* RouteActivityPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RouteActivityPlugin.swift; sourceTree = "<group>"; };
 		C2B3D4E5F6A70819203A4B06 /* RouteLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RouteLiveActivity.swift; sourceTree = "<group>"; };
@@ -178,6 +191,8 @@
 				FAFE6DEB084E748E510A5C8C /* RestTimerShared.swift */,
 				B1A2C3D4E5F60718293A4B01 /* HomeWidgetShared.swift */,
 				C2B3D4E5F6A70819203A4B01 /* RouteActivityShared.swift */,
+				D3C4E5F6A708192A3B4C5D01 /* AppText.swift */,
+				D3C4E5F6A708192A3B4C5D11 /* Localizable.strings */,
 			);
 			name = Shared;
 			path = Shared;
@@ -225,6 +240,7 @@
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
 				97C147021CF9000F007C117D /* Info.plist */,
+				D3C4E5F6A708192A3B4C5D21 /* InfoPlist.strings */,
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
@@ -246,6 +262,7 @@
 				C2B3D4E5F6A70819203A4B06 /* RouteLiveActivity.swift */,
 				B1A2C3D4E5F60718293A4B08 /* RestTimerWidget.entitlements */,
 				FA5A568A91F30F301F86C137 /* Info.plist */,
+				D3C4E5F6A708192A3B4C5D31 /* InfoPlist.strings */,
 			);
 			name = RestTimerWidget;
 			path = RestTimerWidget;
@@ -335,9 +352,10 @@
 			};
 			buildConfigurationList = 97C146E91CF9000F007C117D /* Build configuration list for PBXProject "Runner" */;
 			compatibilityVersion = "Xcode 9.3";
-			developmentRegion = en;
+			developmentRegion = es;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				es,
 				en,
 				Base,
 			);
@@ -372,6 +390,8 @@
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
+				D3C4E5F6A708192A3B4C5D12 /* Localizable.strings in Resources */,
+				D3C4E5F6A708192A3B4C5D22 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -379,6 +399,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D3C4E5F6A708192A3B4C5D13 /* Localizable.strings in Resources */,
+				D3C4E5F6A708192A3B4C5D32 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -439,6 +461,7 @@
 				B1A2C3D4E5F60718293A4B05 /* HomeWidgetPlugin.swift in Sources */,
 				B1A2C3D4E5F60718293A4B02 /* HomeWidgetShared.swift in Sources */,
 				C2B3D4E5F6A70819203A4B02 /* RouteActivityShared.swift in Sources */,
+				D3C4E5F6A708192A3B4C5D02 /* AppText.swift in Sources */,
 				C2B3D4E5F6A70819203A4B05 /* RouteActivityPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -453,6 +476,7 @@
 				B1A2C3D4E5F60718293A4B07 /* HomeSummaryWidget.swift in Sources */,
 				B1A2C3D4E5F60718293A4B03 /* HomeWidgetShared.swift in Sources */,
 				C2B3D4E5F6A70819203A4B03 /* RouteActivityShared.swift in Sources */,
+				D3C4E5F6A708192A3B4C5D03 /* AppText.swift in Sources */,
 				C2B3D4E5F6A70819203A4B07 /* RouteLiveActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -488,6 +512,33 @@
 				97C147001CF9000F007C117D /* Base */,
 			);
 			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+		D3C4E5F6A708192A3B4C5D11 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				D3C4E5F6A708192A3B4C5D14 /* es */,
+				D3C4E5F6A708192A3B4C5D15 /* en */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		D3C4E5F6A708192A3B4C5D21 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				D3C4E5F6A708192A3B4C5D24 /* es */,
+				D3C4E5F6A708192A3B4C5D25 /* en */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		D3C4E5F6A708192A3B4C5D31 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				D3C4E5F6A708192A3B4C5D34 /* es */,
+				D3C4E5F6A708192A3B4C5D35 /* en */,
+			);
+			name = InfoPlist.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */

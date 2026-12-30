@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/common/date.dart';
 import '../../core/strength/calendar.dart' show weekStart;
+import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 import 'cardio_home_page.dart';
 import 'cardio_widgets.dart';
@@ -32,9 +33,9 @@ class CardioHistoryPage extends ConsumerWidget {
               TileGrid(
                 columns: 3,
                 children: [
-                  StatTile(icon: Icons.event_available, label: 'Esta semana', value: '${week.length}', caption: week.length == 1 ? 'actividad' : 'actividades'),
-                  StatTile(icon: Icons.straighten, label: 'Distancia', value: formatKm(week.fold(0, (s, a) => s + a.stats.distanceM))),
-                  StatTile(icon: Icons.trending_up, label: 'Desnivel', value: formatMeters(week.fold(0, (s, a) => s + a.stats.gainM))),
+                  StatTile(icon: Icons.event_available, label: l10n.common.thisWeek, value: '${week.length}', caption: l10n.cardio.activities(week.length)),
+                  StatTile(icon: Icons.straighten, label: l10n.common.distance, value: formatKm(week.fold(0, (s, a) => s + a.stats.distanceM))),
+                  StatTile(icon: Icons.trending_up, label: l10n.common.elevation, value: formatMeters(week.fold(0, (s, a) => s + a.stats.gainM))),
                 ],
               ),
               if (pending > 0)
@@ -44,18 +45,18 @@ class CardioHistoryPage extends ConsumerWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        '$pending ${pending == 1 ? 'actividad pendiente' : 'actividades pendientes'} de respaldo: se suben al tener internet.',
+                        l10n.cardio.pendingBackup(pending),
                         style: TextStyle(fontSize: 12, color: c.muted),
                       ),
                     ),
                   ],
                 ),
               if (list.isEmpty)
-                const AppCard(
+                AppCard(
                   child: EmptyState(
                     icon: Icons.route,
-                    title: 'Aún no grabas rutas',
-                    message: 'Toca Iniciar en Grabar: la app registra distancia, ritmo y desnivel con el GPS del teléfono.',
+                    title: l10n.cardio.noRoutesYet,
+                    message: l10n.cardio.noRoutesHint,
                   ),
                 ),
             ],

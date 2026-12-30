@@ -11,11 +11,14 @@ import '../../app/theme.dart';
 import '../../core/common/date.dart';
 import '../../core/nutrition/macros.dart';
 import '../../core/nutrition/models.dart';
-import '../../core/nutrition/score.dart';
+import '../../core/nutrition/goals.dart';
+import '../../core/nutrition/pace.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/macros.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
+import 'pace_card.dart';
 
 /// Ajuste de ejemplo: más calorías y carbohidratos cuando se entrena.
 Goals _adjusted(Goals g, bool training) {
@@ -53,40 +56,42 @@ class _DayTargetsPageState extends ConsumerState<DayTargetsPage> {
     final c = context.colors;
     final base = ref.watch(dayGoalsProvider(todayKey())) ?? defaultGoals;
     final goals = _adjusted(base, _training);
-    final totals = sumMacros((ref.watch(dayEntriesProvider(todayKey())).value ?? const <DiaryEntry>[]).map((e) => e.macros));
-    final score = dailyScore(totals, goals);
+    final entries = ref.watch(dayEntriesProvider(todayKey())).value ?? const <DiaryEntry>[];
+    final totals = sumMacros(entries.map((e) => e.macros));
+    final now = DateTime.now();
+    final pace = dayPace(totals: totals, goals: goals, entries: entries.length, minuteOfDay: now.hour * 60 + now.minute);
     final kcalLeft = ((goals.range(MacroKey.kcal).min + goals.range(MacroKey.kcal).max) / 2 - totals.kcal).clamp(0, double.infinity).round();
     final proteinLeft = ((goals.range(MacroKey.protein).min + goals.range(MacroKey.protein).max) / 2 - totals.protein).clamp(0, double.infinity).round();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Metas de hoy')),
+      appBar: AppBar(title: BarTitle(l10n.nutrition.todaysTargets)),
       body: PageBody(children: [
         AppSegmented<bool>(
           value: _training,
-          segments: const {
-            true: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.fitness_center), SizedBox(width: 6), Text('Con entrenamiento')]),
-            false: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.bedtime_outlined), SizedBox(width: 6), Text('Descanso')]),
+          segments: {
+            true: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.fitness_center), const SizedBox(width: 6), Text(l10n.nutrition.withTraining)]),
+            false: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.bedtime_outlined), const SizedBox(width: 6), Text(l10n.nutrition.restDay)]),
           },
           onChanged: (v) => setState(() => _training = v),
         ),
         InfoNote(
           icon: _training ? Icons.event_available : Icons.bedtime_outlined,
-          title: _training ? 'Hoy: Fuerza de pierna, 19:00' : 'Hoy es tu día de descanso',
-          text: _training ? 'Subimos tus calorías y carbohidratos para que llegues con energía y te recuperes bien.' : 'Bajamos un poco tus calorías y carbohidratos, y mantenemos la proteína.',
+          title: _training ? l10n.nutrition.trainingDayTitle : l10n.nutrition.restDayTitle,
+          text: _training ? l10n.nutrition.trainingDayHint : l10n.nutrition.restDayHint,
         ),
         AppCard(
           padding: const EdgeInsets.all(16),
-          child: DaySummary(totals: totals, goals: goals, score: score, empty: totals.kcal == 0),
+          child: PaceSummary(date: todayKey(), pace: pace, child: MacroMinis(totals: totals, goals: goals)),
         ),
         TileGrid(children: [
-          StatTile(icon: Icons.local_fire_department_outlined, label: 'Te faltan', value: '$kcalLeft kcal'),
-          StatTile(icon: Icons.egg_alt_outlined, label: 'Proteína pendiente', value: '$proteinLeft g'),
+          StatTile(icon: Icons.local_fire_department_outlined, label: l10n.nutrition.youNeed, value: '$kcalLeft kcal'),
+          StatTile(icon: Icons.egg_alt_outlined, label: l10n.nutrition.proteinLeft, value: '$proteinLeft g'),
         ]),
         if (_training)
-          CardList(header: const CardHeader('Cuándo te conviene comer', icon: Icons.schedule), children: [
-            for (final (time, title, text) in const [
-              ('17:30', 'Antes de entrenar', 'Una colación con carbohidratos, como pan con palta o un plátano.'),
-              ('20:30', 'Después de entrenar', 'Una comida con proteína y carbohidratos, dentro de las 2 horas siguientes.'),
+          CardList(header: CardHeader(l10n.nutrition.whenToEat, icon: Icons.schedule), children: [
+            for (final (time, title, text) in [
+              ('17:30', l10n.nutrition.beforeTraining, l10n.nutrition.beforeTrainingHint),
+              ('20:30', l10n.nutrition.afterTraining, l10n.nutrition.afterTrainingHint),
             ])
               ListTile(
                 dense: true,
@@ -95,7 +100,7 @@ class _DayTargetsPageState extends ConsumerState<DayTargetsPage> {
                 subtitle: Text(text, style: TextStyle(fontSize: 12, color: c.muted)),
               ),
           ]),
-        Text('Son sugerencias y no una dieta. Ante una condición de salud, consulta a un profesional.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
+        Text(l10n.nutrition.suggestionsNotDiet, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
       ]),
     );
   }
@@ -117,15 +122,14 @@ class MealDetailPage extends ConsumerWidget {
     final day = isDateKey(date) ? date! : todayKey();
     final items = (ref.watch(dayEntriesProvider(day)).value ?? const <DiaryEntry>[]).where((e) => e.meal == slot).toList();
     final totals = sumMacros(items.map((e) => e.macros));
-    final meta = mealMeta[slot]!;
     return Scaffold(
-      appBar: AppBar(title: Text(meta.label)),
+      appBar: AppBar(title: BarTitle(slot.label)),
       body: PageBody(children: [
         AppCard(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              GradientIcon(meta.icon, size: 36),
+              GradientIcon(slot.icon, size: 36),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -148,8 +152,8 @@ class MealDetailPage extends ConsumerWidget {
         ]),
         FeelingNoteCard(
           noteKey: 'comida-$day-${slot.name}',
-          hint: 'Por ejemplo: me cayó pesada antes de entrenar.',
-          initial: example ? 'Me cayó un poco pesada. La próxima vez como menos arroz antes de entrenar.' : null,
+          hint: l10n.nutrition.mealNoteExample,
+          initial: example ? l10n.nutrition.mealNoteSample : null,
         ),
       ]),
     );

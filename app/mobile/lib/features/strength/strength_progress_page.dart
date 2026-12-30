@@ -13,6 +13,7 @@ import '../../core/strength/calendar.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/session.dart';
 import '../../core/strength/stats.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/trend_chart.dart';
 import '../../ui/widgets.dart';
@@ -21,6 +22,9 @@ import 'unit_history_widgets.dart';
 
 /// Rutina de cada sesión: su id o, si fue libre, su nombre.
 String _groupKey(Workout w) => w.routineId ?? 'nombre:${w.name}';
+
+/// Todas las sesiones juntas, sin separar por rutina.
+const _allGroups = '*';
 
 class StrengthProgressPage extends ConsumerStatefulWidget {
   const StrengthProgressPage({super.key});
@@ -38,12 +42,12 @@ class _StrengthProgressPageState extends ConsumerState<StrengthProgressPage> {
     return AsyncView(ref.watch(strengthDataProvider), builder: (data) {
       final workouts = data.workouts;
       if (workouts.isEmpty) {
-        return const PageBody(children: [
+        return PageBody(children: [
           AppCard(
             child: EmptyState(
               icon: Icons.show_chart,
-              title: 'Tu progreso aparecerá aquí',
-              message: 'Termina tu primer entrenamiento para ver el calendario, el volumen por sesión y la curva de cada ejercicio.',
+              title: l10n.strength.progressEmpty,
+              message: l10n.strength.progressEmptyHint,
             ),
           ),
         ]);
@@ -59,11 +63,11 @@ class _StrengthProgressPageState extends ConsumerState<StrengthProgressPage> {
         groups[_groupKey(w)] = (w.name, (g?.$2 ?? 0) + 1);
       }
       final groupList = groups.entries.toList()..sort((a, b) => b.value.$2.compareTo(a.value.$2));
-      final selected = _group ?? groupList.firstOrNull?.key ?? 'todas';
+      final selected = _group ?? groupList.firstOrNull?.key ?? _allGroups;
       final unit = ref.watch(weightUnitProvider);
       final points = [
         for (final w in sorted)
-          if (selected == 'todas' || _groupKey(w) == selected) TrendPoint(date: w.date, value: fromKg(workoutTotals(w).volume.toDouble(), unit), data: w),
+          if (selected == _allGroups || _groupKey(w) == selected) TrendPoint(date: w.date, value: fromKg(workoutTotals(w).volume.toDouble(), unit), data: w),
       ];
       final frequent = exerciseFrequency(workouts);
 
@@ -72,22 +76,22 @@ class _StrengthProgressPageState extends ConsumerState<StrengthProgressPage> {
         TileGrid(columns: 3, children: [
           StatTile(
             icon: Icons.calendar_month,
-            label: 'Este mes',
-            value: '${trainedDaysBetween(dates, '${today.substring(0, 7)}-01', today)} días',
-            tooltip: 'Días con entrenamiento este mes',
+            label: l10n.strength.thisMonth,
+            value: l10n.strength.days(trainedDaysBetween(dates, '${today.substring(0, 7)}-01', today)),
+            tooltip: l10n.strength.daysTrainedMonth,
           ),
           StatTile(
             icon: Icons.local_fire_department_outlined,
-            label: 'Racha',
-            value: '${weeklyStreak(dates, today)} sem.',
-            tooltip: 'Semanas seguidas con al menos un entrenamiento',
+            label: l10n.strength.streak,
+            value: l10n.strength.weeksShort(weeklyStreak(dates, today)),
+            tooltip: l10n.strength.weeksHint,
           ),
-          StatTile(icon: Icons.tag, label: 'Total', value: '${workouts.length}', tooltip: 'Entrenamientos registrados'),
+          StatTile(icon: Icons.tag, label: l10n.common.total, value: '${workouts.length}', tooltip: l10n.strength.workoutsLogged),
         ]),
         AppCard(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Constancia', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+            Text(l10n.strength.consistency, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
             const SizedBox(height: 8),
             Heatmap(
               dates: dates,
@@ -101,34 +105,34 @@ class _StrengthProgressPageState extends ConsumerState<StrengthProgressPage> {
         AppCard(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Peso total por sesión', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
-            Text('Peso × repeticiones de las series efectivas, en ${unit.symbol}. Compara sesiones de la misma rutina.', style: TextStyle(fontSize: 11, color: c.faint)),
+            Text(l10n.strength.weightPerSession, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+            Text(l10n.strength.weightPerSessionHint(unit.symbol), style: TextStyle(fontSize: 11, color: c.faint)),
             const SizedBox(height: 8),
             ChoicePills<String>(
               scrollable: true,
-              options: [...groupList.map((g) => g.key), 'todas'],
+              options: [...groupList.map((g) => g.key), _allGroups],
               selected: selected,
               onSelected: (g) => setState(() => _group = g),
-              label: (k) => k == 'todas' ? 'Todas ${workouts.length}' : '${groups[k]!.$1} ${groups[k]!.$2}',
+              label: (k) => k == _allGroups ? l10n.strength.allCount(workouts.length) : '${groups[k]!.$1} ${groups[k]!.$2}',
             ),
             const SizedBox(height: 8),
             TrendChart<Workout>(
               key: ValueKey(selected),
               points: points,
               unit: unit.symbol,
-              label: 'peso total por sesión',
+              label: l10n.strength.weightPerSessionChart,
               format: (n) => formatNumber(jsRound(n), maxFractionDigits: 0),
               axisFormat: compactNumber,
               minPad: 50,
-              compareLabel: 'vs. sesión anterior',
+              compareLabel: l10n.common.vsLast,
               detail: (w) => w.name,
               onSelect: (w) => context.push('/fuerza/historial/${w.id}'),
             ),
             if (points.length == 1)
-              Text('Repite esta rutina para ver la curva.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
+              Text(l10n.strength.repeatRoutine, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
           ]),
         ),
-        CardList(header: const CardHeader('Progreso por ejercicio'), children: [
+        CardList(header: CardHeader(l10n.strength.progressByExercise), children: [
           for (final f in frequent)
             () {
               final history = exerciseHistory(workouts, f.exerciseId);
@@ -139,15 +143,15 @@ class _StrengthProgressPageState extends ConsumerState<StrengthProgressPage> {
               return ListTile(
                 onTap: () => context.push('/fuerza/ejercicios/${Uri.encodeComponent(f.exerciseId)}'),
                 leading: ExerciseThumb(data.exercise(f.exerciseId), size: 36),
-                title: Text(data.nameOf(f.exerciseId, f.name), maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: ShortText(data.nameOf(f.exerciseId, f.name), lines: 3),
                 subtitle: Text(
-                  '${f.sessions} ${f.sessions == 1 ? 'sesión' : 'sesiones'} · mejor ${formatSet(kg: best.maxKg, reps: best.repsAtMax, unit: exUnit)}',
+                  l10n.strength.exerciseLine(f.sessions, formatSet(kg: best.maxKg, reps: best.repsAtMax, unit: exUnit)),
                   style: TextStyle(fontSize: 12, color: c.faint),
                 ),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (gain != 0)
                     Tooltip(
-                      message: 'Cambio del 1RM estimado desde la primera vez',
+                      message: l10n.strength.e1rmChange,
                       child: Text('${gain > 0 ? '+' : '−'}${formatWeight(round1(gain.abs()), exUnit)}',
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: gain > 0 ? c.success : c.faint)),
                     ),
@@ -184,7 +188,7 @@ class Heatmap extends StatelessWidget {
       final trained = grid.expand((w) => w).where((d) => d.count > 0).length;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Semantics(
-          label: 'Calendario de las últimas $weeks semanas: $trained días con entrenamiento.',
+          label: l10n.strength.calendarLabel(weeks, trained),
           child: GestureDetector(
             onTapUp: (d) {
               final w = ((d.localPosition.dx - _labelW) / _step).floor();
@@ -193,16 +197,16 @@ class Heatmap extends StatelessWidget {
               final cell = grid[w][day];
               if (cell.count > 0) onSelectDay?.call(cell.date);
             },
-            child: CustomPaint(size: Size(_labelW + weeks * _step, _top + 7 * _step), painter: _HeatmapPainter(grid: grid, today: today, colors: c)),
+            child: CustomPaint(size: Size(_labelW + weeks * _step, _top + 7 * _step), painter: _HeatmapPainter(grid: grid, today: today, days: l10n.format.weekdayInitials, colors: c)),
           ),
         ),
         const SizedBox(height: 6),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          _legend(c.bgHard, 1, 'Sin entrenar', c),
+          _legend(c.bgHard, 1, l10n.strength.noTraining, c),
           const SizedBox(width: 12),
           _legend(c.primary, 0.6, '1', c),
           const SizedBox(width: 12),
-          _legend(c.primary, 1, '2 o más', c),
+          _legend(c.primary, 1, l10n.strength.twoOrMore, c),
         ]),
       ]);
     });
@@ -216,13 +220,14 @@ class Heatmap extends StatelessWidget {
 }
 
 class _HeatmapPainter extends CustomPainter {
-  _HeatmapPainter({required this.grid, required this.today, required this.colors});
+  _HeatmapPainter({required this.grid, required this.today, required this.days, required this.colors});
 
   final List<List<HeatDay>> grid;
   final String today;
-  final AppColors colors;
 
-  static const _dayLabels = ['L', '', 'X', '', 'V', '', 'D'];
+  /// Iniciales de lunes a domingo; se escribe una por medio.
+  final List<String> days;
+  final AppColors colors;
 
   void _text(Canvas canvas, String text, Offset at, double size) {
     final tp = TextPainter(text: TextSpan(text: text, style: TextStyle(fontSize: size, color: colors.faint)), textDirection: TextDirection.ltr)
@@ -257,11 +262,11 @@ class _HeatmapPainter extends CustomPainter {
         }
       }
     }
-    for (var d = 0; d < 7; d++) {
-      if (_dayLabels[d].isNotEmpty) _text(canvas, _dayLabels[d], Offset(0, Heatmap._top + d * Heatmap._step), 9);
+    for (var d = 0; d < 7; d += 2) {
+      _text(canvas, days[d], Offset(0, Heatmap._top + d * Heatmap._step), 9);
     }
   }
 
   @override
-  bool shouldRepaint(_HeatmapPainter old) => old.grid != grid || old.colors != colors;
+  bool shouldRepaint(_HeatmapPainter old) => old.grid != grid || old.days != days || old.colors != colors;
 }

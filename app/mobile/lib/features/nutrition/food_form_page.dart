@@ -14,6 +14,7 @@ import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 import 'barcode_scanner_page.dart';
 import '../../data/ai/ai_service.dart';
+import '../../l10n/l10n.dart';
 import '../ai/photo_picker.dart';
 
 /// Abre el formulario de alimento a pantalla completa. Devuelve el alimento guardado.
@@ -24,22 +25,9 @@ Future<Food?> openFoodForm(BuildContext context, {Food? food, String initialName
   ));
 }
 
-/// Medidas que la lista en lenguaje natural sabe interpretar. "ml" guarda la densidad.
-const _measures = [
-  ('unidad', '1 pieza: un huevo, una manzana…'),
-  ('pequeño', '"1 tomate pequeño"'),
-  ('mediano', '"1 tomate mediano"'),
-  ('grande', '"1 tomate grande"'),
-  ('taza', '"2 tazas de arroz"'),
-  ('vaso', '"1 vaso de leche"'),
-  ('cda', 'cucharada'),
-  ('cdta', 'cucharadita'),
-  ('rebanada', 'rebanada o lámina'),
-  ('lata', '"1 lata de atún"'),
-  ('scoop', 'medida de proteína en polvo'),
-  ('porción', '"2 porciones"'),
-  ('ml', 'solo líquidos: cuánto pesa 1 ml (agua = 1)'),
-];
+/// Medidas que la lista en lenguaje natural sabe interpretar, con el nombre con que se
+/// guardan. "ml" guarda la densidad.
+const _measures = ['unidad', 'pequeño', 'mediano', 'grande', 'taza', 'vaso', 'cda', 'cdta', 'rebanada', 'lata', 'scoop', 'porción', 'ml'];
 
 /// Tolerancia para avisar que las kcal no calzan con los macros.
 const _kcalTolerance = 0.2;
@@ -102,14 +90,14 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
   late final _aliases = TextEditingController(text: widget.food?.aliases.join(', ') ?? '');
   late final Map<MacroKey, TextEditingController> _macros = {
     for (final k in MacroKey.values)
-      k: TextEditingController(text: widget.food == null || (k == MacroKey.fiber && widget.food!.fiberMissing) ? '' : plainEs(widget.food!.per100g[k])),
+      k: TextEditingController(text: widget.food == null || (k == MacroKey.fiber && widget.food!.fiberMissing) ? '' : plainNumber(widget.food!.per100g[k])),
   };
   late final List<_Row> _rows = () {
     final f = widget.food;
     if (f == null) return [_Row('unidad', '')];
     return [
-      for (final p in f.portions) _Row(p.name, plainEs(p.grams)),
-      if (f.density != null) _Row('ml', plainEs(f.density!)),
+      for (final p in f.portions) _Row(p.name, plainNumber(p.grams)),
+      if (f.density != null) _Row('ml', plainNumber(f.density!)),
     ];
   }();
   _Lookup _lookup = const _Idle();
@@ -141,12 +129,12 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
     if (per100g != null) {
       for (final k in MacroKey.values) {
         if (k == MacroKey.fiber && draft.fiberMissing) continue;
-        if (_macros[k]!.text.trim().isEmpty) _macros[k]!.text = plainEs(per100g[k]);
+        if (_macros[k]!.text.trim().isEmpty) _macros[k]!.text = plainNumber(per100g[k]);
       }
     }
     if (draft.servingGrams != null && !_rows.any((r) => _sameName(r.name, 'porción'))) {
       _rows.removeWhere((r) => r.name == 'unidad' && r.grams.text.trim().isEmpty);
-      _rows.add(_Row('porción', plainEs(draft.servingGrams!)));
+      _rows.add(_Row('porción', plainNumber(draft.servingGrams!)));
     }
     _offSource = FoodSource(type: FoodSourceType.off, ref: draft.barcode, license: 'ODbL');
   }
@@ -157,7 +145,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
 
   /// Completa los campos vacíos con la tabla nutricional leída por el asistente.
   Future<void> _readLabel() async {
-    final photo = await ref.read(photoSourceProvider)(context, title: 'Foto de la tabla nutricional');
+    final photo = await ref.read(photoSourceProvider)(context, title: l10n.nutrition.labelPhoto);
     if (photo == null || !mounted) return;
     setState(() {
       _labelStatus = '';
@@ -168,7 +156,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
       if (!mounted) return;
       setState(() {
         if (!label.readable) {
-          _labelStatus = 'No se pudo leer la tabla. Prueba con una foto más cercana y derecha.';
+          _labelStatus = l10n.nutrition.labelUnreadable;
           _labelError = true;
           return;
         }
@@ -176,18 +164,18 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
         if (label.brand != null && _brand.text.trim().isEmpty) _brand.text = label.brand!;
         for (final k in MacroKey.values) {
           if (k == MacroKey.fiber && label.fiberMissing) continue;
-          if (_macros[k]!.text.trim().isEmpty) _macros[k]!.text = plainEs(round1(label.per100g![k]));
+          if (_macros[k]!.text.trim().isEmpty) _macros[k]!.text = plainNumber(round1(label.per100g![k]));
         }
         if (label.servingGrams != null && !_rows.any((r) => _sameName(r.name, 'porción'))) {
           _rows.removeWhere((r) => r.name == 'unidad' && r.grams.text.trim().isEmpty);
-          _rows.add(_Row('porción', plainEs(label.servingGrams!)));
+          _rows.add(_Row('porción', plainNumber(label.servingGrams!)));
         }
-        _labelStatus = 'Etiqueta leída por el asistente. Compara los valores con el envase antes de guardar.';
+        _labelStatus = l10n.nutrition.labelRead;
       });
     } on Object catch (e) {
       if (mounted) {
         setState(() {
-          _labelStatus = e is AiException ? e.message : 'No se pudo leer la etiqueta.';
+          _labelStatus = e is AiException ? e.message : l10n.nutrition.labelFailed;
           _labelError = true;
         });
       }
@@ -228,7 +216,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
     setState(() => _error = null);
     final code = normalizeBarcode(_barcode.text);
     if (_barcode.text.trim().isNotEmpty && !isValidGtin(code)) {
-      setState(() => _error = 'El código de barras no es válido: revisa los dígitos.');
+      setState(() => _error = l10n.nutrition.badBarcode);
       return;
     }
     final p = _num(MacroKey.protein);
@@ -241,13 +229,13 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
       if (k == MacroKey.kcal && v == null && p != null && cb != null && f != null) v = estimateKcal(p, cb, f).toDouble();
       if (k == MacroKey.fiber && fiberMissing) v = 0;
       if (v == null || v < 0) {
-        setState(() => _error = 'Revisa el valor de ${macroMeta[k]!.label.toLowerCase()}.');
+        setState(() => _error = l10n.nutrition.checkValue(k.label.toLowerCase()));
         return;
       }
       values[k] = v;
     }
     if (values[MacroKey.protein]! + values[MacroKey.carbs]! + values[MacroKey.fat]! > 100) {
-      setState(() => _error = 'La suma de proteína, carbohidratos y grasa supera 100 g por 100 g.');
+      setState(() => _error = l10n.nutrition.macrosOver100);
       return;
     }
     final ml = _rows.where((r) => r.name == 'ml').firstOrNull;
@@ -272,7 +260,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
           ? await actions.updateFood(widget.food!, input)
           : await actions.createFood(input, source: _offSource ?? FoodSource.userSource);
       if (!mounted) return;
-      showToast(context, widget.food != null ? 'Alimento actualizado' : 'Alimento creado');
+      showToast(context, widget.food != null ? l10n.nutrition.foodUpdated : l10n.nutrition.foodCreated);
       Navigator.pop(context, saved);
     } on Object catch (e) {
       if (mounted) {
@@ -298,20 +286,20 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
     final estimated = canEstimate ? estimateKcal(p, cb, f) : null;
     final k = _num(MacroKey.kcal);
     final kcalMismatch = k != null && estimated != null && estimated > 0 && (k - estimated).abs() > (estimated * _kcalTolerance).clamp(25, double.infinity);
-    final available = _measures.where((m) => !_rows.any((r) => _sameName(r.name, m.$1))).toList();
+    final available = _measures.where((m) => !_rows.any((r) => _sameName(r.name, m))).toList();
     final small = TextStyle(fontSize: 11, color: c.faint, height: 1.4);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.food != null ? 'Editar alimento' : 'Nuevo alimento'),
+        title: BarTitle(widget.food != null ? l10n.nutrition.editFood : l10n.nutrition.newFood),
         actions: [
-          TextButton(onPressed: _saving || _name.text.trim().isEmpty ? null : _submit, child: const Text('Guardar')),
+          TextButton(onPressed: _saving || _name.text.trim().isEmpty ? null : _submit, child: Text(l10n.common.save)),
           const SizedBox(width: 8),
         ],
       ),
       body: PageBody(children: [
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Código de barras (opcional)', style: TextStyle(fontSize: 12, color: c.muted)),
+          Text(l10n.nutrition.barcodeOptional, style: TextStyle(fontSize: 12, color: c.muted)),
           const SizedBox(height: 4),
           Row(children: [
             Expanded(
@@ -319,68 +307,73 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
                 controller: _barcode,
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() => _lookup = const _Idle()),
-                decoration: const InputDecoration(hintText: 'Escanéalo o escríbelo'),
+                decoration: InputDecoration(hintText: l10n.nutrition.scanOrType),
               ),
             ),
             const SizedBox(width: 6),
-            IconButton.filledTonal(tooltip: 'Escanear con la cámara', onPressed: _scan, icon: const Icon(Icons.qr_code_scanner)),
+            IconButton.filledTonal(tooltip: l10n.nutrition.scanWithCamera, onPressed: _scan, icon: const Icon(Icons.qr_code_scanner)),
             if (ref.watch(aiServiceProvider).mode != AiMode.off)
               IconButton.filledTonal(
-                tooltip: 'Leer la tabla nutricional con una foto',
+                tooltip: l10n.nutrition.readLabelPhoto,
                 onPressed: _labelStatus == '' ? null : _readLabel,
                 icon: const Icon(Icons.document_scanner_outlined),
               ),
             IconButton.filledTonal(
-              tooltip: 'Buscar datos en Open Food Facts',
+              tooltip: l10n.nutrition.searchOff,
               onPressed: codeValid && _lookup is! _Loading ? () => _searchOff(code) : null,
               icon: const Icon(Icons.travel_explore),
             ),
           ]),
           const SizedBox(height: 4),
           switch (_lookup) {
-            _Loading() => Text('Buscando en Open Food Facts…', style: TextStyle(fontSize: 11, color: c.muted)),
+            _Loading() => Text(l10n.nutrition.searchingOff, style: TextStyle(fontSize: 11, color: c.muted)),
             _Found(:final url) => Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Icon(Icons.check_circle, size: 14, color: c.success),
                 const SizedBox(width: 4),
-                Text('Datos de Open Food Facts cargados. Compáralos con la etiqueta antes de guardar. ', style: TextStyle(fontSize: 11, color: c.muted)),
+                Text(l10n.nutrition.offLoaded, style: TextStyle(fontSize: 11, color: c.muted)),
                 GestureDetector(
                   onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-                  child: Text('Ver ficha', style: TextStyle(fontSize: 11, color: c.primary, decoration: TextDecoration.underline)),
+                  child: Text(l10n.nutrition.seePage, style: TextStyle(fontSize: 11, color: c.primary, decoration: TextDecoration.underline)),
                 ),
               ]),
-            _NotFound() => Text('No está en Open Food Facts: complétalo con la etiqueta.', style: TextStyle(fontSize: 11, color: c.muted)),
+            _NotFound() => Text(l10n.nutrition.notInOff, style: TextStyle(fontSize: 11, color: c.muted)),
             _Failed(:final message) => Text(message, style: TextStyle(fontSize: 11, color: c.danger)),
             _Idle() => const SizedBox.shrink(),
           },
           if (duplicate != null)
-            Text('Ya existe «${duplicate.name}» con este código.', style: TextStyle(fontSize: 11, color: c.warning)),
+            Text(l10n.nutrition.duplicateBarcode(duplicate.name), style: TextStyle(fontSize: 11, color: c.warning)),
         ]),
         TextField(
           controller: _name,
           autofocus: !widget.autoLookup && widget.food == null,
           maxLength: 120,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(labelText: 'Nombre', counterText: ''),
+          decoration: InputDecoration(labelText: l10n.common.name, counterText: ''),
         ),
-        Row(children: [
-          Expanded(child: TextField(controller: _brand, decoration: const InputDecoration(labelText: 'Marca (opcional)'))),
-          const SizedBox(width: 8),
-          Expanded(child: TextField(controller: _aliases, decoration: const InputDecoration(labelText: 'Alias, separados por coma', hintText: 'palta, aguacate'))),
-        ]),
+        () {
+          final brand = TextField(controller: _brand, decoration: InputDecoration(labelText: l10n.nutrition.brandOptional));
+          final names = TextField(
+            controller: _aliases,
+            decoration: InputDecoration(labelText: l10n.common.otherNames, hintText: l10n.nutrition.aliasExample, helperText: l10n.common.commaSeparated, helperMaxLines: 3),
+          );
+          return largeText(context)
+              ? Column(children: [brand, const SizedBox(height: 8), names])
+              : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: brand), const SizedBox(width: 8), Expanded(child: names)]);
+        }(),
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Expanded(child: Text('Valores por 100 g', style: TextStyle(fontSize: 12, color: c.muted))),
+            Expanded(child: Text(l10n.nutrition.per100, style: TextStyle(fontSize: 12, color: c.muted))),
             TextButton.icon(
               onPressed: canEstimate ? () => setState(() => _macros[MacroKey.kcal]!.text = '$estimated') : null,
               icon: const Icon(Icons.calculate_outlined, size: 18),
-              label: const Text('kcal desde macros', style: TextStyle(fontSize: 12)),
+              label: Text(l10n.nutrition.kcalFromMacros, style: const TextStyle(fontSize: 12)),
             ),
           ]),
           if (_labelStatus != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
-                _labelStatus!.isEmpty ? 'El asistente está leyendo la etiqueta…' : _labelStatus!,
+                _labelStatus!.isEmpty ? l10n.nutrition.readingLabel : _labelStatus!,
                 style: TextStyle(fontSize: 11, color: _labelError ? c.danger : c.muted),
               ),
             ),
@@ -389,7 +382,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
               if (key != MacroKey.kcal) const SizedBox(width: 6),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(key == MacroKey.kcal ? 'kcal' : '${macroMeta[key]!.short} g', style: TextStyle(fontSize: 11, color: c.macro(key))),
+                  Text(key == MacroKey.kcal ? 'kcal' : '${key.short} g', style: TextStyle(fontSize: 11, color: c.macro(key))),
                   const SizedBox(height: 2),
                   NumberField(
                     controller: _macros[key],
@@ -408,19 +401,18 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
           ]),
           if (kcalMismatch) ...[
             const SizedBox(height: 6),
-            Text('Las kcal no calzan con los macros (≈ $estimated kcal según 4/4/9). Revisa la etiqueta; puede ser un error de digitación.',
+            Text(l10n.nutrition.kcalMismatch(estimated),
                 style: TextStyle(fontSize: 11, color: c.warning, height: 1.4)),
           ],
           const SizedBox(height: 6),
-          Text('Si la etiqueta no trae la fibra, déjala vacía: quedará sin dato, no en 0. Copia los carbohidratos tal como vienen en la etiqueta (según el país o la fuente, pueden incluir o no la fibra).',
+          Text(l10n.nutrition.fiberHint,
               style: small),
         ]),
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Equivalencias en gramos (opcional)', style: TextStyle(fontSize: 12, color: c.muted)),
+          Text(l10n.nutrition.portionsOptional, style: TextStyle(fontSize: 12, color: c.muted)),
           const SizedBox(height: 4),
           Text(
-            'Sirven para que la lista entienda medidas como "Huevos x3" o "2 tazas de arroz". Toca una medida y escribe cuánto pesa. '
-            'Ej.: 1 unidad = 50 g. Si no pones nada, solo se entenderán gramos ("150g").',
+            l10n.nutrition.portionsHint,
             style: small,
           ),
           const SizedBox(height: 8),
@@ -428,7 +420,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(children: [
-                SizedBox(width: 110, child: Text('1 ${row.name}', style: TextStyle(fontSize: 14, color: c.fg))),
+                SizedBox(width: 110, child: Text('1 ${l10n.terms.portion(row.name)}', style: TextStyle(fontSize: 14, color: c.fg))),
                 Text('=', style: TextStyle(color: c.faint)),
                 const SizedBox(width: 8),
                 NumberField(controller: row.grams, width: 90, hint: row.name == 'ml' ? '1' : '0', dense: true),
@@ -436,7 +428,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
                 Text('g', style: TextStyle(fontSize: 12, color: c.faint)),
                 const Spacer(),
                 IconButton(
-                  tooltip: 'Quitar ${row.name}',
+                  tooltip: l10n.nutrition.removePortion(l10n.terms.portion(row.name)),
                   onPressed: () => setState(() {
                     _rows.remove(row);
                     row.grams.dispose();
@@ -447,15 +439,15 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
             ),
           if (available.isNotEmpty)
             Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text('Agregar:', style: small),
+              Text(l10n.nutrition.addPortion, style: small),
               for (final m in available)
                 Tooltip(
-                  message: m.$2,
+                  message: l10n.nutrition.measureHint(m),
                   child: ActionChip(
                     avatar: const Icon(Icons.add, size: 14),
-                    label: Text(m.$1),
+                    label: Text(l10n.terms.portion(m)),
                     visualDensity: VisualDensity.compact,
-                    onPressed: () => setState(() => _rows.add(_Row(m.$1, ''))),
+                    onPressed: () => setState(() => _rows.add(_Row(m, ''))),
                   ),
                 ),
             ]),
@@ -464,7 +456,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
         FilledButton.icon(
           onPressed: _saving || _name.text.trim().isEmpty ? null : _submit,
           icon: const Icon(Icons.check),
-          label: const Text('Guardar alimento'),
+          label: Text(l10n.nutrition.saveFood),
         ),
       ]),
     );

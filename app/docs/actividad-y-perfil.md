@@ -48,7 +48,7 @@ Para saber qué días tienen comidas sin leer el diario día por día, cada regi
 
 ## 4. Calendario de actividad
 
-- Se abre tocando la racha (🔥 N) en el encabezado o desde **Ajustes → Racha y calendario** (ruta `/actividad`).
+- Se abre tocando la racha (🔥 N) en el encabezado o desde **Progreso → Calendario** (ruta `/progreso/calendario`; `/actividad` sigue funcionando).
 - Tarjeta de racha: días seguidos, mejor racha, avance hacia el próximo hito, estado del protector de la semana y los días de descanso (se cambian con **Cambiar**).
 - Vista mensual (lunes a domingo), con filtro **Todo / Nutrición / Fuerza** (Cardio aparece cuando su módulo esté listo):
 

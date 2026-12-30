@@ -10,6 +10,7 @@ import '../../core/cardio/fueling.dart';
 import '../../core/cardio/track.dart' as tr show Split;
 import '../../core/common/numbers.dart';
 import '../../core/training/load.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/rpe.dart';
 import '../../ui/widgets.dart';
@@ -27,19 +28,19 @@ class ActivityDetailPage extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Editar actividad'),
+        title: Text(l10n.cardio.editActivity),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: title,
-              decoration: const InputDecoration(labelText: 'Título'),
+              decoration: InputDecoration(labelText: l10n.common.title),
               textCapitalization: TextCapitalization.sentences,
             ),
             const SizedBox(height: 12),
             TextField(
               controller: description,
-              decoration: const InputDecoration(labelText: 'Descripción'),
+              decoration: InputDecoration(labelText: l10n.common.description),
               minLines: 2,
               maxLines: 5,
               textCapitalization: TextCapitalization.sentences,
@@ -47,8 +48,8 @@ class ActivityDetailPage extends ConsumerWidget {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Guardar')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.common.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.common.save)),
         ],
       ),
     );
@@ -61,9 +62,9 @@ class ActivityDetailPage extends ConsumerWidget {
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref, CardioActivity a) async {
-    if (!await confirm(context, '¿Eliminar "${a.title}"? También se borra el respaldo.', accept: 'Eliminar', destructive: true)) return;
+    if (!await confirm(context, l10n.cardio.deleteAsk(a.title), accept: l10n.common.delete, destructive: true)) return;
     if (!context.mounted) return;
-    final ok = await runGuarded(context, () => ref.read(cardioActivitiesProvider.notifier).remove(a.id), success: 'Actividad eliminada');
+    final ok = await runGuarded(context, () => ref.read(cardioActivitiesProvider.notifier).remove(a.id), success: l10n.cardio.activityDeleted);
     if (ok && context.mounted) context.go('/cardio/historial');
   }
 
@@ -78,7 +79,7 @@ class ActivityDetailPage extends ConsumerWidget {
     }
 
     if (await runGuarded(context, () => change(d)) && context.mounted) {
-      showUndo(context, 'Ahora es ${d.label.toLowerCase()}', () => change(a.discipline).ignore(), icon: Icons.swap_horiz);
+      showUndo(context, l10n.cardio.nowIs(d.label.toLowerCase()), () => change(a.discipline).ignore(), icon: Icons.swap_horiz);
     }
   }
 
@@ -89,7 +90,7 @@ class ActivityDetailPage extends ConsumerWidget {
       ref.watch(cardioActivitiesProvider),
       builder: (list) {
         final a = list.where((x) => x.id == id).firstOrNull;
-        if (a == null) return const LoadingView(text: 'Actividad no encontrada.');
+        if (a == null) return LoadingView(text: l10n.cardio.activityNotFound);
         final track = ref.watch(cardioTrackProvider(id)).value;
         final kg = ref.watch(weightsProvider).value?.lastOrNull?.kg;
         final splits = track == null ? const <tr.Split>[] : splitsOf(track);
@@ -105,15 +106,15 @@ class ActivityDetailPage extends ConsumerWidget {
               subtitle: '${capitalize(weekdayDateYear(a.date))} · ${start.hour}:${start.minute.toString().padLeft(2, '0')}',
               onBack: () => context.canPop() ? context.pop() : context.go('/cardio/historial'),
               actions: [
-                IconButton(tooltip: 'Compartir imagen', onPressed: () => context.push('/cardio/historial/$id/exportar'), icon: const Icon(Icons.ios_share)),
+                IconButton(tooltip: l10n.cardio.shareImage, onPressed: () => context.push('/cardio/historial/$id/exportar'), icon: const Icon(Icons.ios_share)),
                 PopupMenuButton<String>(
-                  tooltip: 'Opciones',
+                  tooltip: l10n.cardio.options,
                   onSelected: (v) => v == 'edit' ? _edit(context, ref, a) : _delete(context, ref, a),
                   itemBuilder: (_) => [
-                    const PopupMenuItem(value: 'edit', child: Text('Editar título y descripción')),
+                    PopupMenuItem(value: 'edit', child: Text(l10n.cardio.editTitleAndDescription)),
                     PopupMenuItem(
                       value: 'delete',
-                      child: Text('Eliminar', style: TextStyle(color: c.danger)),
+                      child: Text(l10n.common.delete, style: TextStyle(color: c.danger)),
                     ),
                   ],
                 ),
@@ -134,15 +135,15 @@ class ActivityDetailPage extends ConsumerWidget {
                     ],
             ),
             MetricGrid(activityMetrics(a.discipline, a.stats, kcal: estimateKcal(a.discipline, a.stats, kg))),
-            if (kg == null) Text('Registra tu peso en Nutrición › Progreso para estimar las calorías.', style: TextStyle(fontSize: 11, color: c.faint)),
+            if (kg == null) Text(l10n.cardio.weightForCalories, style: TextStyle(fontSize: 11, color: c.faint)),
             TileGrid(children: [
               StatTile(
                 icon: Icons.speed,
-                label: 'Esfuerzo',
-                value: a.rpe == null ? 'Indicar' : '${a.rpe}/10',
-                caption: a.rpe == null ? 'Estimado: ${load.rpe}/10' : rpeLabel(a.rpe!),
+                label: l10n.common.effort,
+                value: a.rpe == null ? l10n.common.set : '${a.rpe}/10',
+                caption: a.rpe == null ? l10n.cardio.estimatedEffort(load.rpe) : rpeLabel(a.rpe!),
                 onTap: () async {
-                  final answer = await askSessionRpe(context, title: '¿Qué tan dura fue?', initial: a.rpe, allowSkip: false);
+                  final answer = await askSessionRpe(context, title: l10n.cardio.howHard, initial: a.rpe, allowSkip: false);
                   final rpe = answer?.rpe;
                   if (rpe == null || rpe == a.rpe || !context.mounted) return;
                   await runGuarded(context, () => ref.read(cardioActivitiesProvider.notifier).edit(a.copyWith(rpe: rpe)));
@@ -150,22 +151,22 @@ class ActivityDetailPage extends ConsumerWidget {
               ),
               StatTile(
                 icon: Icons.bolt,
-                label: 'Carga',
+                label: l10n.cardio.load,
                 value: formatLoad(load.load),
-                caption: load.estimated ? 'Estimada por la velocidad' : 'Esfuerzo × minutos',
-                tooltip: 'Carga de la sesión: esfuerzo percibido (1–10) × minutos. Sirve para comparar fuerza y cardio.',
+                caption: load.estimated ? l10n.cardio.estimatedFromSpeed : l10n.cardio.loadFormula,
+                tooltip: l10n.cardio.loadHint,
               ),
             ]),
             if (a.fueling case final f?)
               CardList(
-                header: CardHeader('Alimentación en ruta', icon: Icons.restaurant, trailing: Text(f.plan.summary, style: TextStyle(fontSize: 11, color: c.faint))),
+                header: CardHeader(l10n.cardio.fueling, icon: Icons.restaurant, trailing: Text(f.plan.summary, style: TextStyle(fontSize: 11, color: c.faint))),
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(
-                        '${f.totalMacros.carbs.round()} g de carbohidratos · ${f.carbsPerHourEaten(a.stats.durationS).round()} g/h'
-                        '${f.events.isEmpty ? '' : ' · comiste ${f.eaten.length} de ${f.events.length} veces'}',
+                        l10n.cardio.fuelLine(f.totalMacros.carbs.round(), f.carbsPerHourEaten(a.stats.durationS).round()) +
+                            (f.events.isEmpty ? '' : l10n.cardio.ateTimes(f.eaten.length, f.events.length)),
                         style: TextStyle(fontSize: 13, color: c.fgStrong, fontFeatures: tabular),
                       ),
                       const SizedBox(height: 8),
@@ -180,22 +181,22 @@ class ActivityDetailPage extends ConsumerWidget {
                             ),
                           ),
                       ]),
-                      if (f.logged) Text('Sumado a tu registro del día.', style: TextStyle(fontSize: 11, color: c.faint)),
+                      if (f.logged) Text(l10n.cardio.addedToDiary, style: TextStyle(fontSize: 11, color: c.faint)),
                     ]),
                   ),
                 ],
               ),
             if (profile.length > 1)
               CardList(
-                header: const CardHeader('Perfil de altura', icon: Icons.terrain),
+                header: CardHeader(l10n.cardio.elevationProfile, icon: Icons.terrain),
                 children: [Padding(padding: const EdgeInsets.all(12), child: ElevationChart(profile))],
               ),
             if (splits.isNotEmpty)
               CardList(
                 header: CardHeader(
-                  'Parciales por kilómetro',
+                  l10n.cardio.splits,
                   icon: Icons.flag_outlined,
-                  trailing: Text(a.discipline == Discipline.cycling ? 'km/h' : 'ritmo', style: TextStyle(fontSize: 11, color: c.faint)),
+                  trailing: Text(a.discipline == Discipline.cycling ? 'km/h' : l10n.cardio.paceShort, style: TextStyle(fontSize: 11, color: c.faint)),
                 ),
                 children: [
                   for (final s in splits)
@@ -228,7 +229,7 @@ class ActivityDetailPage extends ConsumerWidget {
             FilledButton.icon(
               onPressed: () => context.push('/cardio/historial/$id/exportar'),
               icon: const Icon(Icons.ios_share),
-              label: const Text('Compartir imagen para historias'),
+              label: Text(l10n.cardio.shareStory),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -240,7 +241,7 @@ class ActivityDetailPage extends ConsumerWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  a.syncState == SyncState.synced ? 'Respaldada en tu cuenta' : 'Guardada en el teléfono; se respalda al tener internet',
+                  a.syncState == SyncState.synced ? l10n.cardio.backedUp : l10n.cardio.savedOnPhone,
                   style: TextStyle(fontSize: 11, color: c.muted),
                 ),
               ],

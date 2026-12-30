@@ -12,6 +12,7 @@ import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/geo.dart';
 import '../../core/common/numbers.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 
 /// Verde de las rutas (mapa, miniaturas e imagen para historias).
@@ -55,32 +56,32 @@ class Metric {
 
 /// Métricas de una actividad guardada, en el orden que importa para cada disciplina.
 List<Metric> activityMetrics(Discipline d, CardioStats s, {int? kcal}) {
-  final calories = kcal == null ? null : Metric('Calorías', '$kcal kcal', icon: Icons.local_fire_department_outlined);
+  final calories = kcal == null ? null : Metric(l10n.common.calories, '$kcal kcal', icon: Icons.local_fire_department_outlined);
   return switch (d) {
     Discipline.running => [
-      Metric('Distancia', formatKm(s.distanceM), icon: Icons.straighten),
-      Metric('Ritmo medio', formatPace(s.paceSPerKm), icon: Icons.speed),
-      Metric('Tiempo en movimiento', formatClockDuration(s.movingS), icon: Icons.timer_outlined),
-      Metric('Desnivel positivo', formatMeters(s.gainM), icon: Icons.trending_up),
-      Metric('Tiempo total', formatClockDuration(s.durationS), icon: Icons.schedule),
+      Metric(l10n.common.distance, formatKm(s.distanceM), icon: Icons.straighten),
+      Metric(l10n.cardio.averagePace, formatPace(s.paceSPerKm), icon: Icons.speed),
+      Metric(l10n.cardio.movingTime, formatClockDuration(s.movingS), icon: Icons.timer_outlined),
+      Metric(l10n.cardio.elevationGain, formatMeters(s.gainM), icon: Icons.trending_up),
+      Metric(l10n.cardio.totalTime, formatClockDuration(s.durationS), icon: Icons.schedule),
       ?calories,
     ],
     Discipline.cycling => [
-      Metric('Distancia', formatKm(s.distanceM), icon: Icons.straighten),
-      Metric('Velocidad media', formatSpeed(s.avgSpeedMs), icon: Icons.speed),
-      Metric('Tiempo en movimiento', formatClockDuration(s.movingS), icon: Icons.timer_outlined),
-      Metric('Desnivel positivo', formatMeters(s.gainM), icon: Icons.trending_up),
-      Metric('Velocidad máxima', formatSpeed(s.maxSpeedMs), icon: Icons.bolt),
+      Metric(l10n.common.distance, formatKm(s.distanceM), icon: Icons.straighten),
+      Metric(l10n.cardio.averageSpeed, formatSpeed(s.avgSpeedMs), icon: Icons.speed),
+      Metric(l10n.cardio.movingTime, formatClockDuration(s.movingS), icon: Icons.timer_outlined),
+      Metric(l10n.cardio.elevationGain, formatMeters(s.gainM), icon: Icons.trending_up),
+      Metric(l10n.cardio.maxSpeed, formatSpeed(s.maxSpeedMs), icon: Icons.bolt),
       ?calories,
     ],
     Discipline.trekking => [
-      Metric('Distancia', formatKm(s.distanceM), icon: Icons.straighten),
-      Metric('Tiempo total', formatClockDuration(s.durationS), icon: Icons.schedule),
-      Metric('Desnivel positivo', formatMeters(s.gainM), icon: Icons.trending_up),
-      Metric('Desnivel negativo', formatMeters(s.lossM), icon: Icons.trending_down),
-      Metric('Altura máxima', s.maxAltM == null ? '–' : formatMeters(s.maxAltM!), icon: Icons.terrain),
-      Metric('Ascenso por hora', '${formatNumber(jsRound(s.ascentRateMh))} m/h', icon: Icons.north_east),
-      Metric('Tiempo en movimiento', formatClockDuration(s.movingS), icon: Icons.timer_outlined),
+      Metric(l10n.common.distance, formatKm(s.distanceM), icon: Icons.straighten),
+      Metric(l10n.cardio.totalTime, formatClockDuration(s.durationS), icon: Icons.schedule),
+      Metric(l10n.cardio.elevationGain, formatMeters(s.gainM), icon: Icons.trending_up),
+      Metric(l10n.cardio.elevationLoss, formatMeters(s.lossM), icon: Icons.trending_down),
+      Metric(l10n.cardio.maxAltitude, s.maxAltM == null ? '–' : formatMeters(s.maxAltM!), icon: Icons.terrain),
+      Metric(l10n.cardio.climbPerHour, '${formatNumber(jsRound(s.ascentRateMh))} m/h', icon: Icons.north_east),
+      Metric(l10n.cardio.movingTime, formatClockDuration(s.movingS), icon: Icons.timer_outlined),
       ?calories,
     ],
   };
@@ -89,19 +90,19 @@ List<Metric> activityMetrics(Discipline d, CardioStats s, {int? kcal}) {
 /// Las tres que van en la imagen para historias.
 List<Metric> headlineMetrics(Discipline d, CardioStats s) => switch (d) {
   Discipline.running => [
-    Metric('Distancia', formatKm(s.distanceM)),
-    Metric('Ritmo', formatPace(s.paceSPerKm)),
-    Metric('Tiempo', formatClockDuration(s.movingS)),
+    Metric(l10n.common.distance, formatKm(s.distanceM)),
+    Metric(l10n.cardio.pace, formatPace(s.paceSPerKm)),
+    Metric(l10n.cardio.timeLabel, formatClockDuration(s.movingS)),
   ],
   Discipline.cycling => [
-    Metric('Distancia', formatKm(s.distanceM)),
-    Metric('Vel. media', formatSpeed(s.avgSpeedMs)),
-    Metric('Desnivel', formatMeters(s.gainM)),
+    Metric(l10n.common.distance, formatKm(s.distanceM)),
+    Metric(l10n.cardio.avgSpeedShort, formatSpeed(s.avgSpeedMs)),
+    Metric(l10n.common.elevation, formatMeters(s.gainM)),
   ],
   Discipline.trekking => [
-    Metric('Distancia', formatKm(s.distanceM)),
-    Metric('Desnivel', formatMeters(s.gainM)),
-    Metric('Tiempo', formatClockDuration(s.durationS)),
+    Metric(l10n.common.distance, formatKm(s.distanceM)),
+    Metric(l10n.common.elevation, formatMeters(s.gainM)),
+    Metric(l10n.cardio.timeLabel, formatClockDuration(s.durationS)),
   ],
 };
 
@@ -266,7 +267,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
         height: height,
         decoration: ShapeDecoration(color: c.card, shape: smoothShape(20)),
         alignment: Alignment.center,
-        child: Text('Esperando señal del GPS…', style: TextStyle(fontSize: 12, color: c.muted)),
+        child: Text(l10n.cardio.waitingGps, style: TextStyle(fontSize: 12, color: c.muted)),
       );
     }
     if (!tiles) {
@@ -341,7 +342,7 @@ class _MapAttribution extends StatelessWidget {
         alignment: Alignment.bottomRight,
         child: Semantics(
           link: true,
-          label: 'Mapa de OpenStreetMap',
+          label: l10n.cardio.osmMap,
           excludeSemantics: true,
           child: GestureDetector(
             onTap: () => launchUrl(Uri.parse('https://www.openstreetmap.org/copyright'), mode: LaunchMode.externalApplication),

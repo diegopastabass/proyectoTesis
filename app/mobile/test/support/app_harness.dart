@@ -28,6 +28,7 @@ import 'package:asistente_deportivo/core/nutrition/seed.dart';
 import 'package:asistente_deportivo/data/local/local_store.dart';
 import 'package:asistente_deportivo/data/memory/memory_backend.dart';
 import 'package:asistente_deportivo/features/ai/photo_picker.dart';
+import 'package:asistente_deportivo/l10n/l10n.dart';
 import 'package:asistente_deportivo/platform/capability.dart';
 import 'package:asistente_deportivo/platform/health/health_service.dart';
 import 'package:asistente_deportivo/platform/location/location_service.dart';
@@ -51,7 +52,7 @@ export 'package:asistente_deportivo/core/common/date.dart';
 export 'package:asistente_deportivo/core/common/numbers.dart';
 export 'package:asistente_deportivo/core/common/units.dart';
 export 'package:asistente_deportivo/core/nutrition/models.dart';
-export 'package:asistente_deportivo/core/nutrition/score.dart';
+export 'package:asistente_deportivo/core/nutrition/goals.dart';
 export 'package:asistente_deportivo/core/nutrition/seed.dart';
 export 'package:asistente_deportivo/core/strength/models.dart';
 export 'package:asistente_deportivo/core/strength/session.dart';
@@ -61,6 +62,7 @@ export 'package:asistente_deportivo/data/local/local_store.dart';
 export 'package:asistente_deportivo/data/memory/memory_backend.dart';
 export 'package:asistente_deportivo/data/simulated/sim_data.dart';
 export 'package:asistente_deportivo/features/ai/photo_picker.dart';
+export 'package:asistente_deportivo/l10n/l10n.dart';
 export 'package:asistente_deportivo/platform/capability.dart';
 export 'package:asistente_deportivo/platform/health/health_service.dart';
 export 'package:asistente_deportivo/platform/location/location_service.dart';
@@ -164,6 +166,12 @@ Future<ProviderContainer> bootApp(
   WidgetTester tester, {
   bool signedIn = true,
   bool withSampleData = true,
+
+  /// La cuenta ya aceptó los términos.
+  bool consented = true,
+
+  /// Idiomas del iPhone.
+  List<Locale> locales = const [Locale('es', 'CL')],
   NotificationService? notifications,
   LocationService? location,
   Uint8List? photo,
@@ -171,11 +179,14 @@ Future<ProviderContainer> bootApp(
   List<Food> Function(List<Food> seed)? editFoods,
   List<Override> overrides = const [],
 }) async {
+  tester.platformDispatcher.localesTestValue = locales;
+  addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+  addTearDown(() => useLanguage(AppLanguage.es));
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final seed = seedFoodsFromJson(jsonDecode(File('assets/data/foods.seed.json').readAsStringSync()) as Map<String, dynamic>, demoUser.uid);
   final container = ProviderContainer(observers: [failedProviders], retry: retryQuickly, overrides: [
-    backendProvider.overrideWithValue(memoryBackend(seedFoods: editFoods?.call(seed) ?? seed, lookup: OfflineLookupRepository(), signedIn: signedIn, withSampleData: withSampleData)),
+    backendProvider.overrideWithValue(memoryBackend(seedFoods: editFoods?.call(seed) ?? seed, lookup: OfflineLookupRepository(), signedIn: signedIn, withSampleData: withSampleData, consented: consented)),
     localStoreProvider.overrideWithValue(LocalStore(prefs)),
     seedFoodsProvider.overrideWith((ref) async => seed),
     if (notifications != null) notificationServiceProvider.overrideWithValue(notifications),

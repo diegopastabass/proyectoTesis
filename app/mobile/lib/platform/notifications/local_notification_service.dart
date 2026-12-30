@@ -10,6 +10,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/activity/reminders.dart';
 import '../../core/cardio/fueling.dart';
+import '../../l10n/l10n.dart';
 import '../capability.dart';
 import 'notification_service.dart';
 
@@ -51,38 +52,46 @@ class LocalNotificationService implements NotificationService {
   final _taps = StreamController<String>.broadcast();
   Future<void>? _ready;
 
+  /// Idioma con que quedaron escritos los botones de los avisos.
+  AppLanguage? _language;
+
   IOSFlutterLocalNotificationsPlugin? get _ios => _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
 
-  Future<void> _init() => _ready ??= () async {
-        tzdata.initializeTimeZones();
-        try {
-          tz.setLocalLocation(tz.getLocation((await FlutterTimezone.getLocalTimezone()).identifier));
-        } on Object catch (e) {
-          // Sin zona horaria se usa UTC: los avisos saldrían a otra hora, pero salen.
-          debugPrint('Zona horaria no disponible: $e');
-        }
-        // El permiso se pide aparte, cuando el usuario activa un recordatorio.
-        final darwin = DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false,
-          notificationCategories: [
-            DarwinNotificationCategory(_fuelCategory, actions: [
-              DarwinNotificationAction.plain(FuelActionKind.eat.name, 'Comí'),
-              DarwinNotificationAction.plain(FuelActionKind.snooze.name, 'En $fuelSnoozeMin min'),
-              DarwinNotificationAction.plain(FuelActionKind.skip.name, 'Omitir', options: {DarwinNotificationActionOption.destructive}),
-            ]),
-          ],
-        );
-        await _plugin.initialize(
-          settings: InitializationSettings(iOS: darwin, macOS: darwin),
-          onDidReceiveNotificationResponse: (r) {
-            if (FuelActionKind.from(r.actionId) != null) return fuelActionInBackground(r);
-            if (r.payload case final route? when route.isNotEmpty) _taps.add(route);
-          },
-          onDidReceiveBackgroundNotificationResponse: fuelActionInBackground,
-        );
-      }();
+  Future<void> _init() {
+    // iOS guarda esos botones al iniciar: si cambió el idioma, se registran de nuevo.
+    if (_language != l10n.language) _ready = null;
+    _language = l10n.language;
+    return _ready ??= () async {
+      tzdata.initializeTimeZones();
+      try {
+        tz.setLocalLocation(tz.getLocation((await FlutterTimezone.getLocalTimezone()).identifier));
+      } on Object catch (e) {
+        // Sin zona horaria se usa UTC: los avisos saldrían a otra hora, pero salen.
+        debugPrint('Zona horaria no disponible: $e');
+      }
+      // El permiso se pide aparte, cuando el usuario activa un recordatorio.
+      final darwin = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+        notificationCategories: [
+          DarwinNotificationCategory(_fuelCategory, actions: [
+            DarwinNotificationAction.plain(FuelActionKind.eat.name, l10n.notices.ate),
+            DarwinNotificationAction.plain(FuelActionKind.snooze.name, l10n.notices.snooze(fuelSnoozeMin)),
+            DarwinNotificationAction.plain(FuelActionKind.skip.name, l10n.notices.skip, options: {DarwinNotificationActionOption.destructive}),
+          ]),
+        ],
+      );
+      await _plugin.initialize(
+        settings: InitializationSettings(iOS: darwin, macOS: darwin),
+        onDidReceiveNotificationResponse: (r) {
+          if (FuelActionKind.from(r.actionId) != null) return fuelActionInBackground(r);
+          if (r.payload case final route? when route.isNotEmpty) _taps.add(route);
+        },
+        onDidReceiveBackgroundNotificationResponse: fuelActionInBackground,
+      );
+    }();
+  }
 
   @override
   Future<CapabilityStatus> status() async {
@@ -165,8 +174,8 @@ class LocalNotificationService implements NotificationService {
         iOS: DarwinNotificationDetails(threadIdentifier: 'rest', presentBanner: true, presentSound: true, presentList: false),
       ),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      title: 'Descanso terminado',
-      body: 'Es hora de la siguiente serie.',
+      title: l10n.notices.restDone,
+      body: l10n.notices.restDoneBody,
       payload: '/fuerza/entrenar',
     );
   }

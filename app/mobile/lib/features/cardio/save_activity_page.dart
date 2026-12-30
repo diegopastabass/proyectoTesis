@@ -7,6 +7,7 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/fueling.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/rpe.dart';
 import '../../ui/widgets.dart';
 import 'cardio_widgets.dart';
@@ -42,7 +43,7 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
     CardioActivity? saved;
     final ok = await runGuarded(context, () async {
       saved = await ref.read(recordingProvider.notifier).save(title: _title.text, description: _description.text, rpe: _rpe, fueling: _fuel, logFuel: _logFuel);
-    }, success: 'Actividad guardada');
+    }, success: l10n.cardio.activitySaved);
     if (!mounted) return;
     if (ok && saved != null) {
       context.go('/cardio/historial/${saved!.id}');
@@ -52,7 +53,7 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
   }
 
   Future<void> _discard() async {
-    if (!await confirm(context, '¿Descartar esta actividad? La ruta no se guardará.', accept: 'Descartar', destructive: true)) return;
+    if (!await confirm(context, l10n.cardio.discardAsk, accept: l10n.common.discard, destructive: true)) return;
     await ref.read(recordingProvider.notifier).discard();
     if (mounted) context.go('/cardio');
   }
@@ -81,12 +82,12 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Guardar actividad'),
+        title: BarTitle(l10n.cardio.saveActivity),
         automaticallyImplyLeading: false,
         actions: [
           TextButton(
             onPressed: _saving ? null : _discard,
-            child: Text('Descartar', style: TextStyle(color: c.danger)),
+            child: Text(l10n.common.discard, style: TextStyle(color: c.danger)),
           ),
         ],
       ),
@@ -96,14 +97,14 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
           TextField(
             controller: _title,
             textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(labelText: 'Título', hintText: defaultTitle(r.discipline, r.startedAt)),
+            decoration: InputDecoration(labelText: l10n.common.title, hintText: defaultTitle(r.discipline, r.startedAt)),
           ),
           TextField(
             controller: _description,
             textCapitalization: TextCapitalization.sentences,
             minLines: 2,
             maxLines: 5,
-            decoration: const InputDecoration(labelText: 'Descripción', hintText: '¿Cómo te sentiste? ¿Algo que recordar de la ruta?'),
+            decoration: InputDecoration(labelText: l10n.common.description, hintText: l10n.cardio.notesHint),
           ),
           Center(
             child: DisciplinePicker(value: r.discipline, onChanged: ref.read(recordingProvider.notifier).setDiscipline),
@@ -111,9 +112,9 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
           AppCard(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('¿Qué tan dura fue?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+              Text(l10n.cardio.howHard, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
               const SizedBox(height: 2),
-              Text('Esfuerzo de toda la sesión, de 1 a 10. Con esto se calcula tu carga de entrenamiento.',
+              Text(l10n.cardio.effortHint,
                   style: TextStyle(fontSize: 12, color: c.muted)),
               const SizedBox(height: 10),
               RpePicker(value: _rpe, onChanged: (v) => setState(() => _rpe = v)),
@@ -136,8 +137,7 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'En rutas de más de una hora, comer 30 a 60 g de carbohidratos por hora ayuda a rendir y a recuperarte. '
-                    'La próxima vez puedes activar los recordatorios antes de iniciar.${bonus != null && bonus > 0 ? ' Hoy tu meta sube +$bonus kcal por esta ruta.' : ''}',
+                    l10n.cardio.nextTimeFuel + (bonus != null && bonus > 0 ? l10n.cardio.targetRaised(bonus) : ''),
                     style: TextStyle(fontSize: 12, color: c.muted, height: 1.4),
                   ),
                 ),
@@ -152,18 +152,18 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
           MetricGrid(activityMetrics(r.discipline, stats, kcal: estimateKcal(r.discipline, stats, kg))),
           if (stats.distanceM < 50)
             Text(
-              'La ruta es muy corta (${formatMeters(stats.distanceM)}). Puedes guardarla igual o descartarla.',
+              l10n.cardio.veryShort(formatMeters(stats.distanceM)),
               style: TextStyle(fontSize: 12, color: c.warning),
             ),
           FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: _saving ? null : _save,
             icon: const Icon(Icons.check),
-            label: const Text('Guardar'),
+            label: Text(l10n.common.save),
           ),
-          OutlinedButton.icon(onPressed: _saving ? null : _continue, icon: const Icon(Icons.play_arrow), label: const Text('Seguir grabando')),
+          OutlinedButton.icon(onPressed: _saving ? null : _continue, icon: const Icon(Icons.play_arrow), label: Text(l10n.cardio.keepRecording)),
           Text(
-            'Se guarda en el teléfono aunque no tengas internet y se respalda en tu cuenta cuando haya conexión.',
+            l10n.cardio.savedOffline,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11, color: c.faint),
           ),

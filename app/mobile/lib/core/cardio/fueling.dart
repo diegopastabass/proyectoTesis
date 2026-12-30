@@ -15,20 +15,21 @@ library;
 
 import 'dart:math' as math;
 
+import '../../l10n/l10n.dart';
 import '../common/numbers.dart';
 import '../nutrition/models.dart';
 import 'activity.dart';
 
 /// Duración que se planea (se elige al iniciar).
 enum PlannedDuration {
-  under1h('Menos de 1 h', 45),
-  h1to2('1–2 h', 90),
-  h2to3('2–3 h', 150),
-  over3h('Más de 3 h', 210);
+  under1h(45),
+  h1to2(90),
+  h2to3(150),
+  over3h(210);
 
-  const PlannedDuration(this.label, this.minutes);
+  const PlannedDuration(this.minutes);
 
-  final String label;
+  String get label => l10n.terms.plannedDuration(this);
 
   /// Minutos representativos del tramo.
   final int minutes;
@@ -42,27 +43,25 @@ enum PlannedDuration {
 
 /// Cómo cayó lo que se comió (se pregunta al terminar).
 enum FuelFeeling {
-  heavy('Me cayó pesado'),
-  good('Bien'),
-  lowEnergy('Me faltó energía');
+  heavy,
+  good,
+  lowEnergy;
 
-  const FuelFeeling(this.label);
-
-  final String label;
+  String get label => l10n.terms.fuelFeeling(this);
 
   static FuelFeeling? from(Object? name) => values.where((f) => f.name == name).firstOrNull;
 }
 
 /// Lo que se lleva para comer. Sin `refId` es genérico: gramos de carbohidratos.
 class FuelItem {
-  const FuelItem({this.kind = EntryKind.food, this.refId, required this.name, required this.unitGrams, required this.unitMacros, this.unitLabel});
+  const FuelItem({this.kind = EntryKind.food, this.refId, this._name = '', required this.unitGrams, required this.unitMacros, this.unitLabel});
 
   factory FuelItem.fromJson(Object? data) {
     if (data is! Map) return generic;
     return FuelItem(
       kind: data['kind'] == 'recipe' ? EntryKind.recipe : EntryKind.food,
       refId: data['refId'] as String?,
-      name: data['name'] as String? ?? generic.name,
+      name: data['name'] as String? ?? '',
       unitGrams: (data['unitGrams'] as num?)?.toDouble() ?? 1,
       unitMacros: data['unitMacros'] == null ? generic.unitMacros : Macros.fromMap(data['unitMacros']),
       unitLabel: data['unitLabel'] as String?,
@@ -70,11 +69,13 @@ class FuelItem {
   }
 
   /// 1 g de carbohidratos (4 kcal).
-  static const generic = FuelItem(name: 'Carbohidratos en ruta', unitGrams: 1, unitMacros: Macros(kcal: 4, carbs: 1));
+  static const generic = FuelItem(unitGrams: 1, unitMacros: Macros(kcal: 4, carbs: 1));
 
   final EntryKind kind;
   final String? refId;
-  final String name;
+  final String _name;
+
+  String get name => isGeneric ? l10n.cardio.genericCarbs : _name;
 
   /// Gramos de alimento de una unidad (un gel, un plátano…).
   final double unitGrams;
@@ -136,15 +137,14 @@ class FuelPlan {
 
   /// "20 g de carbohidratos" o "1 plátano (~23 g de carbohidratos)".
   String get doseText {
-    if (item.isGeneric) return '${carbsPerDose.round()} g de carbohidratos';
+    if (item.isGeneric) return l10n.cardio.gramsOfCarbs(carbsPerDose.round());
     final units = unitsPerDose;
     final carbs = (units * item.unitCarbs).round();
-    final label = item.unitLabel == null ? '' : ' ${item.unitLabel}';
-    return '${formatUnits(units)}$label de ${item.name} (~$carbs g de carbohidratos)';
+    return l10n.cardio.dose(formatUnits(units), item.unitLabel == null ? null : l10n.terms.portion(item.unitLabel!), item.name, carbs);
   }
 
   /// "40 g/h · cada 20 min".
-  String get summary => '$carbsPerHour g/h · cada $intervalMin min';
+  String get summary => l10n.cardio.doseRate(carbsPerHour, intervalMin);
 
   FuelPlan copyWith({int? carbsPerHour, int? intervalMin, int? firstAtMin, FuelItem? item}) => FuelPlan(
         carbsPerHour: carbsPerHour ?? this.carbsPerHour,
@@ -306,7 +306,7 @@ NewDiaryEntry? fuelDiaryEntry(FuelRecord r, {required String activityId, require
   return NewDiaryEntry(
     kind: item.kind,
     refId: item.refId ?? '',
-    name: item.isGeneric ? item.name : '${item.name} (en ruta)',
+    name: item.isGeneric ? item.name : l10n.cardio.onTheRoute(item.name),
     grams: round1(units * item.unitGrams),
     servings: item.isGeneric ? null : units,
     macros: r.totalMacros,
@@ -371,9 +371,9 @@ FuelSuggestion suggestFuelPlan(Discipline d, PlannedDuration duration, {List<Fue
   final cap = duration == PlannedDuration.over3h ? maxSuggestedCarbsPerHour : 60;
 
   if (duration == PlannedDuration.under1h) {
-    reasons.add('En menos de una hora no hace falta comer: basta con agua. Si igual quieres, te recordamos.');
+    reasons.add(l10n.cardio.fuelNotNeeded);
   } else {
-    reasons.add('Para ${duration.label.toLowerCase()} se recomiendan ${_rangeText(duration)} de carbohidratos por hora.');
+    reasons.add(l10n.cardio.fuelRecommended(duration.label.toLowerCase(), _rangeText(duration)));
   }
 
   final rated = history.where((h) => h.record.feeling != null).toList();
@@ -383,18 +383,18 @@ FuelSuggestion suggestFuelPlan(Discipline d, PlannedDuration duration, {List<Fue
     switch (last.record.feeling!) {
       case FuelFeeling.heavy:
         carbs = math.max(minSuggestedCarbsPerHour, math.min(carbs, lastRate - 10));
-        reasons.add('La última vez te cayó pesado con $lastRate g/h: bajamos a $carbs g/h. Prueba porciones más chicas, geles o bebida.');
+        reasons.add(l10n.cardio.fuelLower(lastRate, carbs));
       case FuelFeeling.lowEnergy:
         carbs = math.min(maxSuggestedCarbsPerHour, math.max(carbs, lastRate + 10));
-        reasons.add('La última vez te faltó energía con $lastRate g/h: subimos a $carbs g/h.');
+        reasons.add(l10n.cardio.fuelRaise(lastRate, carbs));
       case FuelFeeling.good:
         final goodStreak = rated.takeWhile((h) => h.record.feeling == FuelFeeling.good).length;
         // Lo que ya le funciona se respeta (aunque supere la tabla).
         carbs = math.max(carbs, math.min(lastRate, maxCarbsPerHour));
         if (goodStreak >= 3 && carbs < cap) {
-          reasons.add('Te ha ido bien $goodStreak veces seguidas. Si quieres entrenar tu intestino, puedes probar ${carbs + 10} g/h.');
+          reasons.add(l10n.cardio.fuelTrainGut(goodStreak, carbs + 10));
         } else if (lastRate >= carbs) {
-          reasons.add('La última vez te fue bien con $lastRate g/h: lo mantenemos.');
+          reasons.add(l10n.cardio.fuelKeep(lastRate));
         }
     }
   }
@@ -405,7 +405,7 @@ FuelSuggestion suggestFuelPlan(Discipline d, PlannedDuration duration, {List<Fue
     final wider = math.min(60, interval + 10);
     if (wider != interval) {
       interval = wider;
-      reasons.add('Omitiste varios avisos en tus últimas rutas: los espaciamos cada $interval min.');
+      reasons.add(l10n.cardio.fuelSpaced(interval));
     }
   }
 

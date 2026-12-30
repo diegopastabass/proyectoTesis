@@ -8,11 +8,10 @@ import '../../app/theme.dart';
 import '../../core/activity/models.dart';
 import '../../core/common/date.dart';
 import '../../core/common/numbers.dart';
+import '../../l10n/l10n.dart';
 import '../../platform/capability.dart';
 import '../../platform/platform_providers.dart';
 import '../../ui/widgets.dart';
-
-const _weekdayInitials = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 /// Pasos del día (y de la semana) leídos desde Apple Salud.
 /// No se muestra donde Apple Salud no existe (web, Android por ahora).
@@ -31,11 +30,11 @@ class StepsCard extends ConsumerWidget {
     final header = Row(children: [
       Icon(Icons.directions_walk, size: 18, color: c.primary),
       const SizedBox(width: 8),
-      Expanded(child: Text('Pasos', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong))),
-      Text('Apple Salud', style: TextStyle(fontSize: 11, color: c.faint)),
+      Expanded(child: Text(l10n.common.steps, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong))),
+      Text(l10n.common.appleHealth, style: TextStyle(fontSize: 11, color: c.faint)),
       if (status.usable)
         IconButton(
-          tooltip: 'Actualizar pasos',
+          tooltip: l10n.activity.refreshSteps,
           visualDensity: VisualDensity.compact,
           onPressed: () => ref.invalidate(weekStepsProvider(date)),
           icon: Icon(Icons.refresh, size: 18, color: c.muted),
@@ -51,7 +50,7 @@ class StepsCard extends ConsumerWidget {
         header,
         if (!status.usable) ...[
           const SizedBox(height: 4),
-          Text('Conecta Apple Salud para ver los pasos que registran tu iPhone y tu reloj.',
+          Text(l10n.activity.connectHealthHint,
               style: TextStyle(fontSize: 12, color: c.muted, height: 1.4)),
           const SizedBox(height: 10),
           Align(
@@ -59,16 +58,16 @@ class StepsCard extends ConsumerWidget {
             child: FilledButton.tonalIcon(
               onPressed: () => runGuarded(context, () async {
                 final result = await connectHealth(ref);
-                if (result == CapabilityStatus.denied) throw Exception('No se pudo abrir el permiso de Apple Salud.');
+                if (result == CapabilityStatus.denied) throw Exception(l10n.activity.healthPermissionFailed);
               }),
               icon: const Icon(Icons.favorite_border, size: 18),
-              label: const Text('Conectar Apple Salud'),
+              label: Text(l10n.activity.connectAppleHealth),
             ),
           ),
         ] else
           AsyncView(
             ref.watch(weekStepsProvider(date)),
-            loadingText: 'Leyendo Apple Salud…',
+            loadingText: l10n.activity.readingHealth,
             builder: (week) => _StepsWeek(date: date, week: week),
           ),
       ]),
@@ -96,12 +95,12 @@ class _StepsWeek extends StatelessWidget {
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(formatNumber(today, maxFractionDigits: 0),
               style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: c.fgStrong, fontFeatures: tabular)),
-          Text(date == todayKey() ? 'pasos hoy' : 'pasos ese día', style: TextStyle(fontSize: 11, color: c.faint)),
+          Text(date == todayKey() ? l10n.activity.stepsToday : l10n.activity.stepsThatDay, style: TextStyle(fontSize: 11, color: c.faint)),
         ]),
         const SizedBox(width: 16),
         Expanded(
           child: Semantics(
-            label: 'Pasos de los últimos 7 días',
+            label: l10n.activity.stepsLast7,
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               for (final d in days)
                 Expanded(
@@ -115,7 +114,7 @@ class _StepsWeek extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(_weekdayInitials[fromDateKey(d).weekday - 1],
+                    Text(l10n.format.weekdayInitials[fromDateKey(d).weekday - 1],
                         style: TextStyle(fontSize: 10, color: d == date ? c.primary : c.faint)),
                   ]),
                 ),
@@ -127,7 +126,7 @@ class _StepsWeek extends StatelessWidget {
         const SizedBox(height: 8),
         // HealthKit no avisa si se negó el permiso: solo devuelve 0.
         Text(
-          '¿Ves 0 pasos? Revisa en la app Salud › tu perfil › Apps › NutriApp que esté permitido leer "Pasos".',
+          l10n.activity.zeroSteps,
           style: TextStyle(fontSize: 11, color: c.warning, height: 1.4),
         ),
       ],

@@ -5,6 +5,8 @@
 /// contra su fuente (RNF-14: registrar por qué cambió el plan).
 library;
 
+import '../../l10n/l10n.dart';
+
 class Reason {
   const Reason(this.text, {this.source});
 
@@ -86,6 +88,12 @@ abstract final class Sources {
   /// Session-RPE en fuerza.
   static const strengthRpe = 'day2004monitoring';
 
+  /// Razón entre la carga reciente y la habitual.
+  static const workloadRatio = 'gabbett2016training';
+
+  /// Por qué esa razón orienta y no diagnostica.
+  static const ratioLimits = 'impellizzeri2020acute';
+
   /// Ecuación de Mifflin-St Jeor (gasto en reposo).
   static const mifflin = 'mifflin1990new';
 
@@ -100,14 +108,16 @@ abstract final class Sources {
 
   /// Nombre corto de cada fuente, para mostrarlo bajo la razón.
   static String label(String source) => switch (source) {
-        concurrent => 'Revisión de metaanálisis sobre entrenamiento concurrente',
-        interference => 'Guía de entrenamiento concurrente',
-        sessionRpe => 'Foster et al., 2001 (carga por RPE de la sesión)',
-        strengthRpe => 'Day et al., 2004 (RPE en fuerza)',
+        concurrent => l10n.plan.sourceConcurrent,
+        interference => l10n.plan.sourceInterference,
+        sessionRpe => l10n.plan.sourceSessionRpe,
+        strengthRpe => l10n.plan.sourceStrengthRpe,
+        workloadRatio => l10n.plan.sourceWorkloadRatio,
+        ratioLimits => l10n.plan.sourceRatioLimits,
         mifflin => 'Mifflin et al., 1990',
-        adherence => 'Rhodes et al., 2017 (adherencia a la fuerza)',
-        personalization => 'Tong et al., 2021 (personalización)',
-        design => 'Regla propia de la app',
+        adherence => l10n.plan.sourceAdherence,
+        personalization => l10n.plan.sourcePersonalization,
+        design => l10n.plan.sourceOwn,
         _ => source,
       };
 }

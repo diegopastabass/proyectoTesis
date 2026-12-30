@@ -6,20 +6,23 @@ import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
+import '../../app/today_providers.dart';
 import '../../core/common/date.dart';
 import '../../core/nutrition/copy.dart';
+import '../../core/nutrition/goals.dart';
 import '../../core/nutrition/macros.dart';
 import '../../core/nutrition/models.dart';
-import '../../core/nutrition/score.dart';
 import '../../core/common/numbers.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/macros.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
 import '../activity/steps_card.dart';
+import 'pace_card.dart';
 import 'water_card.dart';
 
-/// Diario del día: puntaje, macros contra objetivos y comidas registradas.
+/// Diario del día: ritmo, nutrientes contra sus rangos y comidas registradas.
 class DiaryPage extends ConsumerStatefulWidget {
   const DiaryPage({super.key, this.initialDate, this.request});
 
@@ -57,7 +60,6 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
     final totals = sumMacros((list ?? const <DiaryEntry>[]).map((e) => e.macros));
     final ctx = ref.watch(nutritionDataProvider).value?.ctx;
     final withoutFiber = ctx == null ? 0 : (list ?? const <DiaryEntry>[]).where((e) => ctx.lacksFiber(e.kind, e.refId)).length;
-    final score = dailyScore(totals, goals);
     final isEmpty = list != null && list.isEmpty;
     final previous = addDays(_date, -1);
     final previousList = ref.watch(dayEntriesProvider(previous)).value;
@@ -70,50 +72,46 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
       Row(children: [
         Expanded(child: Align(alignment: Alignment.centerLeft, child: DateNav(date: _date, onChanged: (d) => setState(() => _date = d)))),
         IconButton(
-          tooltip: 'Copiar de otro día',
-          onPressed: () => showSheet<void>(context, title: 'Copiar comidas', builder: (_) => CopyMealsSheet(target: _date)),
+          tooltip: l10n.nutrition.copyFromDay,
+          onPressed: () => showSheet<void>(context, title: l10n.nutrition.copyMeals, builder: (_) => CopyMealsSheet(target: _date)),
           icon: const Icon(Icons.content_copy),
         ),
         IconButton.filled(
-          tooltip: 'Registrar comida',
+          tooltip: l10n.nutrition.logMeal,
           onPressed: () => context.openLog(date: _date),
           icon: const Icon(Icons.playlist_add),
         ),
       ]),
-      AppCard(
-        padding: const EdgeInsets.all(16),
-        child: DaySummary(
-          totals: totals,
-          goals: goals,
-          score: score,
-          empty: isEmpty,
-          note: switch (withoutFiber) {
-            0 => null,
-            1 => 'Un alimento no trae su fibra: puede ser más.',
-            _ => '$withoutFiber alimentos no traen su fibra: puede ser más.',
-          },
-        ),
+      _DayCard(
+        date: _date,
+        totals: totals,
+        goals: goals,
+        note: switch (withoutFiber) {
+          0 => null,
+          1 => l10n.nutrition.oneWithoutFiber,
+          _ => l10n.nutrition.someWithoutFiber(withoutFiber),
+        },
       ),
       if (bonus > 0) RouteBonusNote(date: _date, kcal: bonus),
       if (ref.watch(previewEnabledProvider) && _date == todayKey())
-        EntryCard(icon: Icons.track_changes, title: 'Metas de hoy', subtitle: 'Según tu entrenamiento, y cuándo conviene comer', onTap: () => context.push('/metas')),
+        EntryCard(icon: Icons.track_changes, title: l10n.nutrition.todaysTargets, subtitle: l10n.nutrition.targetsHint, onTap: () => context.push('/metas')),
       StepsCard(date: _date),
       WaterCard(date: _date),
       if (entries is AsyncError) ErrorView(entries.error!),
       if (list == null && entries is! AsyncError) const LoadingView(),
       if (repeat.isNotEmpty)
         _RepeatCard(
-          title: _date == todayKey() ? 'Repetir de ayer' : 'Repetir del ${weekdayDate(previous)}',
+          title: _date == todayKey() ? l10n.nutrition.repeatYesterday : l10n.nutrition.repeatFrom(weekdayDate(previous)),
           meals: repeat,
           source: previousMeals!,
           onCopy: (slots) => _copy(previousMeals.where((e) => slots.contains(e.meal)).toList()),
         ),
       if (isEmpty)
-        const AppCard(
+        AppCard(
           child: EmptyState(
             icon: Icons.restaurant_menu,
-            title: 'Sin registros este día',
-            message: 'Toca el botón de registrar para pegar una lista como "Arroz 100g, Huevos x3".',
+            title: l10n.nutrition.noEntriesDay,
+            message: l10n.nutrition.noEntriesHint,
           ),
         ),
       if (list != null)
@@ -128,7 +126,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
             ),
       if (routeItems.isNotEmpty) _MealCard(slot: MealSlot.snack, route: true, items: routeItems, onDelete: _delete),
       if (list != null && list.isNotEmpty)
-        Text('Total del día: ${formatMacro(MacroKey.kcal, totals.kcal)} kcal', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
+        Text(l10n.nutrition.dayTotal(formatMacro(MacroKey.kcal, totals.kcal)), textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
     ]);
   }
 
@@ -136,7 +134,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
     final actions = ref.read(nutritionActionsProvider);
     final date = _date;
     if (await runGuarded(context, () => actions.deleteEntry(date, e)) && mounted) {
-      showUndo(context, '«${e.name}» eliminado', () => actions.restoreEntry(date, e).ignore());
+      showUndo(context, l10n.nutrition.entryDeleted(e.name), () => actions.restoreEntry(date, e).ignore());
     }
   }
 
@@ -147,12 +145,73 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
   }
 }
 
-String copiedText(int n) => '$n ${n == 1 ? 'registro copiado' : 'registros copiados'}';
+/// Cómo va el día: ritmo, cada nutriente contra su rango y los días de la semana en rango.
+class _DayCard extends ConsumerWidget {
+  const _DayCard({required this.date, required this.totals, required this.goals, this.note});
+
+  final String date;
+  final Macros totals;
+  final Goals goals;
+
+  /// Aclaración bajo las barras, por ejemplo si falta la fibra de un alimento.
+  final String? note;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final pace = ref.watch(dayPaceProvider(date));
+    final hidden = ref.watch(localFlagProvider(UiFlag.paceHidden));
+    final bars = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final k in MacroKey.values)
+        if (k != MacroKey.kcal) ...[
+          if (k != MacroKey.protein) const SizedBox(height: 10),
+          MacroBar(macro: k, value: totals[k], range: goals.range(k)),
+        ],
+      if (note != null) ...[
+        const SizedBox(height: 6),
+        Text(note!, style: TextStyle(fontSize: 12, height: 1.3, color: c.muted)),
+      ],
+    ]);
+    if (pace == null) return AppCard(padding: const EdgeInsets.all(16), child: bars);
+    return AppCard(
+      child: Stack(children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            PaceSummary(date: date, pace: pace, child: bars),
+            if (!hidden) ...[const SizedBox(height: 16), const Divider(), const SizedBox(height: 12), WeekInRange(date: date)],
+          ]),
+        ),
+        if (!hidden)
+          Positioned(
+            right: 2,
+            top: 4,
+            child: PopupMenuButton<void>(
+              tooltip: l10n.pace.options,
+              icon: Icon(Icons.more_horiz, color: c.muted),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  onTap: () {
+                    ref.read(localFlagProvider(UiFlag.paceHidden).notifier).set(true);
+                    showToast(context, l10n.pace.hidden, icon: Icons.visibility_off_outlined);
+                  },
+                  child: Text(l10n.pace.hide),
+                ),
+              ],
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+String copiedText(int n) => l10n.nutrition.entriesCopied(n);
 
 /// Texto corto con los primeros nombres: "Avena, Leche y 2 más".
 String _preview(List<DiaryEntry> items) {
   final names = items.map((e) => e.name).toList();
-  return '${names.take(2).join(', ')}${names.length > 2 ? ' y ${names.length - 2} más' : ''}';
+  final first = names.take(2).join(', ');
+  return names.length > 2 ? l10n.nutrition.andMore(first, names.length - 2) : first;
 }
 
 /// Comidas del día anterior que hoy aún no tienen registros, para repetirlas con un toque.
@@ -175,7 +234,7 @@ class _RepeatCard extends StatelessWidget {
             ? TextButton(
                 style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 onPressed: () => onCopy(meals.toSet()),
-                child: const Text('Copiar todo'),
+                child: Text(l10n.nutrition.copyAll),
               )
             : null,
       ),
@@ -184,23 +243,25 @@ class _RepeatCard extends StatelessWidget {
           () {
             final items = source.where((e) => e.meal == slot).toList();
             final kcal = sumMacros(items.map((e) => e.macros)).kcal;
+            final copy = FilledButton.tonal(
+              style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+              onPressed: () => onCopy({slot}),
+              child: Text(l10n.nutrition.copy, semanticsLabel: l10n.nutrition.copySlot(slot.label.toLowerCase())),
+            );
             return Padding(
               padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
               child: Row(children: [
-                Icon(mealMeta[slot]!.icon, size: 18, color: c.muted),
+                Icon(slot.icon, size: 18, color: c.muted),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${mealMeta[slot]!.label} · ${formatMacro(MacroKey.kcal, kcal)} kcal',
+                    Text('${slot.label} · ${formatMacro(MacroKey.kcal, kcal)} kcal',
                         style: TextStyle(fontSize: 14, color: c.fgStrong, fontFeatures: tabular)),
-                    Text(_preview(items), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.faint)),
+                    ShortText(_preview(items), lines: 1, largeLines: 3, style: TextStyle(fontSize: 12, color: c.faint)),
+                    if (largeText(context)) copy,
                   ]),
                 ),
-                FilledButton.tonal(
-                  style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
-                  onPressed: () => onCopy({slot}),
-                  child: Text('Copiar', semanticsLabel: 'Copiar ${mealMeta[slot]!.label.toLowerCase()}'),
-                ),
+                if (!largeText(context)) copy,
               ]),
             );
           }(),
@@ -251,7 +312,7 @@ class _CopyMealsSheetState extends ConsumerState<CopyMealsSheet> {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(children: [
-          Text('Desde', style: TextStyle(fontSize: 12, color: c.muted)),
+          Text(l10n.nutrition.from, style: TextStyle(fontSize: 12, color: c.muted)),
           Expanded(
             child: Align(
               alignment: Alignment.centerRight,
@@ -268,15 +329,15 @@ class _CopyMealsSheetState extends ConsumerState<CopyMealsSheet> {
           if (entries is AsyncError) ErrorView(entries.error!),
           if (list == null && entries is! AsyncError) const LoadingView(),
           if (list != null && list.isEmpty)
-            const AppCard(child: EmptyState(icon: Icons.event_busy, title: 'Sin registros ese día', message: 'Elige otro día con las flechas.')),
+            AppCard(child: EmptyState(icon: Icons.event_busy, title: l10n.nutrition.noEntriesThatDay, message: l10n.nutrition.pickAnotherDay)),
           for (final slot in meals)
             CardList(
               header: CardHeader(
-                mealMeta[slot]!.label,
-                icon: mealMeta[slot]!.icon,
+                slot.label,
+                icon: slot.icon,
                 trailing: Checkbox(
                   value: !_skipped.contains(slot),
-                  semanticLabel: 'Copiar ${mealMeta[slot]!.label.toLowerCase()}',
+                  semanticLabel: l10n.nutrition.copySlot(slot.label.toLowerCase()),
                   onChanged: (v) => setState(() => v == true ? _skipped.remove(slot) : _skipped.add(slot)),
                 ),
               ),
@@ -285,7 +346,7 @@ class _CopyMealsSheetState extends ConsumerState<CopyMealsSheet> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     child: Row(children: [
-                      Expanded(child: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.fg))),
+                      Expanded(child: ShortText(e.name, style: TextStyle(fontSize: 14, color: c.fg))),
                       Text('${e.grams.round()} g', style: TextStyle(fontSize: 12, color: c.faint, fontFeatures: tabular)),
                     ]),
                   ),
@@ -300,7 +361,7 @@ class _CopyMealsSheetState extends ConsumerState<CopyMealsSheet> {
           child: FilledButton.icon(
             onPressed: selected.isEmpty || _saving ? null : () => _copy(selected),
             icon: const Icon(Icons.content_copy, size: 18),
-            label: Text(selected.isEmpty ? 'Nada que copiar' : 'Copiar ${selected.length} a ${widget.target == todayKey() ? 'hoy' : weekdayDate(widget.target)}'),
+            label: Text(selected.isEmpty ? l10n.nutrition.nothingToCopy : l10n.nutrition.copyCount(selected.length, widget.target == todayKey() ? null : weekdayDate(widget.target))),
           ),
         ),
       ),
@@ -325,12 +386,11 @@ class _MealCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final meta = route ? const MealMeta('En ruta', Icons.route) : mealMeta[slot]!;
     return CardList(
       header: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: preview && !route ? () => context.push('/diario/comida/${slot.name}${date == null ? '' : '?d=$date'}') : null,
-        child: CardHeader(meta.label, icon: meta.icon, trailing: MacroInline(sumMacros(items.map((i) => i.macros)), fontSize: 11)),
+        child: CardHeader(route ? l10n.nutrition.onTheGo : slot.label, icon: route ? Icons.route : slot.icon, trailing: MacroInline(sumMacros(items.map((i) => i.macros)), fontSize: 11)),
       ),
       children: [
         for (final e in items)
@@ -342,10 +402,10 @@ class _MealCard extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.fg)),
+                    ShortText(e.name, style: TextStyle(fontSize: 14, color: c.fg)),
                     const SizedBox(height: 2),
                     Wrap(spacing: 8, children: [
-                      Text('${e.servings != null ? '${plainEs(e.servings!)} porc. · ' : ''}${e.grams.round()} g',
+                      Text([if (e.servings != null) l10n.nutrition.servingsShort(plainNumber(e.servings!)), '${e.grams.round()} g'].join(' · '),
                           style: TextStyle(fontSize: 12, color: c.faint, fontFeatures: tabular)),
                       MacroInline(e.macros),
                     ]),
@@ -353,7 +413,7 @@ class _MealCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Eliminar ${e.name}',
+                tooltip: l10n.nutrition.deleteEntry(e.name),
                 onPressed: () => onDelete(e),
                 icon: Icon(Icons.delete_outline, size: 20, color: c.danger),
               ),
@@ -375,12 +435,12 @@ class RouteBonusNote extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final routes = ref.watch(routeBonusesProvider)[date] ?? const [];
-    final what = routes.length == 1 ? 'tu ${routes.first.activity.discipline.titleBase.toLowerCase()}' : 'tus ${routes.length} rutas';
+    final what = routes.length == 1 ? l10n.nutrition.yourOuting(l10n.terms.outing(routes.first.activity.discipline)) : l10n.nutrition.yourRoutes(routes.length);
     return AppCard(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       onTap: () => showSheet<void>(
         context,
-        title: 'Meta con tu ruta',
+        title: l10n.nutrition.targetWithRoute,
         builder: (_) => PageBody(gap: 12, children: [
           for (final r in routes)
             Row(children: [
@@ -390,10 +450,7 @@ class RouteBonusNote extends ConsumerWidget {
               Text('+${formatNumber(r.kcal)} kcal', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: tabular)),
             ]),
           Text(
-            'Lo que gastaste en la ruta se suma a tu meta de hoy, sobre todo en carbohidratos: son el combustible del ejercicio '
-            'y de la recuperación. Lo que comiste en ruta ya está contado dentro de esa energía, así que no se descuenta de tu día.\n\n'
-            'Se cuenta el gasto neto (sin el reposo, que ya está en tu gasto diario), estimado con tu peso y la velocidad de la ruta. '
-            'Puedes desactivarlo en Ajustes › Rutas.',
+            l10n.nutrition.routeBonusHelp,
             style: TextStyle(fontSize: 13, color: c.fg, height: 1.5),
           ),
         ]),
@@ -402,7 +459,7 @@ class RouteBonusNote extends ConsumerWidget {
         Icon(Icons.bolt, size: 18, color: c.primary),
         const SizedBox(width: 10),
         Expanded(
-          child: Text('Tu meta sube +${formatNumber(kcal)} kcal por $what', style: TextStyle(fontSize: 13, color: c.fgStrong)),
+          child: Text(l10n.nutrition.targetGoesUp(formatNumber(kcal), what), style: TextStyle(fontSize: 13, color: c.fgStrong)),
         ),
         Icon(Icons.info_outline, size: 18, color: c.faint),
       ]),

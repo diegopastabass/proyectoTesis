@@ -9,6 +9,7 @@ library;
 import 'dart:typed_data';
 
 import '../../core/ai/ai_models.dart';
+import '../../l10n/l10n.dart';
 
 enum AiMode {
   /// Gemini con la clave de `env/gemini.json`.
@@ -32,12 +33,12 @@ class AiException implements Exception {
   /// Mensaje para el usuario.
   String get message => switch (kind) {
     // La causa es la clave de Gemini (falta, venció o no es válida): se corrige en `env/gemini.json`.
-    AiErrorKind.notConfigured => 'El asistente no está disponible en esta versión de la app. Puedes registrar a mano.',
-    AiErrorKind.quota => 'Se acabaron las consultas gratuitas al asistente por ahora (se renuevan cada día). Puedes registrar a mano.',
-    AiErrorKind.network => 'No hay conexión con el asistente. Revisa tu internet o registra a mano.',
-    AiErrorKind.blocked => 'El asistente no pudo procesar esta foto o texto. Prueba con otra o registra a mano.',
-    AiErrorKind.invalidResponse => 'El asistente respondió algo que no pudimos leer. Prueba otra vez.',
-    AiErrorKind.server => 'El asistente no está disponible en este momento. Prueba en unos minutos.',
+    AiErrorKind.notConfigured => l10n.ai.aiOff,
+    AiErrorKind.quota => l10n.ai.aiQuota,
+    AiErrorKind.network => l10n.ai.aiOffline,
+    AiErrorKind.blocked => l10n.ai.aiRejected,
+    AiErrorKind.invalidResponse => l10n.ai.aiUnreadable,
+    AiErrorKind.server => l10n.ai.aiBusy,
   };
 
   @override

@@ -90,6 +90,14 @@ class FoodSource {
   Map<String, dynamic> toMap() => {'type': _sourceCodes[type], 'ref': ref, 'license': license};
 }
 
+/// Cómo se llama en inglés un alimento del catálogo base.
+class EnglishName {
+  const EnglishName(this.name, [this.aliases = const []]);
+
+  final String name;
+  final List<String> aliases;
+}
+
 class Food {
   const Food({
     required this.id,
@@ -104,6 +112,8 @@ class Food {
     this.verified = false,
     required this.createdBy,
     this.fiberMissing = false,
+    this.english,
+    this.otherNames = const [],
   });
 
   final String id;
@@ -126,35 +136,31 @@ class Food {
   /// ese dato. En `per100g` queda en 0, y las pantallas lo muestran como "sin dato".
   final bool fiberMissing;
 
-  Food copyWith({String? id, FoodInput? input, bool? fiberMissing}) => Food(
+  /// Nombre en inglés, si es del catálogo base (solo lo trae la semilla; no se guarda).
+  final EnglishName? english;
+
+  /// Cómo se llama en el otro idioma: sirve para encontrarlo al escribir, no se guarda.
+  final List<String> otherNames;
+
+  Food copyWith({String? id, String? name, Macros? per100g, List<String>? otherNames, FoodInput? input, bool? fiberMissing}) => Food(
         id: id ?? this.id,
-        name: input?.name ?? name,
+        name: name ?? input?.name ?? this.name,
         aliases: input?.aliases ?? aliases,
         brand: input != null ? input.brand : brand,
         barcode: input != null ? input.barcode : barcode,
-        per100g: input?.per100g ?? per100g,
+        per100g: per100g ?? input?.per100g ?? this.per100g,
         portions: input?.portions ?? portions,
         density: input != null ? input.density : density,
         source: source,
         verified: verified,
         createdBy: createdBy,
         fiberMissing: fiberMissing ?? input?.fiberMissing ?? this.fiberMissing,
+        english: english,
+        otherNames: otherNames ?? this.otherNames,
       );
 
   /// El mismo alimento, ya con su fibra por 100 g.
-  Food withFiber(double fiber) => Food(
-        id: id,
-        name: name,
-        aliases: aliases,
-        brand: brand,
-        barcode: barcode,
-        per100g: per100g.withFiber(fiber),
-        portions: portions,
-        density: density,
-        source: source,
-        verified: verified,
-        createdBy: createdBy,
-      );
+  Food withFiber(double fiber) => copyWith(per100g: per100g.withFiber(fiber), fiberMissing: false);
 }
 
 /// Campos que el usuario edita en el formulario de alimento.
@@ -180,6 +186,17 @@ class FoodInput {
 
   /// La etiqueta no trae la fibra: se guarda sin ese dato, no como 0.
   final bool fiberMissing;
+
+  FoodInput named(String name) => FoodInput(
+        name: name,
+        aliases: aliases,
+        brand: brand,
+        barcode: barcode,
+        per100g: per100g,
+        portions: portions,
+        density: density,
+        fiberMissing: fiberMissing,
+      );
 
   Map<String, dynamic> toMap() => {
         'name': name,
@@ -280,7 +297,7 @@ class Goals {
 
   final Map<MacroKey, Range> ranges;
 
-  /// Pesos relativos; se normalizan al calcular el puntaje.
+  /// Pesos del puntaje de la versión web. La app no los usa, pero los conserva al guardar.
   final Map<MacroKey, double> weights;
 
   Range range(MacroKey k) => ranges[k]!;
@@ -368,4 +385,22 @@ class DiaryEntry extends NewDiaryEntry {
 
   /// Milisegundos desde epoch.
   final int createdAt;
+
+  /// El mismo registro con otro nombre a la vista.
+  DiaryEntry named(String name) => name == this.name
+      ? this
+      : DiaryEntry(
+          id: id,
+          createdAt: createdAt,
+          kind: kind,
+          refId: refId,
+          name: name,
+          grams: grams,
+          servings: servings,
+          macros: macros,
+          meal: meal,
+          rawInput: rawInput,
+          source: source,
+          activityId: activityId,
+        );
 }

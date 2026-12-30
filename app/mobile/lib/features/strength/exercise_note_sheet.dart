@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 import 'set_options.dart';
 
@@ -11,9 +12,9 @@ import 'set_options.dart';
 Future<void> editExerciseNote(BuildContext context, WidgetRef ref, {required String exerciseId, required String name}) async {
   final current = ref.read(exerciseNotesProvider).value?[exerciseId] ?? '';
   final actions = ref.read(strengthActionsProvider);
-  final saved = await compactSheet<String>(context, title: 'Nota de $name', children: (sheet) => [_NoteEditor(initial: current)]);
+  final saved = await compactSheet<String>(context, title: l10n.strength.noteOf(name), children: (sheet) => [_NoteEditor(initial: current)]);
   if (saved == null || saved.trim() == current.trim() || !context.mounted) return;
-  await runGuarded(context, () => actions.saveExerciseNote(exerciseId, saved), success: saved.trim().isEmpty ? 'Nota borrada' : 'Nota guardada');
+  await runGuarded(context, () => actions.saveExerciseNote(exerciseId, saved), success: saved.trim().isEmpty ? l10n.strength.noteDeleted : l10n.strength.noteSaved);
 }
 
 class _NoteEditor extends StatefulWidget {
@@ -40,7 +41,7 @@ class _NoteEditorState extends State<_NoteEditor> {
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 8 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Aparece cada vez que hagas este ejercicio. Sirve para el ajuste de la máquina, el agarre o lo que quieras recordar.',
+        Text(l10n.strength.noteHint,
             style: TextStyle(fontSize: 13, color: c.muted, height: 1.3)),
         const SizedBox(height: 10),
         TextField(
@@ -50,15 +51,15 @@ class _NoteEditorState extends State<_NoteEditor> {
           maxLines: 5,
           maxLength: 280,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(hintText: 'Ej.: asiento en 4, agarre cerrado'),
+          decoration: InputDecoration(hintText: l10n.strength.noteExample),
         ),
         const SizedBox(height: 4),
-        FilledButton(onPressed: () => Navigator.pop(context, _controller.text), child: const Text('Guardar')),
+        FilledButton(onPressed: () => Navigator.pop(context, _controller.text), child: Text(l10n.common.save)),
         if (widget.initial.isNotEmpty)
           TextButton(
             style: TextButton.styleFrom(foregroundColor: c.danger),
             onPressed: () => Navigator.pop(context, ''),
-            child: const Text('Borrar nota'),
+            child: Text(l10n.strength.deleteNote),
           ),
       ]),
     );

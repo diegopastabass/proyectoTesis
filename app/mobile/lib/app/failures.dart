@@ -5,6 +5,8 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderBase;
 
+import '../l10n/l10n.dart';
+
 /// Reintentos solos ante un problema pasajero: cuatro, en unos 3 segundos. Después se
 /// muestra la falla con su botón, en vez de seguir en "Cargando…".
 Duration? retryQuickly(int count, Object error) => ProviderContainer.defaultRetry(count, error, maxRetries: 4);
@@ -28,8 +30,6 @@ final failedProviders = FailedProviders();
 
 final _code = RegExp(r'^\[([\w-]+)/([\w-]+)\]');
 
-const _offline = 'No hay conexión. Revisa tu internet y prueba otra vez.';
-
 /// Lo que se le dice al usuario. Los errores de Firebase y de la red llegan en inglés y
 /// con códigos: se traducen los que puede resolver, y el resto queda en una frase simple.
 String errorMessage(Object e) {
@@ -37,12 +37,12 @@ String errorMessage(Object e) {
   final code = _code.firstMatch(text)?[2];
   if (code == null) {
     final network = text.startsWith('SocketException') || text.startsWith('ClientException') || text.contains('Failed host lookup') || text.startsWith('TimeoutException');
-    return network ? _offline : text;
+    return network ? l10n.common.offline : text;
   }
   return switch (code) {
-    'unavailable' || 'network-request-failed' || 'deadline-exceeded' => _offline,
-    'permission-denied' || 'unauthenticated' || 'user-token-expired' => 'Tu sesión ya no tiene acceso a estos datos. Cierra sesión en Ajustes y vuelve a entrar.',
-    'resource-exhausted' || 'too-many-requests' => 'Hoy se alcanzó el límite de uso. Prueba más tarde.',
-    _ => 'Algo falló ($code). Prueba otra vez.',
+    'unavailable' || 'network-request-failed' || 'deadline-exceeded' => l10n.common.offline,
+    'permission-denied' || 'unauthenticated' || 'user-token-expired' => l10n.common.noAccess,
+    'resource-exhausted' || 'too-many-requests' => l10n.common.usageLimit,
+    _ => l10n.common.somethingFailed(code),
   };
 }

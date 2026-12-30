@@ -18,14 +18,15 @@ class _Day extends Notifier<String> {
 void main() {
   testWidgets('sin sesión muestra el ingreso y entra en modo demostración', (tester) async {
     await bootApp(tester, signedIn: false);
-    expect(find.text('Entrar en modo demostración'), findsOneWidget);
-    await tap(tester, find.text('Entrar en modo demostración'));
-    expect(find.text('PUNTAJE'), findsOneWidget);
+    await tap(tester, find.text('Ver la demostración'));
+    expect(find.text('Entrenamiento'), findsOneWidget, reason: 'la app abre en «Hoy»');
   });
 
   testWidgets('recorre nutrición, fuerza, cardio y ajustes', (tester) async {
     final container = await bootApp(tester);
     final screens = {
+      '/': 'Últimos 7 días',
+      '/diario': 'Tu rango',
       '/alimentos': 'Arroz blanco cocido',
       '/recetas': 'Aún no tienes recetas',
       '/recetas/nueva': 'Nueva receta',
@@ -35,7 +36,7 @@ void main() {
       '/fuerza/rutinas/demo-pecho': 'Editar rutina',
       '/fuerza/historial': 'Historial',
       '/fuerza/historial/demo-w2': 'Tus avances',
-      '/fuerza/progreso': 'Constancia',
+      '/progreso/fuerza': 'Constancia',
       '/fuerza/ejercicios': 'Ejercicios',
       '/fuerza/ejercicios/Barbell_Bench_Press_-_Medium_Grip': 'Press de banca con barra',
       '/cardio': 'INICIAR',
@@ -43,7 +44,8 @@ void main() {
       '/cardio/historial/demo-running-1': 'Parciales por kilómetro',
       '/cardio/historial/demo-trekking-6/exportar': 'Imagen para historias',
       '/ajustes': 'Integraciones del sistema',
-      '/actividad': '12 días seguidos',
+      '/progreso/calendario': '12 días seguidos',
+      '/ajustes/creditos': 'Ryan Graves',
       '/perfil': 'Gasto calórico estimado',
       '/notificaciones': 'Racha en riesgo',
       '/fuerza/programas': 'Sugeridos para ti',
@@ -72,8 +74,8 @@ void main() {
   testWidgets('a la medianoche, con la app abierta, "hoy" pasa al día nuevo', (tester) async {
     final container = await bootApp(tester);
     final before = container.read(reminderClockProvider);
-    // El reloj de la prueba adelanta los temporizadores: hasta la medianoche falta menos de un día.
-    await tester.pump(const Duration(days: 1, seconds: 2));
+    final now = DateTime.now();
+    await tester.pump(DateTime(now.year, now.month, now.day + 1).difference(now) + const Duration(seconds: 2));
     expect(container.read(reminderClockProvider), before + 1);
   });
 
@@ -81,6 +83,7 @@ void main() {
     final day = NotifierProvider<_Day, String>(_Day.new);
     final container = await bootApp(tester, overrides: [todayProvider.overrideWith((ref) => ref.watch(day))]);
     // La app se abrió ayer y quedó abierta en el diario.
+    await go(tester, container, '/diario');
     expect(find.text('Sin registros este día'), findsNothing, reason: 'ayer tiene registros de ejemplo');
     container.read(day.notifier).next();
     await settle(tester);
@@ -89,7 +92,7 @@ void main() {
 
   testWidgets('la tarjeta de pasos abre el detalle: por hora, periodos, estadísticas y meta', (tester) async {
     final container = await bootApp(tester, health: StepsHealth());
-    await go(tester, container, '/');
+    await go(tester, container, '/diario');
     await tap(tester, find.text('pasos hoy'));
     expect(find.text('Por hora'), findsOneWidget);
     expect(find.textContaining('Más activo entre las 18:00 y las 19:00'), findsOneWidget);
@@ -154,7 +157,9 @@ void main() {
       '/cardio/archivo': 'Elige tu archivo',
       '/cardio/archivo?estado=error': 'No pudimos usar este archivo',
       '/cardio/archivo?estado=resumen': 'Potencia',
-      '/bienvenida/terminos': 'Antes de empezar',
+      '/bienvenida/terminos': 'Aceptaste la versión',
+      '/bienvenida/terminos?estado=nuevo': 'Antes de empezar',
+      '/bienvenida/listo': '¿Qué quieres registrar primero?',
       '/bienvenida/terminos?estado=cambios': 'Actualizamos los términos',
       '/bienvenida/terminos?estado=rechazo': 'Son necesarios',
       '/bienvenida/cuestionario?ejemplo=1': 'objetivo principal',

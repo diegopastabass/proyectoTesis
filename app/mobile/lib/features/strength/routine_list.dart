@@ -16,6 +16,7 @@ import '../../app/theme.dart';
 import '../../core/common/date.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/routine_rank.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 import 'strength_home_page.dart';
@@ -34,7 +35,7 @@ Future<void> deleteRoutineWithUndo(BuildContext context, WidgetRef ref, Routine 
     messenger.showSnackBar(SnackBar(content: Text(errorMessage(e)), backgroundColor: colors.danger));
     return;
   }
-  showUndoOn(messenger, colors, 'Rutina «${r.name}» eliminada', () {
+  showUndoOn(messenger, colors, l10n.strength.routineDeleted(r.name), () {
     onUndo?.call();
     actions.saveRoutine(name: r.name, exercises: r.exercises, id: r.id).ignore();
   });
@@ -43,8 +44,8 @@ Future<void> deleteRoutineWithUndo(BuildContext context, WidgetRef ref, Routine 
 Future<void> _duplicate(BuildContext context, WidgetRef ref, Routine r) async {
   await runGuarded(
     context,
-    () => ref.read(strengthActionsProvider).saveRoutine(name: '${r.name} (copia)', exercises: r.exercises),
-    success: 'Rutina duplicada',
+    () => ref.read(strengthActionsProvider).saveRoutine(name: l10n.strength.copyOf(r.name), exercises: r.exercises),
+    success: l10n.strength.routineDuplicated,
   );
 }
 
@@ -154,7 +155,8 @@ class _RoutineListState extends ConsumerState<RoutineList> {
               rank: rank,
               summary: () {
                 final names = rank.routine.exercises.map((e) => s.nameOf(e.exerciseId)).toList();
-                return '${names.take(3).join(', ')}${names.length > 3 ? ' y ${names.length - 3} más' : ''}';
+                final first = names.take(3).join(', ');
+                return names.length > 3 ? l10n.strength.andMore(first, names.length - 3) : first;
               }(),
               last: lastByRoutine[rank.routine.id],
               onTap: () => _start(rank.routine),
@@ -199,14 +201,14 @@ class _GestureGuide extends StatelessWidget {
         borderColor: c.primary.withValues(alpha: 0.4),
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Tus rutinas, como una lista de canciones', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.fgStrong)),
-          row(Icons.touch_app_outlined, c.primary, 'Toca', 'una rutina para empezarla.'),
-          row(Icons.swipe_right_alt, c.primary, 'Desliza a la derecha', 'para editarla.'),
-          row(Icons.swipe_left_alt, c.danger, 'Desliza a la izquierda', 'para eliminarla (puedes deshacerlo).'),
-          row(Icons.more_vert, c.muted, 'El menú ⋮', 'tiene lo mismo y más, como duplicar.'),
+          Text(l10n.strength.gesturesTitle, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.fgStrong)),
+          row(Icons.touch_app_outlined, c.primary, l10n.strength.gestureTap, l10n.strength.gestureTapHint),
+          row(Icons.swipe_right_alt, c.primary, l10n.strength.gestureRight, l10n.strength.gestureRightHint),
+          row(Icons.swipe_left_alt, c.danger, l10n.strength.gestureLeft, l10n.strength.gestureLeftHint),
+          row(Icons.more_vert, c.muted, l10n.strength.gestureMenu, l10n.strength.gestureMenuHint),
           const SizedBox(height: 4),
-          Text('Arriba queda la que sueles hacer este día de la semana.', style: TextStyle(fontSize: 11, color: c.faint)),
-          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: onDone, child: const Text('Entendido'))),
+          Text(l10n.strength.gestureOrder, style: TextStyle(fontSize: 11, color: c.faint)),
+          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: onDone, child: Text(l10n.common.gotIt))),
         ]),
       ),
     );
@@ -283,8 +285,8 @@ class _SwipeRowState extends State<_SwipeRow> with SingleTickerProviderStateMixi
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final delete = _side(c.danger, Icons.delete_outline, 'Eliminar', Alignment.centerRight);
-    final edit = _side(c.primary, Icons.edit_outlined, 'Editar', Alignment.centerLeft);
+    final delete = _side(c.danger, Icons.delete_outline, l10n.common.delete, Alignment.centerRight);
+    final edit = _side(c.primary, Icons.edit_outlined, l10n.common.edit, Alignment.centerLeft);
     final row = Dismissible(
       key: ValueKey(('deslizar', widget.key)),
       // Hacia la derecha (deja ver el lado izquierdo): editar.
@@ -339,10 +341,10 @@ class _RoutineTile extends StatelessWidget {
     final c = context.colors;
     final r = rank.routine;
     final sets = r.exercises.fold<int>(0, (n, e) => n + e.sets.length);
-    final detail = rank.reason ?? (last != null ? 'Última vez ${relativeDay(last!)}' : 'Aún no la haces');
+    final detail = rank.reason ?? (last != null ? l10n.strength.lastTime(relativeDay(last!)) : l10n.strength.neverDone);
     return Semantics(
       button: true,
-      label: 'Empezar ${r.name}',
+      label: l10n.strength.startRoutine(r.name),
       child: AppCard(
         padding: const EdgeInsets.fromLTRB(10, 10, 0, 10),
         borderColor: rank.likely ? c.primary.withValues(alpha: 0.5) : null,
@@ -369,28 +371,26 @@ class _RoutineTile extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: rank.doneToday ? c.muted : c.fgStrong)),
-              Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted)),
+              ShortText(r.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: rank.doneToday ? c.muted : c.fgStrong)),
+              ShortText(summary, lines: 1, largeLines: 3, style: TextStyle(fontSize: 12, color: c.muted)),
               const SizedBox(height: 2),
-              Text(
-                '$detail · ${r.exercises.length} ejerc. · $sets series',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              ShortText(
+                l10n.strength.routineLine(detail, r.exercises.length, sets),
                 style: TextStyle(fontSize: 11, fontWeight: rank.likely ? FontWeight.w600 : FontWeight.w400, color: rank.likely ? c.primary : c.faint),
               ),
             ]),
           ),
           PopupMenuButton<_Action>(
-            tooltip: 'Opciones de ${r.name}',
+            tooltip: l10n.strength.optionsOf(r.name),
             icon: Icon(Icons.more_vert, color: c.muted),
             onSelected: onAction,
             itemBuilder: (_) => [
-              const PopupMenuItem(value: _Action.start, child: ListTile(leading: Icon(Icons.play_arrow), title: Text('Empezar'), contentPadding: EdgeInsets.zero)),
-              const PopupMenuItem(value: _Action.edit, child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Editar'), contentPadding: EdgeInsets.zero)),
-              const PopupMenuItem(value: _Action.duplicate, child: ListTile(leading: Icon(Icons.copy_outlined), title: Text('Duplicar'), contentPadding: EdgeInsets.zero)),
+              PopupMenuItem(value: _Action.start, child: ListTile(leading: const Icon(Icons.play_arrow), title: Text(l10n.common.start), contentPadding: EdgeInsets.zero)),
+              PopupMenuItem(value: _Action.edit, child: ListTile(leading: const Icon(Icons.edit_outlined), title: Text(l10n.common.edit), contentPadding: EdgeInsets.zero)),
+              PopupMenuItem(value: _Action.duplicate, child: ListTile(leading: const Icon(Icons.copy_outlined), title: Text(l10n.strength.duplicate), contentPadding: EdgeInsets.zero)),
               PopupMenuItem(
                 value: _Action.delete,
-                child: ListTile(leading: Icon(Icons.delete_outline, color: c.danger), title: Text('Eliminar', style: TextStyle(color: c.danger)), contentPadding: EdgeInsets.zero),
+                child: ListTile(leading: Icon(Icons.delete_outline, color: c.danger), title: Text(l10n.common.delete, style: TextStyle(color: c.danger)), contentPadding: EdgeInsets.zero),
               ),
             ],
           ),

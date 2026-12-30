@@ -1,33 +1,18 @@
 /// Historial de fuerza como CSV (lógica pura): una fila por serie, para abrirlo
 /// en Excel, Numbers o Google Sheets.
 ///
-/// Usa punto y coma y coma decimal, que es lo que espera Excel con la
-/// configuración regional de Chile (y del resto de Latinoamérica y España).
+/// En español usa punto y coma y coma decimal, que es lo que espera Excel con la
+/// configuración regional de Chile (y del resto de Latinoamérica y España). En inglés,
+/// coma y punto decimal.
 library;
 
+import '../../l10n/l10n.dart';
 import '../common/numbers.dart';
 import '../common/units.dart';
 import 'models.dart';
 import 'stats.dart';
 
-const _typeLabel = {SetType.normal: 'Normal', SetType.warmup: 'Calentamiento', SetType.failure: 'Al fallo', SetType.drop: 'Drop'};
-
-const csvHeader = [
-  'Fecha',
-  'Hora',
-  'Entrenamiento',
-  'Duración (min)',
-  'Esfuerzo (1-10)',
-  'Ejercicio',
-  'Superserie',
-  'Serie',
-  'Tipo',
-  'Peso',
-  'Unidad',
-  'Peso (kg)',
-  'Repeticiones',
-  'Volumen (kg)',
-];
+String get _separator => l10n.format.decimal == ',' ? ';' : ',';
 
 String _cell(Object? v) {
   final s = switch (v) {
@@ -36,10 +21,10 @@ String _cell(Object? v) {
     _ => '$v',
   };
   // Comillas si el texto trae el separador, comillas o saltos de línea.
-  return s.contains(RegExp('[;"\n\r]')) ? '"${s.replaceAll('"', '""')}"' : s;
+  return s.contains(RegExp('[$_separator"\n\r]')) ? '"${s.replaceAll('"', '""')}"' : s;
 }
 
-String _num(double v) => plain(round2(v)).replaceAll('.', ',');
+String _num(double v) => plain(round2(v)).replaceAll('.', l10n.format.decimal);
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -59,9 +44,9 @@ List<List<Object?>> workoutRows(List<Workout> workouts) {
           minutes < 0 ? null : minutes,
           w.rpe,
           e.name,
-          e.group == null ? null : 'Sí',
+          e.group == null ? null : l10n.strength.yes,
           i + 1,
-          _typeLabel[s.type],
+          l10n.strength.setType(s.type),
           s.kg == null ? null : round2(fromKg(s.kg!, e.unit)),
           s.kg == null ? null : e.unit.symbol,
           s.kg,
@@ -77,6 +62,6 @@ List<List<Object?>> workoutRows(List<Workout> workouts) {
 /// CSV completo con encabezado. Empieza con la marca UTF-8 (BOM) para que Excel
 /// muestre bien las tildes.
 String workoutsCsv(List<Workout> workouts) {
-  final lines = [csvHeader, ...workoutRows(workouts)].map((r) => r.map(_cell).join(';'));
+  final lines = [l10n.strength.csvHeader, ...workoutRows(workouts)].map((r) => r.map(_cell).join(_separator));
   return '﻿${lines.join('\r\n')}\r\n';
 }

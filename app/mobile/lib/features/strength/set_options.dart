@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../app/theme.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/session.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 
@@ -17,17 +18,17 @@ Color setTypeColor(AppColors c, SetType t) => switch (t) {
     };
 
 String setTypeName(SetType t) => switch (t) {
-      SetType.normal => 'Serie efectiva',
-      SetType.warmup => 'Calentamiento',
-      SetType.failure => 'Al fallo',
-      SetType.drop => 'Drop set',
+      SetType.normal => l10n.strength.workingSet,
+      SetType.warmup => l10n.strength.warmup,
+      SetType.failure => l10n.strength.toFailure,
+      SetType.drop => l10n.strength.dropSet,
     };
 
 String _setTypeHelp(SetType t) => switch (t) {
-      SetType.normal => 'Cuenta para el volumen y las series de la semana.',
-      SetType.warmup => 'No cuenta como serie efectiva ni suma volumen.',
-      SetType.failure => 'Hasta no poder hacer otra repetición con buena técnica.',
-      SetType.drop => 'Bajas el peso y sigues sin descansar. Es parte de la serie anterior.',
+      SetType.normal => l10n.strength.workingSetHint,
+      SetType.warmup => l10n.strength.warmupHint,
+      SetType.failure => l10n.strength.failureHint,
+      SetType.drop => l10n.strength.dropSetHint,
     };
 
 /// Lo elegido en la hoja de opciones de una serie.
@@ -77,7 +78,7 @@ Future<T?> compactSheet<T>(BuildContext context, {required String title, require
 /// llenar cada fila de botones. `canDrop`: hay una serie antes a la cual bajarle el peso.
 Future<SetOption?> showSetOptions(BuildContext context, {required String label, required SetType type, required bool canDrop}) {
   final c = context.colors;
-  return compactSheet<SetOption>(context, title: type == SetType.drop ? 'Drop set' : 'Serie $label', children: (context) => [
+  return compactSheet<SetOption>(context, title: type == SetType.drop ? l10n.strength.dropSet : l10n.strength.setN(label), children: (context) => [
     for (final t in SetType.values)
       if (t != SetType.drop || canDrop)
         ListTile(
@@ -85,12 +86,7 @@ Future<SetOption?> showSetOptions(BuildContext context, {required String label, 
             width: 28,
             child: Center(
               child: Text(
-                switch (t) {
-                  SetType.warmup => 'C',
-                  SetType.failure => 'F',
-                  SetType.drop => 'D',
-                  SetType.normal => '1',
-                },
+                t == SetType.normal ? '1' : setTypeLetter(t),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: setTypeColor(c, t)),
               ),
             ),
@@ -105,13 +101,13 @@ Future<SetOption?> showSetOptions(BuildContext context, {required String label, 
     if (type != SetType.warmup)
       ListTile(
         leading: Icon(Icons.south_rounded, color: c.primary2),
-        title: const Text('Agregar drop set'),
-        subtitle: Text('Una bajada de peso (~20 %) justo después, sin descanso.', style: TextStyle(fontSize: 12, color: c.muted)),
+        title: Text(l10n.strength.addDropSet),
+        subtitle: Text(l10n.strength.addDropSetHint, style: TextStyle(fontSize: 12, color: c.muted)),
         onTap: () => Navigator.pop(context, const AddDropSet()),
       ),
     ListTile(
       leading: Icon(Icons.delete_outline, color: c.danger),
-      title: Text('Quitar serie', style: TextStyle(color: c.danger)),
+      title: Text(l10n.strength.removeSet, style: TextStyle(color: c.danger)),
       onTap: () => Navigator.pop(context, const RemoveSet()),
     ),
   ]);
@@ -122,11 +118,11 @@ const _restChoices = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
 /// Elegir el descanso entre series de un ejercicio. null si se cierra sin elegir.
 Future<int?> pickRest(BuildContext context, {required int current}) {
   final c = context.colors;
-  return compactSheet<int>(context, title: 'Descanso entre series', children: (context) => [
+  return compactSheet<int>(context, title: l10n.strength.restBetweenSets, children: (context) => [
     Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
       child: Text(
-        'Al marcar una serie empieza la cuenta regresiva y te avisamos al terminar. Entre una serie y su drop set no hay descanso.',
+        l10n.strength.restHint,
         style: TextStyle(fontSize: 12, color: c.muted, height: 1.3),
       ),
     ),
@@ -158,7 +154,7 @@ class RestChip extends StatelessWidget {
     final off = seconds <= 0;
     return Semantics(
       button: true,
-      label: off ? 'Sin descanso entre series. Toca para cambiarlo' : 'Descanso entre series: ${formatRest(seconds)}. Toca para cambiarlo',
+      label: off ? l10n.strength.noRestTap : l10n.strength.restTap(formatRest(seconds)),
       excludeSemantics: true,
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
@@ -168,7 +164,7 @@ class RestChip extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(off ? Icons.timer_off_outlined : Icons.timer_outlined, size: 14, color: off ? c.faint : c.primary),
             const SizedBox(width: 4),
-            Text(off ? 'Sin descanso' : 'Descanso ${formatRest(seconds)}', style: TextStyle(fontSize: 11, color: off ? c.faint : c.muted)),
+            Text(off ? l10n.common.noRest : l10n.strength.restValue(formatRest(seconds)), style: TextStyle(fontSize: 11, color: off ? c.faint : c.muted)),
           ]),
         ),
       ),
@@ -256,7 +252,7 @@ class _RestBarState extends State<RestBar> {
 
     return Semantics(
       container: true,
-      label: 'Descanso: quedan ${formatElapsed(Duration(seconds: left))}',
+      label: l10n.strength.restLeft(formatElapsed(Duration(seconds: left))),
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
@@ -272,7 +268,7 @@ class _RestBarState extends State<RestBar> {
               const SizedBox(width: 8),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(paused ? 'Descanso en pausa' : 'Descanso', style: TextStyle(fontSize: 11, color: c.onPrimary.withValues(alpha: 0.8))),
+                  Text(paused ? l10n.strength.restPaused : l10n.strength.rest, style: TextStyle(fontSize: 11, color: c.onPrimary.withValues(alpha: 0.8))),
                   Text(
                     formatElapsed(Duration(seconds: left)),
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.onPrimary, fontFeatures: tabular, height: 1.1),
@@ -281,7 +277,7 @@ class _RestBarState extends State<RestBar> {
               ),
               if (widget.onPause != null) ...[
                 IconButton(
-                  tooltip: paused ? 'Seguir el descanso' : 'Pausar el descanso',
+                  tooltip: paused ? l10n.strength.resumeRest : l10n.strength.pauseRest,
                   style: IconButton.styleFrom(backgroundColor: Colors.white24, foregroundColor: c.onPrimary, minimumSize: const Size(34, 34)),
                   visualDensity: VisualDensity.compact,
                   onPressed: widget.onPause,
@@ -301,7 +297,7 @@ class _RestBarState extends State<RestBar> {
                   visualDensity: VisualDensity.compact,
                 ),
                 onPressed: widget.onDone,
-                child: const Text('Saltar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                child: Text(l10n.strength.skipRest, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
               ),
             ]),
           ),

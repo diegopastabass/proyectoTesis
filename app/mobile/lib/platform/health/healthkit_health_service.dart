@@ -2,6 +2,7 @@ import 'package:health/health.dart';
 
 import '../../core/activity/models.dart';
 import '../../core/common/date.dart';
+import '../../l10n/l10n.dart';
 import '../capability.dart';
 import 'health_service.dart';
 
@@ -36,7 +37,7 @@ class HealthKitHealthService implements HealthService {
   }
 
   @override
-  String get providerName => 'Apple Salud';
+  String get providerName => l10n.common.appleHealth;
 
   @override
   Future<CapabilityStatus> status() async => wasRequested() ? CapabilityStatus.granted : CapabilityStatus.notDetermined;

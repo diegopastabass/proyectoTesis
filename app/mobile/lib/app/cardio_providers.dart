@@ -13,10 +13,13 @@ import '../core/activity/models.dart';
 import '../core/cardio/activity.dart';
 import '../core/cardio/fueling.dart';
 import '../core/cardio/track.dart';
+import '../core/common/normalize.dart';
 import '../data/local/cardio_store.dart';
+import '../l10n/l10n.dart';
 import '../platform/capability.dart';
 import '../platform/platform_providers.dart';
 import '../platform/route_activity/route_activity_service.dart';
+import 'language.dart';
 import 'providers.dart';
 
 /// Crea el almacenamiento local de cada usuario. En main.dart se reemplaza por
@@ -396,15 +399,15 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
     if (f != null) {
       notices = [
         for (final s in f.upcoming())
-          FuelNotice(at: _wallAt(r, s)!, title: 'Hora de comer', body: '${capitalizeFirst(f.plan.doseText)}. Mantén presionado para marcarlo.'),
+          FuelNotice(at: _wallAt(r, s)!, title: l10n.cardio.timeToEat, body: l10n.cardio.fuelAlertBody(capitalize(f.plan.doseText))),
       ];
     } else if (activeS < fuelHintAtMin * 60) {
       // Sin alimentación activada: una sola sugerencia amable a la hora de ruta.
       notices = [
         FuelNotice(
           at: _wallAt(r, fuelHintAtMin * 60)!,
-          title: 'Llevas una hora de ${r.discipline.label.toLowerCase()}',
-          body: 'Si vas a seguir, come algo: 30 a 60 g de carbohidratos por hora te ayudan a mantener la energía.',
+          title: l10n.cardio.fuelHintTitle(r.discipline.label.toLowerCase()),
+          body: l10n.cardio.fuelHintBody,
           actions: false,
         ),
       ];
@@ -490,8 +493,6 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
   }
 }
 
-String capitalizeFirst(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
 /// Mostrar la ruta en curso en la pantalla bloqueada y la isla dinámica (activado por defecto).
 class RouteLiveActivityController extends Notifier<bool> {
   @override
@@ -570,6 +571,7 @@ final fuelHistoryProvider = Provider.family<List<FuelHistory>, Discipline>((ref,
 
 /// Sugerencia y plan con que empezaría la próxima ruta de la disciplina.
 final fuelSuggestionProvider = Provider.family<({FuelSuggestion suggestion, FuelPlan plan, PlannedDuration duration}), Discipline>((ref, d) {
+  ref.watch(languageProvider);
   final prefs = ref.watch(fuelPrefsProvider(d));
   final duration = prefs.duration ?? typicalDuration(ref.watch(cardioActivitiesProvider).value ?? const [], d);
   final suggestion = suggestFuelPlan(d, duration, history: ref.watch(fuelHistoryProvider(d)), item: prefs.item);

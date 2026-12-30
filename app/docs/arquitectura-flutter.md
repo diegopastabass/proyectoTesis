@@ -16,10 +16,11 @@ core/  (lógica pura en Dart: sin Flutter, sin Firebase, sin HealthKit)
 
 | Capa | Qué contiene | Regla |
 |---|---|---|
-| `core/` | Parser de listas, matcher, cantidades, macros, puntaje, recetas, progreso corporal, fuerza (series, 1RM, insights, calendario), cardio (métricas de la ruta), carga de entrenamiento (RPE, ATL/CTL; ver [carga-de-entrenamiento.md](carga-de-entrenamiento.md)) y modelos de actividad | No importa Flutter ni paquetes de plataforma. Se prueba con `flutter test test/core` |
+| `core/` | Parser de listas, matcher, cantidades, macros, ritmo del día, recetas, progreso corporal, fuerza (series, 1RM, insights, calendario), cardio (métricas de la ruta), carga de entrenamiento (RPE, ATL/CTL; ver [carga-de-entrenamiento.md](carga-de-entrenamiento.md)) y modelos de actividad | No importa Flutter ni paquetes de plataforma. Se prueba con `flutter test test/core` |
 | `data/` | Interfaces en `repositories.dart` e implementaciones: Firestore, memoria, HTTP (Open Food Facts), almacenamiento local y assets | Las pantallas nunca usan Firebase directamente |
 | `platform/` | Una interfaz por función del sistema (`HealthService`, `LocationService`, `PedometerService`) y `platform_providers.dart`, que elige la implementación | Las pantallas nunca llaman a HealthKit ni a CoreLocation |
 | `app/` | Configuración (`config.dart`), proveedores Riverpod (`providers.dart`), rutas (`router.dart`), marco con módulos (`shell.dart`) y tema Gruvbox | Las escrituras pasan por `NutritionActions` / `StrengthActions` |
+| `l10n/` | Todos los textos, en español e inglés, y los formatos de números y fechas ([hoy-navegacion-e-idiomas.md](hoy-navegacion-e-idiomas.md) §4) | Dart puro: la usan todas las capas. Las pantallas no traen frases escritas a mano |
 | `features/` | Pantallas por módulo | Solo leen proveedores y llaman acciones |
 
 ## 2. Decisiones
@@ -38,13 +39,14 @@ Desde el 28-10-2026 la interfaz sigue los patrones de iOS y los principios de *D
 | Patrón | Cómo |
 |---|---|
 | Fondo agrupado | `canvas` de fondo y tarjetas `card` encima, con esquinas continuas (`RoundedSuperellipseBorder`) |
-| Barras translúcidas | La barra superior y la de pestañas desenfocan el contenido que pasa por debajo (`GlassBar`); `PageBody` deja el espacio con el padding que entrega el `Scaffold` |
-| Pestañas de iOS | Ícono y nombre siempre visibles y color en la elegida; las secciones cambian con un fundido breve |
+| Barras translúcidas | El encabezado y la barra flotante desenfocan el contenido que pasa por debajo; `PageBody` deja el espacio con el padding que entrega el `Scaffold` |
+| Barra flotante | Cinco módulos con ícono y nombre, y el botón **+**; se recoge en un botón al bajar y vuelve al subir ([hoy-navegacion-e-idiomas.md](hoy-navegacion-e-idiomas.md) §1). Las secciones de cada módulo van arriba, con una línea que se desliza |
 | Navegación | Transiciones de iOS (deslizamiento y gesto para volver desde el borde) en todas las plataformas |
 | Toque | Sin la onda de Material: lo tocable se ilumina y se achica al presionar (`Pressable`) y vuelve con un resorte |
 | Movimiento | Resortes con los parámetros de Apple, amortiguación y respuesta: `Motion.standard` sin rebote para la interfaz y `Motion.bouncy` solo para celebraciones y gestos con impulso. Los bloques de cada pantalla entran escalonados (`Entrance`) |
 | Controles | Segmentados deslizantes (`AppSegmented`), interruptores, alertas y ruedas de fecha y hora nativas (`pickDate`, `pickTime`) |
 | Tipografía | Fuente del sistema; tracking negativo en títulos grandes y cercano a cero en el texto |
+| Letra grande | Desde el 150 % (`largeText`), lo que va lado a lado se apila (`SideBySide`, `ButtonRow`, `TileGrid`). Un nombre usa más líneas (`ShortText`), un rótulo o una cifra se achica lo justo (`FitText`, `BarTitle`), y nada se corta |
 | Hápticos | Solo en momentos con significado: elegir una opción, iniciar o pausar una grabación, guardar, errores y la celebración de un hito |
 | Accesibilidad | Con "Reducir movimiento" de iOS, las entradas y los cambios se funden sin desplazarse ni rebotar (`Motion.reduced`) |
 
@@ -92,12 +94,12 @@ Ya en uso: `mobile_scanner` (Apple Vision en iOS) para códigos EAN/UPC, con `NS
 |---|---|---|
 | Ingreso | `signInWithPopup` | `signInWithProvider` (ventana web segura); en el emulador, cuenta anónima |
 | Búsqueda difusa | Fuse.js + similitud por tokens | Solo similitud por tokens (mismos puntajes) |
-| Navegación | Barra de módulos y barra de secciones | Igual, con gesto de volver de iOS en los detalles |
+| Navegación | Barra de módulos y barra de secciones | Barra flotante de módulos, secciones arriba y gesto de volver de iOS en los detalles |
 | Lector de códigos | `BarcodeDetector` / `zxing-wasm` | `mobile_scanner` nativo |
 
 ## 5. Pendiente
 
 - Compilar y probar en el simulador y en un iPhone: requiere instalar Xcode (ver `mobile/README.md`).
 - ~~Íconos de la app y pantalla de inicio propios~~: listos con el logo de NutriApp (28-10-2026).
-- Política de privacidad antes de pedir datos de salud.
+- ~~Términos y consentimiento antes de pedir datos de salud~~: listos (30-12-2026).
 - ~~Módulo de Cardio~~: primera versión con GPS lista ([modulo-cardio.md](modulo-cardio.md)); falta leer los entrenamientos del Apple Watch con `HealthService`.

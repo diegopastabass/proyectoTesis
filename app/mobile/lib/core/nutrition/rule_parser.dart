@@ -1,4 +1,5 @@
-/// Parser por reglas: "Arroz 100g", "1 Tomate mediano", "Huevos x3".
+/// Parser por reglas: "Arroz 100g", "1 Tomate mediano", "Huevos x3". Entiende español e
+/// inglés a la vez ("2 cups of rice"), sin importar el idioma de la app.
 library;
 
 import '../common/normalize.dart';
@@ -31,12 +32,25 @@ const _wordNumbers = <String, double>{
   'un': 1, 'una': 1, 'uno': 1, 'medio': 0.5, 'media': 0.5,
   'dos': 2, 'tres': 3, 'cuatro': 4, 'cinco': 5, 'seis': 6,
   'siete': 7, 'ocho': 8, 'nueve': 9, 'diez': 10, 'doce': 12,
+  'a': 1, 'an': 1, 'one': 1, 'half': 0.5,
+  'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6,
+  'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10, 'twelve': 12, 'dozen': 12,
 };
 
-/// Palabras que indican una cantidad imprecisa: la cantidad se asume.
-const _vague = {'poco', 'poquito', 'algo', 'porcioncita'};
+/// Palabras que valen dos: "un par de huevos", "a couple of eggs".
+const _pairs = {'par', 'pair', 'couple'};
 
-const _edgeConnectors = {'de', 'del', 'el', 'la', 'los', 'las', 'en', 'con', 'y', 'a', 'al'};
+/// "Taza y media", "one and a half cups".
+const _andAHalf = [
+  ['y', 'media'],
+  ['y', 'medio'],
+  ['and', 'a', 'half'],
+];
+
+/// Palabras que indican una cantidad imprecisa: la cantidad se asume.
+const _vague = {'poco', 'poquito', 'algo', 'porcioncita', 'some', 'little', 'bit', 'few'};
+
+const _edgeConnectors = {'de', 'del', 'el', 'la', 'los', 'las', 'en', 'con', 'y', 'a', 'al', 'of', 'the', 'an', 'with', 'and', 'in'};
 
 /// Sin unidad, un número desde este valor se interpreta como gramos ("arroz 150").
 const _bareNumberGramsThreshold = 20;
@@ -79,8 +93,11 @@ final _letterDigit = RegExp(r'([a-z])(\d)');
 final _junk = RegExp(r'[^a-z0-9.,/\s]');
 final _edgePunct = RegExp(r'^[.,]+|[.,]+$');
 
+const _fractionSigns = {'½': ' 1/2 ', '¼': ' 1/4 ', '¾': ' 3/4 '};
+
 List<String> _tokenize(String raw) {
   final s = stripAccents(raw.toLowerCase())
+      .replaceAllMapped(RegExp('[½¼¾]'), (m) => _fractionSigns[m[0]]!) // "1½" → "1 1/2"
       .replaceAllMapped(_spacedFraction, (m) => '${m[1]}/${m[2]}') // "1 / 2" → "1/2"
       .replaceAllMapped(_digitLetter, (m) => '${m[1]} ${m[2]}') // "100g" → "100 g", "3x" → "3 x"
       .replaceAllMapped(_letterDigit, (m) => '${m[1]} ${m[2]}') // "x3" → "x 3"
@@ -129,10 +146,20 @@ ParsedItem? parseLine(String raw) {
       }
     }
 
-    if (t == 'par') {
+    if (_pairs.contains(t)) {
       quantity = 2;
       used.add(i);
       continue;
+    }
+
+    if (quantity != null) {
+      final half = _andAHalf.where((h) => i + h.length <= tokens.length && [for (var k = 0; k < h.length; k++) tokens[i + k] == h[k]].every((same) => same)).firstOrNull;
+      if (half != null) {
+        quantity += 0.5;
+        used.addAll([for (var k = 0; k < half.length; k++) i + k]);
+        i += half.length - 1;
+        continue;
+      }
     }
 
     if (unit == null) {

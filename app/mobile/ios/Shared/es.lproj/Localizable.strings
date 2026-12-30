@@ -1,0 +1,49 @@
+/* Textos de los widgets y de las actividades en vivo. La clave es el texto en español. */
+
+/* Widget de inicio */
+"Resumen de hoy" = "Resumen de hoy";
+"Tu racha, calorías, dos métricas a elección y la rutina que toca." = "Tu racha, calorías, dos métricas a elección y la rutina que toca.";
+"Elige qué mostrar bajo la racha." = "Elige qué mostrar bajo la racha.";
+"Métrica" = "Métrica";
+"Primera métrica" = "Primera métrica";
+"Segunda métrica" = "Segunda métrica";
+"Proteína" = "Proteína";
+"Carbohidratos" = "Carbohidratos";
+"Carbos" = "Carbos";
+"Grasa" = "Grasa";
+"Fibra" = "Fibra";
+"Agua" = "Agua";
+"Pasos" = "Pasos";
+"Abre la app para ver tu resumen" = "Abre la app para ver tu resumen";
+"abre la app" = "abre la app";
+"hace %d h" = "hace %d h";
+"%d día" = "%d día";
+"%d días" = "%d días";
+"%d días de racha" = "%d días de racha";
+"de %@" = "de %@";
+"kcal de hoy" = "kcal de hoy";
+"+%@ ruta" = "+%@ ruta";
+"Hoy: %@" = "Hoy: %@";
+"%@ de %@ kcal" = "%@ de %@ kcal";
+"Pierna A" = "Pierna A";
+
+/* Descanso entre series */
+"Descanso" = "Descanso";
+"En pausa" = "En pausa";
+"¡A la siguiente serie!" = "¡A la siguiente serie!";
+"Pausar" = "Pausar";
+"Seguir" = "Seguir";
+"Cancelar" = "Cancelar";
+"Descanso terminado" = "Descanso terminado";
+"Descanso en pausa" = "Descanso en pausa";
+"Listo" = "Listo";
+"Pausar el descanso" = "Pausar el descanso";
+"Seguir el descanso" = "Seguir el descanso";
+"Cancelar el descanso" = "Cancelar el descanso";
+"Alarma" = "Alarma";
+
+/* Ruta en curso */
+"Comer en" = "Comer en";
+"Hora de comer" = "Hora de comer";
+"Comí" = "Comí";
+"EN PAUSA" = "EN PAUSA";

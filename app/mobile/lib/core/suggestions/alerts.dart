@@ -16,6 +16,7 @@
 /// Son señales de apoyo y no diagnósticos: el usuario decide.
 library;
 
+import '../../l10n/l10n.dart';
 import '../activity/calendar.dart';
 import '../activity/reminders.dart';
 import '../cardio/activity.dart';
@@ -146,23 +147,17 @@ bool isAnswered(FatigueAlert alert, Iterable<SuggestionResponse> responses) {
   return responses.any((r) => r.id == alert.id || since != null && kinds.contains(r.kind) && r.date.compareTo(since) >= 0);
 }
 
-String _ratio(double r) => r.toStringAsFixed(2).replaceAll('.', ',');
+String _ratio(double r) => formatFixed(r, 2);
 
-String _clock(DateTime d) => '${d.hour}:${d.minute.toString().padLeft(2, '0')}';
+String _clock(DateTime d) => l10n.format.clock(d.hour * 60 + d.minute);
 
-String _gap(Duration d) {
-  final m = d.inMinutes < 0 ? 0 : d.inMinutes;
-  if (m < 60) return '$m min';
-  return m % 60 == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h ${m % 60} min';
-}
-
-const _weekdayLong = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+String _gap(Duration d) => formatDuration(d.inMinutes < 0 ? 0 : d.inMinutes);
 
 String _dayName(String date, String today) {
   final diff = daysBetween(date, today);
-  if (diff == 0) return 'hoy';
-  if (diff == 1) return 'ayer';
-  return 'el ${_weekdayLong[fromDateKey(date).weekday - 1]}';
+  if (diff == 0) return l10n.format.today;
+  if (diff == 1) return l10n.format.yesterday;
+  return l10n.format.onWeekday(fromDateKey(date).weekday);
 }
 
 // ---------------------------------------------------------------------------
@@ -186,15 +181,15 @@ String _dayName(String date, String today) {
 }
 
 String _suggestionFor(PlannedSession s) => switch (s.kind) {
-      SessionKind.strength => 'Baja un 10 a 20 % el peso o una serie por ejercicio en ${s.title}, o muévela un día.',
+      SessionKind.strength => l10n.load.easeStrength(s.title),
       SessionKind.cardio => switch (s.intensity) {
-          CardioIntensity.intervals => 'Cambia los intervalos por una sesión suave, o muévelos un día.',
-          CardioIntensity.long => 'Acorta la sesión larga un 20 a 30 % y mantén un ritmo cómodo.',
-          _ => 'Mantén la intensidad cómoda: puedes conversar mientras entrenas.',
+          CardioIntensity.intervals => l10n.load.easeIntervals,
+          CardioIntensity.long => l10n.load.easeLong,
+          _ => l10n.load.easeCardio,
         },
     };
 
-String _sessionName(PlannedSession s) => s.kind == SessionKind.strength ? 'fuerza (${s.title})' : s.title.toLowerCase();
+String _sessionName(PlannedSession s) => s.kind == SessionKind.strength ? l10n.load.strengthSession(s.title) : s.title.toLowerCase();
 
 List<FatigueAlert> _loadAlerts(AlertContext c, Reason? energy) {
   final today = toDateKey(c.now);
@@ -209,7 +204,7 @@ List<FatigueAlert> _loadAlerts(AlertContext c, Reason? energy) {
 
   // De dónde viene la fatiga: la disciplina con más carga aguda.
   final fromCardio = last.cardio.atl > last.strength.atl;
-  final source = fromCardio ? 'el cardio' : 'la fuerza';
+  final source = fromCardio ? l10n.load.theCardio : l10n.load.theStrength;
   final opposite = fromCardio ? SessionKind.strength : SessionKind.cardio;
   final trainedToday = fromCardio ? c.workouts.any((w) => w.date == today) : c.cardio.any((a) => a.date == today);
 
@@ -218,28 +213,28 @@ List<FatigueAlert> _loadAlerts(AlertContext c, Reason? energy) {
 
   final why = <Reason>[
     Reason(
-      'Tu carga de los últimos 7 días es ${_ratio(ratio)} veces la de tus últimas 6 semanas (el aviso parte en ${_ratio(c.ratioThreshold)}), sobre todo por $source.',
-      source: 'gabbett2016training',
+      l10n.load.whyRatio(_ratio(ratio), _ratio(c.ratioThreshold), source),
+      source: Sources.workloadRatio,
     ),
-    const Reason('La carga de cada sesión es el esfuerzo percibido por los minutos, igual para fuerza y cardio.', source: Sources.sessionRpe),
-    if (estimated) const Reason('Varias sesiones de la semana no tienen el esfuerzo anotado y se estimó: tómalo con más cautela.', source: Sources.design),
+    Reason(l10n.load.whyLoad, source: Sources.sessionRpe),
+    if (estimated) Reason(l10n.load.whyEstimated, source: Sources.design),
     ?energy,
-    const Reason('Es una señal de apoyo y no un diagnóstico: el uso de esta razón todavía se discute.', source: 'impellizzeri2020acute'),
+    Reason(l10n.load.whyNotDiagnosis, source: Sources.ratioLimits),
   ];
 
   final next = _upcoming(c, opposite, trainedTodayOfKind: trainedToday);
   if (next != null) {
-    final when = next.date == today ? 'hoy' : 'mañana';
+    final isToday = next.date == today;
     return [
       FatigueAlert(
         id: 'fatiga-${next.date}-${next.session.kind.name}',
         kind: AlertKind.crossFatigue,
         severity: estimated ? Severity.warning : Severity.important,
-        title: 'Vienes con harta carga y $when toca ${_sessionName(next.session)}',
-        text: 'Subiste tu carga más rápido de lo habitual y viene una sesión de la otra disciplina. Sumarlas puede frenar tu recuperación.',
+        title: l10n.load.crossFatigueTitle(_sessionName(next.session), today: isToday),
+        text: l10n.load.crossFatigueText,
         why: [
           ...why.take(1),
-          Reason('Tu plan tiene ${_sessionName(next.session)} $when: combinar disciplinas con fatiga acumulada aumenta la interferencia.', source: Sources.concurrent),
+          Reason(l10n.load.whyCrossFatigue(_sessionName(next.session), today: isToday), source: Sources.concurrent),
           ...why.skip(1),
         ],
         suggestion: _suggestionFor(next.session),
@@ -256,10 +251,10 @@ List<FatigueAlert> _loadAlerts(AlertContext c, Reason? energy) {
       since: since,
       kind: AlertKind.loadSpike,
       severity: estimated ? Severity.info : Severity.warning,
-      title: 'Subiste bastante tu carga esta semana',
-      text: 'Entrenaste más de lo que vienes acostumbrado. No es malo en sí, pero conviene cuidar la recuperación.',
+      title: l10n.load.loadSpikeTitle,
+      text: l10n.load.loadSpikeText,
       why: why,
-      suggestion: 'Deja tu próxima sesión exigente para cuando te sientas recuperado y duerme bien estos días.',
+      suggestion: l10n.load.loadSpikeAdvice,
     ),
   ];
 }
@@ -293,7 +288,7 @@ List<_Gap> _shortGaps(List<Workout> workouts, List<CardioActivity> cardio, DateT
       final strengthFirst = w.startedAt <= a.startedAt;
       final (first, second) = strengthFirst ? ((w.startedAt, w.finishedAt), (a.startedAt, a.finishedAt)) : ((a.startedAt, a.finishedAt), (w.startedAt, w.finishedAt));
       if (second.$1 - first.$2 >= limit) continue;
-      final strengthName = 'fuerza (${w.name})';
+      final strengthName = l10n.load.strengthSession(w.name);
       final cardioName = a.title.isEmpty ? a.discipline.label.toLowerCase() : a.title;
       out.add(_Gap(first, second, strengthFirst ? strengthName : cardioName, strengthFirst ? cardioName : strengthName,
           toDateKey(DateTime.fromMillisecondsSinceEpoch(second.$1))));
@@ -307,7 +302,7 @@ List<FatigueAlert> _gapAlerts(AlertContext c) {
   final today = toDateKey(c.now);
   final gaps = _shortGaps(c.workouts, c.cardio, c.now);
   if (gaps.isEmpty) return const [];
-  const why6h = Reason('Se recomienda dejar al menos 6 horas entre fuerza y cardio (mejor 6 a 8) para que una no reste a la otra.', source: Sources.concurrent);
+  final why6h = Reason(l10n.load.whySixHours, source: Sources.concurrent);
 
   final days = {for (final g in gaps) g.date}.toList()..sort();
   var consecutive = false;
@@ -320,13 +315,13 @@ List<FatigueAlert> _gapAlerts(AlertContext c) {
         id: 'patron-${days.last}',
         kind: AlertKind.repeatedShortGaps,
         severity: Severity.warning,
-        title: 'Fuerza y cardio pegados varios días',
-        text: 'Esta semana juntaste fuerza y cardio con poco tiempo entre ellos en días seguidos (${days.map((d) => _dayName(d, today)).join(', ')}).',
-        why: const [
+        title: l10n.load.gapsTitle,
+        text: l10n.load.gapsText(l10n.format.list([for (final d in days) _dayName(d, today)])),
+        why: [
           why6h,
-          Reason('Repetirlo varios días seguidos suma la interferencia y deja poco espacio para recuperarse.', source: Sources.interference),
+          Reason(l10n.load.whyGaps, source: Sources.interference),
         ],
-        suggestion: 'Reorganiza tu semana: fuerza y cardio en días distintos, o uno en la mañana y el otro en la tarde.',
+        suggestion: l10n.load.gapsAdvice,
       ),
     ];
   }
@@ -339,16 +334,13 @@ List<FatigueAlert> _gapAlerts(AlertContext c) {
       id: 'separacion-${g.date}-${g.second.$1}',
       kind: AlertKind.shortGap,
       severity: Severity.warning,
-      title: 'Poco tiempo entre fuerza y cardio',
-      text: '${_capitalize(_dayName(g.date, today))} hiciste ${g.firstName} (${_clock(start1)}) y ${g.secondName} (${_clock(start2)}) '
-          'con ${_gap(g.between)} entre una y otra.',
-      why: const [why6h],
-      suggestion: 'La próxima vez sepáralas al menos 6 horas o hazlas en días distintos; si van juntas, primero la que sea tu prioridad.',
+      title: l10n.load.gapTitle,
+      text: l10n.load.gapText(_dayName(g.date, today), g.firstName, _clock(start1), g.secondName, _clock(start2), _gap(g.between)),
+      why: [why6h],
+      suggestion: l10n.load.gapAdvice,
     ),
   ];
 }
-
-String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 // ---------------------------------------------------------------------------
 // Energía: comer bastante menos de lo que se gasta
@@ -382,7 +374,7 @@ List<FatigueAlert> fatigueAlerts(AlertContext c) {
   final deficit = _deficit(c, today);
   final energyReason = deficit == null
       ? null
-      : Reason('Además, esta semana comiste en promedio un ${deficit.pct} % menos de lo que gastas: un déficit grande puede retrasar tu recuperación.',
+      : Reason(l10n.load.whyDeficit(deficit.pct),
           source: Sources.design);
   final load = _loadAlerts(c, energyReason);
   final deficitSince = deficit != null && load.isEmpty ? _episodeStart(today, (date) => _deficit(c, date) != null) : null;
@@ -395,13 +387,13 @@ List<FatigueAlert> fatigueAlerts(AlertContext c) {
         since: deficitSince,
         kind: AlertKind.lowEnergy,
         severity: Severity.info,
-        title: 'Estás comiendo bastante menos de lo que gastas',
-        text: 'En los últimos 7 días comiste en promedio ${formatKcal(deficit.avg)}, un ${deficit.pct} % bajo tu gasto estimado (${formatKcal(deficit.tdee)}).',
+        title: l10n.load.lowEnergyTitle,
+        text: l10n.load.lowEnergyText(formatKcal(deficit.avg), deficit.pct, formatKcal(deficit.tdee)),
         why: [
-          const Reason('Un déficit grande y sostenido puede retrasar la recuperación entre entrenamientos y frenar la ganancia de fuerza.', source: Sources.design),
-          const Reason('El gasto se estima con tus registros de comida y peso o, si aún no alcanzan, con la ecuación de Mifflin-St Jeor.', source: Sources.mifflin),
+          Reason(l10n.load.whyLowEnergy, source: Sources.design),
+          Reason(l10n.load.whyExpenditure, source: Sources.mifflin),
         ],
-        suggestion: 'Si no buscas bajar de peso rápido, suma una colación o una porción más en los días de entrenamiento.',
+        suggestion: l10n.load.lowEnergyAdvice,
       ),
   ];
   out.sort((a, b) => b.severity.index.compareTo(a.severity.index));
@@ -424,5 +416,5 @@ List<PlannedReminder> fatigueReminders(List<FatigueAlert> alerts, {required Date
       for (final a in alerts)
         if (a.kind == AlertKind.crossFatigue && a.sessionDate != null)
           if (fatigueNoticeTime(a.sessionDate!, trainingAt) case final at when at.isAfter(now))
-            PlannedReminder(kind: ReminderKind.fatigue, at: at, title: 'Alerta de fatiga', body: a.notificationBody, route: '/carga/alerta/${a.id}'),
+            PlannedReminder(kind: ReminderKind.fatigue, at: at, title: l10n.load.fatigueAlert, body: a.notificationBody, route: '/carga/alerta/${a.id}'),
     ];

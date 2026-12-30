@@ -2,20 +2,20 @@
 /// peso: al ganar músculo y perder grasa el peso puede no moverse y la cintura sí.
 library;
 
+import '../../l10n/l10n.dart';
+
 enum BodyMeasure {
-  waist('Cintura', 'A la altura del ombligo, sin apretar'),
-  hip('Cadera', 'En la parte más ancha de los glúteos'),
-  chest('Pecho', 'A la altura de los pezones, tras exhalar'),
-  arm('Brazo', 'En la parte más ancha, relajado'),
-  thigh('Muslo', 'En la parte más ancha, de pie'),
-  neck('Cuello', 'Bajo la nuez');
+  waist,
+  hip,
+  chest,
+  arm,
+  thigh,
+  neck;
 
-  const BodyMeasure(this.label, this.hint);
-
-  final String label;
+  String get label => l10n.terms.measure(this);
 
   /// Cómo medir (para que las medidas sean comparables entre sí).
-  final String hint;
+  String get hint => l10n.terms.measureHint(this);
 
   static BodyMeasure? tryParse(Object? v) => BodyMeasure.values.where((m) => m.name == v).firstOrNull;
 }

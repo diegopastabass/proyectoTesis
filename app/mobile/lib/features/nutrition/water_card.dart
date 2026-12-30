@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/numbers.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 
 /// Agua del día: vasos de un toque y avance contra la meta.
@@ -27,11 +28,11 @@ class WaterCard extends ConsumerWidget {
         return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-            child: Text('Meta diaria de agua', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: c.fgStrong)),
+            child: Text(l10n.nutrition.waterGoal, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: c.fgStrong)),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('Una referencia general es 2 litros al día; con calor o al entrenar se necesita más.', style: TextStyle(fontSize: 12, color: c.muted)),
+            child: Text(l10n.nutrition.waterGoalHint, style: TextStyle(fontSize: 12, color: c.muted)),
           ),
           for (final ml in const [1500, 2000, 2500, 3000, 3500])
             ListTile(
@@ -67,13 +68,13 @@ class WaterCard extends ConsumerWidget {
         Row(children: [
           Icon(Icons.water_drop_outlined, size: 18, color: c.primary),
           const SizedBox(width: 8),
-          Expanded(child: Text('Agua', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong))),
+          Expanded(child: Text(l10n.nutrition.water, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong))),
           InkWell(
             borderRadius: BorderRadius.circular(6),
             onTap: () => _editGoal(context, ref),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Text('${liters(ml)} de ${liters(goal.toDouble())}',
+              child: Text(l10n.nutrition.amountOf(liters(ml), liters(goal.toDouble())),
                   style: TextStyle(fontSize: 13, color: ml >= goal ? c.success : c.muted, fontFeatures: const [FontFeature.tabularFigures()])),
             ),
           ),
@@ -86,7 +87,7 @@ class WaterCard extends ConsumerWidget {
         const SizedBox(height: 8),
         Row(children: [
           IconButton(
-            tooltip: 'Quitar un vaso',
+            tooltip: l10n.nutrition.removeGlass,
             visualDensity: VisualDensity.compact,
             onPressed: ml <= 0 ? null : () => add(-_glass),
             icon: const Icon(Icons.remove_circle_outline),

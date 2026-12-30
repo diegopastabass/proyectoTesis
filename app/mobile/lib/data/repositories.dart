@@ -7,6 +7,7 @@
 /// solo exige otra implementación de estas interfaces.
 library;
 
+import '../core/account/consent.dart';
 import '../core/activity/calendar.dart';
 import '../core/activity/streak.dart';
 import '../core/body/energy.dart';
@@ -20,6 +21,7 @@ import '../core/strength/plan.dart';
 import '../core/suggestions/profile.dart';
 import '../core/suggestions/reason.dart';
 import '../core/suggestions/weekly_plan.dart';
+import '../l10n/l10n.dart';
 
 class AppUser {
   const AppUser({required this.uid, this.displayName, this.email, this.photoUrl, this.isAnonymous = false});
@@ -30,7 +32,7 @@ class AppUser {
   final String? photoUrl;
   final bool isAnonymous;
 
-  String get label => displayName ?? email ?? (isAnonymous ? 'Cuenta de prueba' : 'Usuario');
+  String get label => displayName ?? email ?? (isAnonymous ? l10n.common.testAccount : l10n.common.user);
 
   String get initial => label.isEmpty ? '?' : String.fromCharCode(label.runes.first).toUpperCase();
 }
@@ -121,6 +123,10 @@ abstract interface class ProfileRepository {
   /// Estatura, fecha de nacimiento, sexo y actividad.
   Stream<BodyProfile> watchBodyProfile(String uid);
   Future<void> saveBodyProfile(String uid, BodyProfile profile);
+
+  /// Términos aceptados; null si aún no los acepta.
+  Stream<Consent?> watchConsent(String uid);
+  Future<void> saveConsent(String uid, Consent consent);
 
   /// Días de descanso de la racha (1 = lunes … 7 = domingo).
   Stream<Set<int>> watchStreakRestDays(String uid);

@@ -15,6 +15,7 @@ String get yesterdayLabel => capitalize(weekdayDate(addDays(todayKey(), -1)));
 void main() {
   testWidgets('registra una lista y la ve en el diario', (tester) async {
     final container = await bootApp(tester);
+    await go(tester, container, '/diario');
     expect(find.text('Sin registros este día'), findsOneWidget);
 
     await go(tester, container, '/registrar');
@@ -23,7 +24,7 @@ void main() {
     expect(find.textContaining('4 ok · 0 revisar · 0 faltan'), findsOneWidget);
 
     await tap(tester, find.text('Guardar'));
-    expect(find.text('PUNTAJE'), findsOneWidget);
+    expect(find.textContaining('Tu rango'), findsOneWidget, reason: 'vuelve al diario');
     expect(find.text('Arroz blanco cocido'), findsOneWidget);
     expect(find.text('Sin registros este día'), findsNothing);
   });
@@ -37,7 +38,7 @@ void main() {
     await tap(tester, find.byTooltip('Día anterior'));
     await tap(tester, find.text('Cena'));
     await tap(tester, find.bySemanticsLabel('Diario'));
-    expect(find.text('PUNTAJE'), findsOneWidget);
+    expect(find.textContaining('Tu rango'), findsOneWidget);
     await tap(tester, find.bySemanticsLabel('Registrar'));
     expect(text(), 'Arroz 100g');
     expect(shownDay(tester), yesterdayLabel);
@@ -49,7 +50,7 @@ void main() {
     await tap(tester, find.text('Guardar'));
     expect(find.text('Huevo entero'), findsOneWidget);
     expect(find.text('Sumamos lo que escribiste. Revísalo y guarda.'), findsOneWidget);
-    expect(find.text('PUNTAJE'), findsNothing, reason: 'todavía no se guarda');
+    expect(find.textContaining('Tu rango'), findsNothing, reason: 'todavía no se guarda');
     await tap(tester, find.text('Guardar'));
 
     final today = todayKey();
@@ -232,6 +233,7 @@ void main() {
 
   testWidgets('repite el desayuno de ayer con un toque', (tester) async {
     final container = await bootApp(tester);
+    await go(tester, container, '/diario');
     expect(find.text('Repetir de ayer'), findsOneWidget);
     await tap(tester, find.bySemanticsLabel('Copiar desayuno'));
     expect(find.text('Avena en hojuelas'), findsOneWidget);

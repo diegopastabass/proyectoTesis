@@ -11,7 +11,6 @@ import 'package:asistente_deportivo/core/nutrition/open_food_facts.dart';
 import 'package:asistente_deportivo/core/nutrition/recipe.dart';
 import 'package:asistente_deportivo/core/nutrition/resolve.dart';
 import 'package:asistente_deportivo/core/nutrition/rule_parser.dart';
-import 'package:asistente_deportivo/core/nutrition/score.dart';
 import 'package:asistente_deportivo/core/nutrition/seed.dart';
 import 'package:asistente_deportivo/core/nutrition/units.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,46 +107,6 @@ void main() {
     });
 
     test('estimateKcal usa los factores de Atwater', () => expect(estimateKcal(10, 20, 5), 165));
-  });
-
-  group('puntaje', () {
-    const range = Range(100, 200);
-
-    test('da 100 dentro del rango, incluidos los bordes', () {
-      expect([macroScore(100, range), macroScore(150, range), macroScore(200, range)], [100, 100, 100]);
-    });
-
-    test('cae linealmente fuera del rango', () {
-      expect([macroScore(90, range), macroScore(300, range), macroScore(0, range), macroScore(500, range)], [90, 50, 0, 0]);
-    });
-
-    test('tolera rangos con mínimo o máximo cero', () {
-      expect(macroScore(0, const Range(0, 50)), 100);
-      expect(macroScore(10, const Range(0, 0)), 0);
-    });
-
-    test('pondera con pesos normalizados', () {
-      final w = normalizedWeights({MacroKey.kcal: 2, MacroKey.protein: 1, MacroKey.carbs: 1, MacroKey.fat: 0, MacroKey.fiber: 0});
-      expect(w, {MacroKey.kcal: 0.5, MacroKey.protein: 0.25, MacroKey.carbs: 0.25, MacroKey.fat: 0, MacroKey.fiber: 0});
-    });
-
-    test('reparte en partes iguales si todos los pesos son cero', () {
-      expect(normalizedWeights({for (final k in MacroKey.values) k: 0})[MacroKey.kcal], 0.2);
-    });
-
-    test('da 100 con todo dentro del rango y menos con desvíos', () {
-      const inside = Macros(kcal: 2400, protein: 140, carbs: 250, fat: 70, fiber: 30);
-      expect(dailyScore(inside, defaultGoals).total, 100);
-      final s = dailyScore(const Macros(kcal: 2400, protein: 60, carbs: 250, fat: 70, fiber: 30), defaultGoals);
-      expect(s.perMacro[MacroKey.protein], 50);
-      expect(s.total, (100 - (25 / 110) * 50).round());
-    });
-
-    test('la fibra baja el puntaje cuando queda fuera de su rango', () {
-      final s = dailyScore(const Macros(kcal: 2400, protein: 140, carbs: 250, fat: 70, fiber: 0), defaultGoals);
-      expect(s.perMacro[MacroKey.fiber], 0);
-      expect(s.total, (100 - (10 / 110) * 100).round());
-    });
   });
 
   group('fibra en recetas', () {

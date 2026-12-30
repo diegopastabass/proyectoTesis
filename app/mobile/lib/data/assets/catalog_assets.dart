@@ -18,10 +18,10 @@ class CatalogAssets {
   /// Semilla de alimentos (valores aproximados, marcados como no verificados).
   Future<List<Food>> seedFoods(String createdBy) async => seedFoodsFromJson(await _json('assets/data/foods.seed.json'), createdBy);
 
-  /// Catálogo de free-exercise-db (~870 ejercicios) con nombres en español.
-  Future<List<Exercise>> exercises() async {
+  /// Catálogo de free-exercise-db (~870 ejercicios), con nombres en español o en inglés.
+  Future<List<Exercise>> exercises({bool english = false}) async {
     final raw = await _json('assets/data/exercises.json');
     final es = await _json('assets/data/exercises_es.json');
-    return buildExercises((raw['exercises'] as List).cast<Map<String, dynamic>>(), es);
+    return buildExercises((raw['exercises'] as List).cast<Map<String, dynamic>>(), es, english: english);
   }
 }

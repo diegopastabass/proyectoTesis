@@ -9,6 +9,7 @@ import '../../app/theme.dart';
 import '../../core/body/measurements.dart';
 import '../../core/common/date.dart';
 import '../../core/common/numbers.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/trend_chart.dart';
 import '../../ui/widgets.dart';
@@ -36,9 +37,9 @@ class _MeasurementsCardState extends ConsumerState<MeasurementsCard> {
     final today = todayKey();
     final existing = entries.where((e) => e.date == today).firstOrNull;
     final latest = {for (final m in BodyMeasure.values) m: measureSummary(entries, m)?.latest};
-    final result = await showSheet<MeasurementEntry>(context, title: 'Registrar medidas', builder: (_) => _MeasureForm(date: today, existing: existing, previous: latest));
+    final result = await showSheet<MeasurementEntry>(context, title: l10n.body.logMeasurements, builder: (_) => _MeasureForm(date: today, existing: existing, previous: latest));
     if (result == null || !mounted) return;
-    await runGuarded(context, () => ref.read(nutritionActionsProvider).saveMeasurement(result), success: 'Medidas guardadas');
+    await runGuarded(context, () => ref.read(nutritionActionsProvider).saveMeasurement(result), success: l10n.body.measurementsSaved);
   }
 
   @override
@@ -55,11 +56,15 @@ class _MeasurementsCardState extends ConsumerState<MeasurementsCard> {
         Row(children: [
           Icon(Icons.straighten, size: 18, color: c.primary),
           const SizedBox(width: 8),
-          Expanded(child: Text('Medidas', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong))),
-          TextButton.icon(onPressed: () => _record(entries), icon: const Icon(Icons.add, size: 18), label: const Text('Registrar')),
+          Expanded(
+            child: SideBySide(
+              Text(l10n.body.measurements, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+              TextButton.icon(onPressed: () => _record(entries), icon: const Icon(Icons.add, size: 18), label: Text(l10n.body.log)),
+            ),
+          ),
         ]),
         if (measured.isEmpty)
-          Text('Anota la cintura, cadera o brazo cada 2–4 semanas: al ganar músculo y perder grasa el peso puede no moverse y las medidas sí.',
+          Text(l10n.body.measurementsHint,
               style: TextStyle(fontSize: 12, color: c.muted, height: 1.35))
         else ...[
           const SizedBox(height: 4),
@@ -76,7 +81,7 @@ class _MeasurementsCardState extends ConsumerState<MeasurementsCard> {
                   child: Row(children: [
                     Expanded(child: Text(m.label, style: TextStyle(fontSize: 14, color: c.fg))),
                     if (s.change.abs() >= 0.05)
-                      Text('${_signedCm(s.change)} cm desde el inicio  ', style: TextStyle(fontSize: 11, color: c.faint, fontFeatures: tabular)),
+                      Text(l10n.body.sinceStart(_signedCm(s.change)), style: TextStyle(fontSize: 11, color: c.faint, fontFeatures: tabular)),
                     Text('${_cm(s.latest)} cm', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: tabular)),
                   ]),
                 ),
@@ -97,8 +102,8 @@ class _MeasurementsCardState extends ConsumerState<MeasurementsCard> {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed: () => showSheet<void>(context, title: 'Medidas registradas', builder: (_) => const _MeasureHistory()),
-                child: const Text('Ver registros'),
+                onPressed: () => showSheet<void>(context, title: l10n.body.loggedMeasurements, builder: (_) => const _MeasureHistory()),
+                child: Text(l10n.body.seeRecords),
               ),
             ),
           ],
@@ -121,7 +126,7 @@ class _MeasureForm extends StatefulWidget {
 
 class _MeasureFormState extends State<_MeasureForm> {
   late final _fields = {
-    for (final m in BodyMeasure.values) m: TextEditingController(text: widget.existing?.cm[m] == null ? '' : plainEs(widget.existing!.cm[m])),
+    for (final m in BodyMeasure.values) m: TextEditingController(text: widget.existing?.cm[m] == null ? '' : plainNumber(widget.existing!.cm[m])),
   };
   bool _invalid = false;
 
@@ -155,7 +160,7 @@ class _MeasureFormState extends State<_MeasureForm> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return ListView(padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom), children: [
-      Text('Medidas de hoy en centímetros. Llena solo las que quieras seguir; mide siempre en el mismo punto y a la misma hora.',
+      Text(l10n.body.measureHowTo,
           style: TextStyle(fontSize: 13, color: c.muted, height: 1.35)),
       const SizedBox(height: 12),
       for (final m in BodyMeasure.values)
@@ -169,7 +174,7 @@ class _MeasureFormState extends State<_MeasureForm> {
               ]),
             ),
             const SizedBox(width: 12),
-            NumberField(controller: _fields[m], width: 96, hint: widget.previous[m] == null ? 'cm' : plainEs(widget.previous[m]), textAlign: TextAlign.right),
+            NumberField(controller: _fields[m], width: 96, hint: widget.previous[m] == null ? 'cm' : plainNumber(widget.previous[m]), textAlign: TextAlign.right),
             const SizedBox(width: 4),
             Text('cm', style: TextStyle(fontSize: 12, color: c.faint)),
           ]),
@@ -177,9 +182,9 @@ class _MeasureFormState extends State<_MeasureForm> {
       if (_invalid)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Text('Escribe al menos una medida entre ${minMeasureCm.round()} y ${maxMeasureCm.round()} cm.', style: TextStyle(fontSize: 12, color: c.danger)),
+          child: Text(l10n.body.measureRange(minMeasureCm.round(), maxMeasureCm.round()), style: TextStyle(fontSize: 12, color: c.danger)),
         ),
-      FilledButton(onPressed: _save, child: const Text('Guardar')),
+      FilledButton(onPressed: _save, child: Text(l10n.common.save)),
     ]);
   }
 }
@@ -191,7 +196,7 @@ class _MeasureHistory extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final entries = (ref.watch(measurementsProvider).value ?? const <MeasurementEntry>[]).reversed.toList();
-    if (entries.isEmpty) return Center(child: Text('Sin registros.', style: TextStyle(color: c.muted)));
+    if (entries.isEmpty) return Center(child: Text(l10n.body.noRecords, style: TextStyle(color: c.muted)));
     return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
       for (final e in entries)
         ListTile(
@@ -199,12 +204,12 @@ class _MeasureHistory extends ConsumerWidget {
           title: Text(capitalize(weekdayDateYear(e.date))),
           subtitle: Text([for (final m in BodyMeasure.values) if (e.cm[m] != null) '${m.label} ${_cm(e.cm[m]!)}'].join(' · ')),
           trailing: IconButton(
-            tooltip: 'Eliminar las medidas del ${shortDate(e.date)}',
+            tooltip: l10n.body.deleteMeasurements(shortDate(e.date)),
             icon: Icon(Icons.delete_outline, color: c.danger),
             onPressed: () async {
               final actions = ref.read(nutritionActionsProvider);
               if (await runGuarded(context, () => actions.deleteMeasurement(e.date)) && context.mounted) {
-                showUndo(context, 'Medidas del ${shortDate(e.date)} eliminadas', () => actions.saveMeasurement(e).ignore());
+                showUndo(context, l10n.body.measurementsDeleted(shortDate(e.date)), () => actions.saveMeasurement(e).ignore());
               }
             },
           ),
@@ -221,9 +226,9 @@ class ProgressPhotosCard extends ConsumerWidget {
   const ProgressPhotosCard({super.key});
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final bytes = await ref.read(photoSourceProvider)(context, title: 'Foto de progreso');
+    final bytes = await ref.read(photoSourceProvider)(context, title: l10n.body.progressPhoto);
     if (bytes == null || !context.mounted) return;
-    await runGuarded(context, () => ref.read(progressPhotosProvider.notifier).add(todayKey(), bytes), success: 'Foto guardada en el teléfono');
+    await runGuarded(context, () => ref.read(progressPhotosProvider.notifier).add(todayKey(), bytes), success: l10n.body.photoSaved);
   }
 
   @override
@@ -236,13 +241,17 @@ class ProgressPhotosCard extends ConsumerWidget {
         Row(children: [
           Icon(Icons.photo_library_outlined, size: 18, color: c.primary),
           const SizedBox(width: 8),
-          Expanded(child: Text('Fotos de progreso', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong))),
-          TextButton.icon(onPressed: () => _add(context, ref), icon: const Icon(Icons.add_a_photo_outlined, size: 18), label: const Text('Agregar')),
+          Expanded(
+            child: SideBySide(
+              Text(l10n.body.progressPhotos, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+              TextButton.icon(onPressed: () => _add(context, ref), icon: const Icon(Icons.add_a_photo_outlined, size: 18), label: Text(l10n.body.add)),
+            ),
+          ),
         ]),
         Text(
           photos.isEmpty
-              ? 'Una foto cada pocas semanas, con la misma luz y postura, muestra cambios que la báscula no ve. Se guardan solo en este teléfono.'
-              : 'Se guardan solo en este teléfono, no en la nube.',
+              ? l10n.body.photosHint
+              : l10n.body.photosPrivate,
           style: TextStyle(fontSize: 12, color: c.muted, height: 1.35),
         ),
         if (photos.isNotEmpty) ...[
@@ -258,7 +267,7 @@ class ProgressPhotosCard extends ConsumerWidget {
               for (var i = photos.length - 1; i >= 0; i--)
                 Semantics(
                   button: true,
-                  label: 'Foto del ${shortDate(photos[i].date)}',
+                  label: l10n.body.photoFrom(shortDate(photos[i].date)),
                   child: InkWell(
                     onTap: () => _openViewer(context, i),
                     child: ClipRRect(
@@ -287,7 +296,7 @@ class ProgressPhotosCard extends ConsumerWidget {
               child: TextButton.icon(
                 onPressed: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const _ComparePage())),
                 icon: const Icon(Icons.compare, size: 18),
-                label: const Text('Comparar antes y ahora'),
+                label: Text(l10n.body.compare),
               ),
             ),
         ],
@@ -332,7 +341,7 @@ class _PhotoViewerState extends ConsumerState<_PhotoViewer> {
         title: Text(capitalize(weekdayDateYear(photos[i].date)), style: const TextStyle(fontSize: 16)),
         actions: [
           IconButton(
-            tooltip: 'Eliminar foto',
+            tooltip: l10n.body.deletePhoto,
             icon: const Icon(Icons.delete_outline),
             onPressed: () async {
               final photo = photos[i];
@@ -343,10 +352,10 @@ class _PhotoViewerState extends ConsumerState<_PhotoViewer> {
               Navigator.pop(context);
               if (bytes != null) {
                 messenger.showSnackBar(SnackBar(
-                  content: Text('Foto del ${shortDate(photo.date)} eliminada'),
+                  content: Text(l10n.body.photoDeleted(shortDate(photo.date))),
                   duration: const Duration(seconds: 5),
                   persist: false,
-                  action: SnackBarAction(label: 'Deshacer', onPressed: () => notifier.add(photo.date, bytes).ignore()),
+                  action: SnackBarAction(label: l10n.common.undo, onPressed: () => notifier.add(photo.date, bytes).ignore()),
                 ));
               }
             },
@@ -404,15 +413,15 @@ class _ComparePageState extends ConsumerState<_ComparePage> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text(days > 0 ? 'Antes y ahora · $days días' : 'Antes y ahora', style: const TextStyle(fontSize: 16)),
+        title: Text(days > 0 ? l10n.body.beforeAndNowDays(days) : l10n.body.beforeAndNow, style: const TextStyle(fontSize: 16)),
       ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Row(children: [
-            side('Antes', before, (v) => setState(() => _before = v)),
+            side(l10n.body.before, before, (v) => setState(() => _before = v)),
             const SizedBox(width: 8),
-            side('Ahora', after, (v) => setState(() => _after = v)),
+            side(l10n.body.now, after, (v) => setState(() => _after = v)),
           ]),
         ),
       ),

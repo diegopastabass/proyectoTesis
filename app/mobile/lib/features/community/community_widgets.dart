@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
 import '../../data/simulated/sim_data.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
 
@@ -80,7 +81,7 @@ class PostAuthorRow extends StatelessWidget {
       const SizedBox(width: 10),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(author?.name ?? 'Tú', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+          Text(author?.name ?? l10n.community.you, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
           Text(post.when, style: TextStyle(fontSize: 12, color: c.muted)),
         ]),
       ),
@@ -110,7 +111,7 @@ class PostCard extends ConsumerWidget {
         const SizedBox(height: 10),
         Text(post.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: c.fgStrong)),
         const SizedBox(height: 4),
-        Text(post.text, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, height: 1.35, color: c.fg)),
+        ShortText(post.text, lines: 3, largeLines: 6, style: TextStyle(fontSize: 14, height: 1.35, color: c.fg)),
         if (post.photos > 0 || post.routeSeed != null) ...[const SizedBox(height: 10), PostMedia(post, height: 150)],
         if (post.stats.isNotEmpty) ...[const SizedBox(height: 10), StatRow(post.stats)],
         if (!me) ...[
@@ -123,12 +124,12 @@ class PostCard extends ConsumerWidget {
                   style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
                   onPressed: added ? null : () => _add(context),
                   icon: Icon(added ? Icons.check : Icons.add_circle_outline, size: 18),
-                  label: Text(added ? 'Agregada' : post.kind.addLabel),
+                  label: Text(added ? l10n.community.added : post.kind.addLabel),
                 ),
               ),
             ),
             IconButton(
-              tooltip: 'Reportar',
+              tooltip: l10n.community.report,
               visualDensity: VisualDensity.compact,
               onPressed: () => context.push('/comunidad/post/${post.id}/reportar'),
               icon: Icon(Icons.flag_outlined, size: 20, color: c.muted),
@@ -153,7 +154,7 @@ class FollowButton extends ConsumerWidget {
     void toggle() => ref.read(simProvider.notifier).toggleFollow(userId);
     final size = expanded ? null : const Size(92, 36);
     return following
-        ? OutlinedButton(onPressed: toggle, style: OutlinedButton.styleFrom(minimumSize: size, textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)), child: const Text('Siguiendo'))
-        : FilledButton(onPressed: toggle, style: FilledButton.styleFrom(minimumSize: size, textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)), child: const Text('Seguir'));
+        ? OutlinedButton(onPressed: toggle, style: OutlinedButton.styleFrom(minimumSize: size), child: Text(l10n.community.followingShort, style: const TextStyle(fontSize: 14)))
+        : FilledButton(onPressed: toggle, style: FilledButton.styleFrom(minimumSize: size), child: Text(l10n.community.follow, style: const TextStyle(fontSize: 14)));
   }
 }

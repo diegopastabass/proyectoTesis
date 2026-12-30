@@ -9,6 +9,7 @@ import '../../core/common/numbers.dart';
 import '../../core/common/units.dart';
 import '../../core/strength/unit_check.dart';
 import '../../core/strength/weights.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 import 'set_options.dart';
@@ -20,21 +21,21 @@ bool usesPlates(String? equipment) => equipment == 'barbell' || equipment == 'e-
 /// true = convertirlos; false = mantener los números; null = cancelar.
 Future<bool?> askUnitSwitch(BuildContext context, {required WeightUnit to}) {
   final c = context.colors;
-  return compactSheet<bool>(context, title: 'Anotar en ${to.plural}', children: (sheet) => [
+  return compactSheet<bool>(context, title: l10n.strength.logInUnits(to.plural), children: (sheet) => [
     Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-      child: Text('Ya escribiste pesos en este ejercicio. ¿Qué hacemos con ellos?', style: TextStyle(fontSize: 13, color: c.muted, height: 1.3)),
+      child: Text(l10n.strength.alreadyTyped, style: TextStyle(fontSize: 13, color: c.muted, height: 1.3)),
     ),
     ListTile(
       leading: Icon(Icons.pin_outlined, color: c.primary),
-      title: const Text('Mantener los números'),
-      subtitle: Text('Los anotaste mirando la máquina, que está en ${to.plural}.', style: TextStyle(fontSize: 12, color: c.muted)),
+      title: Text(l10n.strength.keepNumbers),
+      subtitle: Text(l10n.strength.keepNumbersHint(to.plural), style: TextStyle(fontSize: 12, color: c.muted)),
       onTap: () => Navigator.pop(sheet, false),
     ),
     ListTile(
       leading: Icon(Icons.swap_horiz, color: c.primary),
-      title: const Text('Convertirlos'),
-      subtitle: Text('El peso es el mismo, solo cambia cómo se muestra (100 kg → 220,5 lb).', style: TextStyle(fontSize: 12, color: c.muted)),
+      title: Text(l10n.strength.convertThem),
+      subtitle: Text(l10n.strength.convertHint, style: TextStyle(fontSize: 12, color: c.muted)),
       onTap: () => Navigator.pop(sheet, true),
     ),
   ]);
@@ -44,7 +45,7 @@ Future<bool?> askUnitSwitch(BuildContext context, {required WeightUnit to}) {
 /// Devuelve los que hay que corregir (vacío = está todo bien) o null si se cierra.
 Future<List<UnitSuspicion>?> reviewUnits(BuildContext context, List<UnitSuspicion> suspicions, String Function(String exerciseId) nameOf) {
   final selected = {for (final s in suspicions) s.exerciseKey};
-  return compactSheet<List<UnitSuspicion>>(context, title: '¿Revisamos las unidades?', children: (sheet) {
+  return compactSheet<List<UnitSuspicion>>(context, title: l10n.strength.checkUnits, children: (sheet) {
     final c = sheet.colors;
     return [
       StatefulBuilder(
@@ -53,8 +54,8 @@ Future<List<UnitSuspicion>?> reviewUnits(BuildContext context, List<UnitSuspicio
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
             child: Text(
               suspicions.length == 1
-                  ? 'Este peso es muy distinto al de la última vez y calza con la otra unidad. ¿La máquina estaba en la otra unidad?'
-                  : 'Estos pesos son muy distintos a los de la última vez y calzan con la otra unidad. Marca los que estaban en la otra unidad.',
+                  ? l10n.strength.checkUnitsOne
+                  : l10n.strength.checkUnitsMany,
               style: TextStyle(fontSize: 13, color: c.muted, height: 1.3),
             ),
           ),
@@ -64,8 +65,7 @@ Future<List<UnitSuspicion>?> reviewUnits(BuildContext context, List<UnitSuspicio
               onChanged: (v) => setState(() => v == true ? selected.add(s.exerciseKey) : selected.remove(s.exerciseKey)),
               title: Text(nameOf(s.exerciseId), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
               subtitle: Text(
-                'Anotaste ${plainEs(round1(s.typical))} ${s.entered.symbol}; la última vez, ${formatWeight(s.referenceKg, s.entered)}. '
-                'Si eran ${s.likely.plural}: ${formatWeight(s.correctedKg, s.likely)} = ${formatWeight(s.correctedKg, s.entered)}.',
+                l10n.strength.checkUnitDetail(plainNumber(round1(s.typical)), s.entered.symbol, formatWeight(s.referenceKg, s.entered), s.likely.plural, formatWeight(s.correctedKg, s.likely), formatWeight(s.correctedKg, s.entered)),
                 style: TextStyle(fontSize: 12, color: c.muted, height: 1.3),
               ),
             ),
@@ -73,11 +73,11 @@ Future<List<UnitSuspicion>?> reviewUnits(BuildContext context, List<UnitSuspicio
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: FilledButton(
               onPressed: () => Navigator.pop(sheet, [for (final s in suspicions) if (selected.contains(s.exerciseKey)) s]),
-              child: Text(selected.isEmpty ? 'Están bien así' : 'Corregir y seguir'),
+              child: Text(selected.isEmpty ? l10n.strength.fineAsIs : l10n.strength.fixAndContinue),
             ),
           ),
           if (selected.isNotEmpty)
-            TextButton(onPressed: () => Navigator.pop(sheet, const <UnitSuspicion>[]), child: const Text('No, están bien así')),
+            TextButton(onPressed: () => Navigator.pop(sheet, const <UnitSuspicion>[]), child: Text(l10n.strength.noFineAsIs)),
         ]),
       ),
     ];
@@ -86,7 +86,7 @@ Future<List<UnitSuspicion>?> reviewUnits(BuildContext context, List<UnitSuspicio
 
 /// Calculadora de discos: qué poner a cada lado de la barra para llegar a un peso.
 Future<void> showPlateCalculator(BuildContext context, {required WeightUnit unit, double? initial}) =>
-    compactSheet<void>(context, title: 'Discos por lado', children: (sheet) => [_PlateCalculator(unit: unit, initial: initial)]);
+    compactSheet<void>(context, title: l10n.strength.platesPerSide, children: (sheet) => [_PlateCalculator(unit: unit, initial: initial)]);
 
 class _PlateCalculator extends StatefulWidget {
   const _PlateCalculator({required this.unit, this.initial});
@@ -101,7 +101,7 @@ class _PlateCalculator extends StatefulWidget {
 class _PlateCalculatorState extends State<_PlateCalculator> {
   late WeightUnit _unit = widget.unit;
   late double _bar = standardBars[_unit]!.first;
-  late final _total = TextEditingController(text: widget.initial == null || widget.initial! <= 0 ? '' : plainEs(widget.initial!));
+  late final _total = TextEditingController(text: widget.initial == null || widget.initial! <= 0 ? '' : plainNumber(widget.initial!));
 
   @override
   void dispose() {
@@ -112,7 +112,7 @@ class _PlateCalculatorState extends State<_PlateCalculator> {
   void _setUnit(WeightUnit u) {
     final v = parseNum(_total.text);
     setState(() {
-      if (v != null) _total.text = plainEs(round1(convertWeight(v, _unit, u)));
+      if (v != null) _total.text = plainNumber(round1(convertWeight(v, _unit, u)));
       _unit = u;
       _bar = standardBars[u]!.first;
     });
@@ -129,7 +129,7 @@ class _PlateCalculatorState extends State<_PlateCalculator> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
-            child: NumberField(controller: _total, label: 'Peso total ($sym)', hint: _unit == WeightUnit.kg ? '60' : '135', onChanged: (_) => setState(() {})),
+            child: NumberField(controller: _total, label: l10n.strength.totalWeight(sym), hint: _unit == WeightUnit.kg ? '60' : '135', onChanged: (_) => setState(() {})),
           ),
           const SizedBox(width: 12),
           AppSegmented<WeightUnit>(
@@ -139,23 +139,23 @@ class _PlateCalculatorState extends State<_PlateCalculator> {
           ),
         ]),
         const SizedBox(height: 12),
-        Text('Barra', style: TextStyle(fontSize: 12, color: c.muted)),
+        Text(l10n.strength.bar, style: TextStyle(fontSize: 12, color: c.muted)),
         const SizedBox(height: 6),
         Wrap(spacing: 8, children: [
-          for (final b in standardBars[_unit]!) ChoiceChip(label: Text('${plainEs(b)} $sym'), selected: b == _bar, onSelected: (_) => setState(() => _bar = b)),
+          for (final b in standardBars[_unit]!) ChoiceChip(label: Text('${plainNumber(b)} $sym'), selected: b == _bar, onSelected: (_) => setState(() => _bar = b)),
         ]),
         const SizedBox(height: 16),
         if (load == null)
-          Text('Escribe el peso total para ver los discos.', style: TextStyle(fontSize: 13, color: c.faint))
+          Text(l10n.strength.enterTotal, style: TextStyle(fontSize: 13, color: c.faint))
         else if (total! < _bar)
-          Text('El peso es menor que la barra (${plainEs(_bar)} $sym).', style: TextStyle(fontSize: 13, color: c.warning))
+          Text(l10n.strength.belowBar(plainNumber(_bar), sym), style: TextStyle(fontSize: 13, color: c.warning))
         else ...[
           Text(platesLabel(load.perSide), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: c.fgStrong)),
           const SizedBox(height: 4),
           Text(
             load.exact
-                ? 'A cada lado de la barra. Total: ${plainEs(load.loaded)} $sym (${formatWeight(toKg(load.loaded, _unit), _unit.other)}).'
-                : 'No se arma exacto con discos estándar: quedan ${plainEs(load.loaded)} $sym (faltan ${plainEs(load.missing)} $sym).',
+                ? l10n.strength.eachSide(plainNumber(load.loaded), sym, formatWeight(toKg(load.loaded, _unit), _unit.other))
+                : l10n.strength.notExact(plainNumber(load.loaded), sym, plainNumber(load.missing), sym),
             style: TextStyle(fontSize: 12, color: load.exact ? c.muted : c.warning, height: 1.3),
           ),
           const SizedBox(height: 12),
@@ -188,7 +188,7 @@ class _PlatesBar extends StatelessWidget {
             height: 28 + 60 * (p / biggest),
             decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.35 + 0.65 * (p / biggest)), borderRadius: BorderRadius.circular(3)),
             alignment: Alignment.center,
-            child: RotatedBox(quarterTurns: 3, child: Text(plainEs(p), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: c.onPrimary))),
+            child: RotatedBox(quarterTurns: 3, child: Text(plainNumber(p), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: c.onPrimary))),
           ),
         Expanded(child: Container(height: 8, color: c.faint.withValues(alpha: 0.5))),
       ]),

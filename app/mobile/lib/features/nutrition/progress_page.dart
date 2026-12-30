@@ -7,31 +7,32 @@ import '../../core/body/progress.dart';
 import '../../core/common/date.dart';
 import '../../core/common/numbers.dart';
 import '../../core/nutrition/models.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/trend_chart.dart';
 import '../../ui/widgets.dart';
 import 'body_extras.dart';
-
-const _minKg = 20.0;
-const _maxKg = 400.0;
+import 'weight_sheet.dart';
 
 String _kg(num n) => formatNumber(n, maxFractionDigits: 1);
 
 String _signed(num n) => '${n > 0 ? '+' : n < 0 ? '−' : ''}${_kg(n.abs())}';
 
 class _GoalMeta {
-  const _GoalMeta(this.label, this.short, this.icon, this.hint);
+  const _GoalMeta(this.type, this.icon);
 
-  final String label;
-  final String short;
+  final GoalType type;
   final IconData icon;
-  final String hint;
+
+  String get label => l10n.body.goalName(type);
+  String get short => l10n.body.goalShort(type);
+  String get hint => l10n.body.goalHint(type);
 }
 
 const _goalMeta = {
-  GoalType.lose: _GoalMeta('Perder peso', 'Perder', Icons.trending_down, 'Peso objetivo menor al actual'),
-  GoalType.maintain: _GoalMeta('Mantener peso', 'Mantener', Icons.drag_handle, 'Peso que quieres sostener'),
-  GoalType.gain: _GoalMeta('Ganar masa muscular', 'Ganar', Icons.trending_up, 'Peso objetivo mayor al actual'),
+  GoalType.lose: _GoalMeta(GoalType.lose, Icons.trending_down),
+  GoalType.maintain: _GoalMeta(GoalType.maintain, Icons.drag_handle),
+  GoalType.gain: _GoalMeta(GoalType.gain, Icons.trending_up),
 };
 
 enum _Period { d30, d90, all }
@@ -48,36 +49,8 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
   _Period _period = _Period.all;
   bool _editingGoal = false;
 
-  /// Al registrar un peso que cruza la meta, se pregunta qué sigue (una sola vez:
-  /// después queda la tarjeta de meta lograda hasta que se decida).
-  Future<void> _afterWeight(List<WeightEntry> before, BodyGoal? goal, WeightEntry entry) async {
-    final last = sortByDate(before).lastOrNull;
-    // Un peso de un día anterior no cambia el peso actual.
-    if (goal == null || (last != null && entry.date.compareTo(last.date) < 0)) return;
-    if (goalReached(goal, last?.kg) || !goalReached(goal, entry.kg)) return;
-    final choice = await showAdaptiveDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog.adaptive(
-        title: const Text('¡Llegaste a tu meta!'),
-        content: Text('Pesas ${_kg(entry.kg)} kg y tu meta era ${_kg(goal.targetKg!)} kg. ¿Quieres mantener este peso o ponerte una meta nueva?'),
-        actions: [
-          adaptiveDialogAction(ctx, 'Mantener', () => Navigator.pop(ctx, true), primary: true),
-          adaptiveDialogAction(ctx, 'Nueva meta', () => Navigator.pop(ctx, false)),
-          adaptiveDialogAction(ctx, 'Ahora no', () => Navigator.pop(ctx)),
-        ],
-      ),
-    );
-    if (!mounted || choice == null) return;
-    if (choice) {
-      await _maintain(goal, progressStats([...before, entry], goal));
-    } else {
-      setState(() => _editingGoal = true);
-    }
-  }
-
   /// Pasa a mantener el peso de la meta lograda y reajusta las calorías.
-  Future<void> _maintain(BodyGoal goal, ProgressStats stats) =>
-      saveGoalAndRetarget(context, ref, BodyGoal(type: GoalType.maintain, targetKg: goal.targetKg ?? stats.current?.kg, startDate: todayKey()));
+  Future<void> _maintain(BodyGoal goal, ProgressStats stats) => maintainWeight(context, ref, goal, stats);
 
   @override
   Widget build(BuildContext context) {
@@ -108,8 +81,8 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
           AppCard(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              OverflowBar(alignment: MainAxisAlignment.spaceBetween, overflowSpacing: 6, children: [
-                Text('Peso', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+              OverflowBar(alignment: MainAxisAlignment.spaceBetween, spacing: 16, overflowSpacing: 6, children: [
+                Text(l10n.common.weight, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
                 if (entries.length > 1)
                   ChoicePills<_Period>(
                     options: _Period.values,
@@ -118,38 +91,38 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
                     label: (p) => switch (p) {
                       _Period.d30 => '30 d',
                       _Period.d90 => '90 d',
-                      _Period.all => 'Todo',
+                      _Period.all => l10n.common.everything,
                     },
                   ),
               ]),
               const SizedBox(height: 8),
               if (entries.isEmpty)
-                const EmptyState(
+                EmptyState(
                   icon: Icons.monitor_weight_outlined,
-                  title: 'Aún no registras tu peso',
-                  message: 'Anota tu peso de hoy abajo; con unos pocos registros verás tu gráfica.',
+                  title: l10n.body.noWeightYet,
+                  message: l10n.body.noWeightHint,
                 )
               else if (visible.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
-                  child: Text('Sin registros en este período.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
+                  child: Text(l10n.body.noRecordsInPeriod, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
                 )
               else
                 TrendChart<WeightEntry>(
                   points: [for (final e in visible) TrendPoint(date: e.date, value: e.kg, data: e)],
                   unit: 'kg',
-                  label: 'peso',
-                  reference: goal?.targetKg == null ? null : ChartReference(goal!.targetKg!, 'Meta ${_kg(goal.targetKg!)} kg'),
+                  label: l10n.body.weightChart,
+                  reference: goal?.targetKg == null ? null : ChartReference(goal!.targetKg!, l10n.body.targetKg(_kg(goal.targetKg!))),
                 ),
               if (entries.length == 1)
-                Text('Registra un segundo peso para ver la tendencia.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
+                Text(l10n.body.secondWeight, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
             ]),
           ),
-          _WeightForm(entries: entries, onSaved: (entry) => _afterWeight(entries, goal, entry)),
+          _WeightForm(entries: entries, onSaved: (entry) => afterWeight(context, ref, entries, goal, entry, onNewGoal: () => setState(() => _editingGoal = true))),
           const MeasurementsCard(),
           const ProgressPhotosCard(),
           if (history.isNotEmpty)
-            CardList(header: const CardHeader('Historial'), children: [
+            CardList(header: CardHeader(l10n.nav.history), children: [
               for (var i = 0; i < history.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(left: 12),
@@ -163,12 +136,12 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
                           textAlign: TextAlign.right, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: tabular)),
                     ),
                     IconButton(
-                      tooltip: 'Eliminar el registro del ${shortDate(history[i].date)}',
+                      tooltip: l10n.body.deleteWeight(shortDate(history[i].date)),
                       onPressed: () async {
                         final entry = history[i];
                         final actions = ref.read(nutritionActionsProvider);
                         if (await runGuarded(context, () => actions.deleteWeight(entry.date)) && context.mounted) {
-                          showUndo(context, 'Peso del ${shortDate(entry.date)} eliminado', () => actions.saveWeight(entry).ignore());
+                          showUndo(context, l10n.body.weightDeleted(shortDate(entry.date)), () => actions.saveWeight(entry).ignore());
                         }
                       },
                       icon: Icon(Icons.delete_outline, size: 20, color: c.danger),
@@ -182,6 +155,33 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
   }
 }
 
+/// Al registrar un peso que cruza la meta, pregunta qué sigue (una sola vez: después queda
+/// la tarjeta de meta lograda hasta que se decida).
+Future<void> afterWeight(BuildContext context, WidgetRef ref, List<WeightEntry> before, BodyGoal? goal, WeightEntry entry, {required VoidCallback onNewGoal}) async {
+  final last = sortByDate(before).lastOrNull;
+  // Un peso de un día anterior no cambia el peso actual.
+  if (goal == null || (last != null && entry.date.compareTo(last.date) < 0)) return;
+  if (goalReached(goal, last?.kg) || !goalReached(goal, entry.kg)) return;
+  final choice = await showAdaptiveDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog.adaptive(
+      title: Text(l10n.body.goalReached),
+      content: Text(l10n.body.goalReachedAsk(_kg(entry.kg), _kg(goal.targetKg!))),
+      actions: [
+        adaptiveDialogAction(ctx, l10n.body.maintain, () => Navigator.pop(ctx, true), primary: true),
+        adaptiveDialogAction(ctx, l10n.body.newGoal, () => Navigator.pop(ctx, false)),
+        adaptiveDialogAction(ctx, l10n.common.notNow, () => Navigator.pop(ctx)),
+      ],
+    ),
+  );
+  if (!context.mounted || choice == null) return;
+  choice ? await maintainWeight(context, ref, goal, progressStats([...before, entry], goal)) : onNewGoal();
+}
+
+/// Pasa a mantener el peso de la meta lograda y reajusta las calorías.
+Future<void> maintainWeight(BuildContext context, WidgetRef ref, BodyGoal goal, ProgressStats stats) =>
+    saveGoalAndRetarget(context, ref, BodyGoal(type: GoalType.maintain, targetKg: goal.targetKg ?? stats.current?.kg, startDate: todayKey()));
+
 /// Guarda la meta corporal y ajusta los objetivos diarios a ella, con opción de deshacer el ajuste.
 Future<bool> saveGoalAndRetarget(BuildContext context, WidgetRef ref, BodyGoal goal) async {
   ({Goals? previous, Goals? next})? result;
@@ -190,12 +190,12 @@ Future<bool> saveGoalAndRetarget(BuildContext context, WidgetRef ref, BodyGoal g
   final r = result!;
   final next = r.next;
   if (next == null || r.previous == null) {
-    showToast(context, 'Meta guardada. Completa tu perfil corporal (Ajustes › Perfil corporal) para ajustar tus calorías.', icon: Icons.info_outline);
+    showToast(context, l10n.body.goalSavedNoProfile, icon: Icons.info_outline);
   } else {
     final kcal = next.range(MacroKey.kcal);
     showUndo(
       context,
-      'Meta guardada. Tus objetivos se ajustaron a ${formatNumber(kcal.min)}–${formatNumber(kcal.max)} kcal.',
+      l10n.body.goalSavedAdjusted(formatNumber(kcal.min), formatNumber(kcal.max)),
       () => ref.read(nutritionActionsProvider).saveGoals(r.previous!).ignore(),
       icon: Icons.track_changes,
     );
@@ -225,21 +225,21 @@ class _GoalReachedCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('¡Meta lograda!', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.fgStrong)),
+              Text(l10n.body.goalAchieved, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.fgStrong)),
               Text('${_goalMeta[goal.type]!.label}: ${_kg(target)} kg', style: TextStyle(fontSize: 12, color: c.muted)),
             ]),
           ),
         ]),
         const SizedBox(height: 10),
         Text(
-          '¿Quieres mantener este peso o ponerte una meta nueva? Al elegir, tus calorías se ajustan solas.',
+          l10n.body.goalAchievedHint,
           style: TextStyle(fontSize: 13, color: c.fg, height: 1.4),
         ),
         const SizedBox(height: 12),
         Row(children: [
-          Expanded(child: FilledButton(onPressed: onMaintain, child: Text('Mantener ${_kg(target)} kg'))),
+          Expanded(child: FilledButton(onPressed: onMaintain, child: Text(l10n.body.maintainKg(_kg(target))))),
           const SizedBox(width: 8),
-          Expanded(child: OutlinedButton(onPressed: onChange, child: const Text('Nueva meta'))),
+          Expanded(child: OutlinedButton(onPressed: onChange, child: Text(l10n.body.newGoal))),
         ]),
       ]),
     );
@@ -267,13 +267,15 @@ class _GoalCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(meta.label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
               Text(
-                '${goal.targetKg != null ? 'Meta ${_kg(goal.targetKg!)} kg' : 'Sin peso objetivo'}'
-                '${stats.percent != null ? ' · ${stats.percent}% logrado' : ''}',
+                [
+                  goal.targetKg == null ? l10n.body.noTarget : l10n.body.targetKg(_kg(goal.targetKg!)),
+                  if (stats.percent != null) l10n.body.percentDone(stats.percent!),
+                ].join(' · '),
                 style: TextStyle(fontSize: 12, color: c.muted),
               ),
             ]),
           ),
-          IconButton(tooltip: 'Editar meta', onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
+          IconButton(tooltip: l10n.body.editGoal, onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
         ]),
         if (stats.percent != null) ...[
           const SizedBox(height: 10),
@@ -305,7 +307,7 @@ class _GoalForm extends ConsumerStatefulWidget {
 
 class _GoalFormState extends ConsumerState<_GoalForm> {
   late GoalType _type = widget.goal?.type ?? GoalType.lose;
-  late final _target = TextEditingController(text: widget.goal?.targetKg == null ? '' : plainEs(widget.goal!.targetKg!));
+  late final _target = TextEditingController(text: widget.goal?.targetKg == null ? '' : plainNumber(widget.goal!.targetKg!));
   late String _startDate = widget.goal?.startDate ?? todayKey();
   bool _saving = false;
 
@@ -316,7 +318,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await pickDate(context, title: 'Inicio de la meta', initial: fromDateKey(_startDate), first: DateTime(2015), last: DateTime.now());
+    final picked = await pickDate(context, title: l10n.body.goalStart, initial: fromDateKey(_startDate), first: DateTime(2015), last: DateTime.now());
     if (picked != null) setState(() => _startDate = toDateKey(picked));
   }
 
@@ -325,7 +327,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
     final c = context.colors;
     final kg = parseNum(_target.text);
     final hasTarget = _target.text.trim().isNotEmpty;
-    final targetInvalid = hasTarget && !(kg != null && kg >= _minKg && kg <= _maxKg);
+    final targetInvalid = hasTarget && !(kg != null && kg >= minWeightKg && kg <= maxWeightKg);
     final current = widget.currentKg;
     final wrongDirection = hasTarget &&
         !targetInvalid &&
@@ -339,7 +341,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
         Row(children: [
           Icon(Icons.flag_outlined, size: 18, color: c.primary),
           const SizedBox(width: 8),
-          Text(widget.goal != null ? 'Editar meta' : '¿Cuál es tu meta?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+          Text(widget.goal != null ? l10n.body.editGoal : l10n.body.whatsYourGoal, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
         ]),
         const SizedBox(height: 12),
         AppSegmented<GoalType>(
@@ -357,8 +359,8 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
           Expanded(
             child: NumberField(
               controller: _target,
-              label: 'Peso objetivo (kg)${_type == GoalType.maintain ? ' · opcional' : ''}',
-              hint: current != null ? plainEs(current) : 'ej: 78',
+              label: l10n.body.targetWeight(optional: _type == GoalType.maintain),
+              hint: current != null ? plainNumber(round1(current)) : l10n.body.targetExample,
               error: targetInvalid,
               onChanged: (_) => setState(() {}),
             ),
@@ -368,27 +370,26 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
             child: OutlinedButton.icon(
               onPressed: _pickDate,
               icon: const Icon(Icons.event, size: 18),
-              label: Text('Desde ${shortDate(_startDate)}'),
+              label: Text(l10n.body.since(shortDate(_startDate))),
             ),
           ),
         ]),
         if (targetInvalid) ...[
           const SizedBox(height: 6),
-          Text('El peso debe estar entre ${plainEs(_minKg)} y ${plainEs(_maxKg)} kg.', style: TextStyle(fontSize: 12, color: c.danger)),
+          Text(l10n.body.weightRangeError(plainNumber(minWeightKg), plainNumber(maxWeightKg)), style: TextStyle(fontSize: 12, color: c.danger)),
         ],
         if (wrongDirection) ...[
           const SizedBox(height: 6),
           Text(
-            'Tu último peso es ${_kg(current)} kg: para «${_goalMeta[_type]!.short.toLowerCase()}» la meta debería estar '
-            '${_type == GoalType.lose ? 'por debajo' : 'por encima'}.',
+            l10n.body.goalDirection(_kg(current), _goalMeta[_type]!.short.toLowerCase(), lower: _type == GoalType.lose),
             style: TextStyle(fontSize: 11, color: c.warning),
           ),
         ],
         const SizedBox(height: 8),
-        Text('Al guardar, tus calorías y macros se ajustan a la meta (puedes deshacerlo).', style: TextStyle(fontSize: 11, color: c.faint)),
+        Text(l10n.body.goalAdjustHint, style: TextStyle(fontSize: 11, color: c.faint)),
         const SizedBox(height: 12),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          if (widget.goal != null) TextButton(onPressed: widget.onDone, child: const Text('Cancelar')),
+          if (widget.goal != null) TextButton(onPressed: widget.onDone, child: Text(l10n.common.cancel)),
           const SizedBox(width: 6),
           FilledButton(
             onPressed: _saving || targetInvalid || missingTarget
@@ -401,7 +402,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
                     setState(() => _saving = false);
                     if (ok) widget.onDone();
                   },
-            child: const Text('Guardar'),
+            child: Text(l10n.common.save),
           ),
         ]),
       ]),
@@ -432,19 +433,19 @@ class _StatTiles extends StatelessWidget {
     return TileGrid(children: [
       StatTile(
         icon: Icons.monitor_weight_outlined,
-        label: 'Peso actual',
+        label: l10n.body.currentWeight,
         value: stats.current != null ? '${_kg(stats.current!.kg)} kg' : '—',
         caption: stats.current != null ? shortDate(stats.current!.date) : null,
       ),
       StatTile(
         icon: Icons.speed,
-        label: goal != null ? 'Cambio desde el inicio' : 'Cambio total',
+        label: goal != null ? l10n.body.changeSinceStart : l10n.body.totalChange,
         value: change != null ? '${_signed(change)} kg' : '—',
-        caption: stats.ratePerWeek != null ? '${_signed(stats.ratePerWeek!)} kg por semana' : null,
+        caption: stats.ratePerWeek != null ? l10n.body.kgPerWeek(_signed(stats.ratePerWeek!)) : null,
         trailing: good == null
             ? null
             : Tooltip(
-                message: good ? 'Va hacia tu meta' : 'Se aleja de tu meta',
+                message: good ? l10n.body.towardGoal : l10n.body.awayFromGoal,
                 child: Icon(good ? Icons.check_circle : Icons.warning_amber, size: 16, color: good ? c.success : c.warning),
               ),
       ),
@@ -452,26 +453,26 @@ class _StatTiles extends StatelessWidget {
         if (stats.reached)
           StatTile(
             icon: Icons.emoji_events_outlined,
-            label: 'Meta lograda',
+            label: l10n.body.goalDone,
             value: '${_kg(target)} kg',
             caption: stats.remaining == null || stats.remaining == 0
-                ? 'justo en la meta'
-                : '${_kg(stats.remaining!.abs())} kg ${stats.remaining! > 0 ? 'bajo' : 'sobre'} la meta',
+                ? l10n.body.exactlyAtGoal
+                : l10n.body.fromGoal(_kg(stats.remaining!.abs()), below: stats.remaining! > 0),
             trailing: Icon(Icons.check_circle, size: 16, color: c.success),
           )
         else
           StatTile(
             icon: Icons.flag_outlined,
-            label: goal!.type == GoalType.maintain ? 'Diferencia con la meta' : 'Para llegar a la meta',
+            label: goal!.type == GoalType.maintain ? l10n.body.differenceToGoal : l10n.body.toReachGoal,
             value: stats.remaining != null ? '${_signed(stats.remaining!)} kg' : '—',
-            caption: 'Meta ${_kg(target)} kg',
+            caption: l10n.body.targetKg(_kg(target)),
           ),
         if (!stats.reached && goal!.type != GoalType.maintain) StatTile(
           icon: Icons.event_available,
-          label: 'Llegada estimada',
+          label: l10n.body.estimatedArrival,
           value: stats.eta != null ? shortDate(stats.eta!) : '—',
-          caption: stats.eta != null ? 'según tu tendencia' : 'sin tendencia hacia la meta',
-          tooltip: 'Proyección con la tendencia de las últimas 4 semanas',
+          caption: stats.eta != null ? l10n.body.basedOnTrend : l10n.body.noTrend,
+          tooltip: l10n.body.projectionHint,
         ),
       ],
     ]);
@@ -502,7 +503,7 @@ class _WeightFormState extends ConsumerState<_WeightForm> {
 
   Future<void> _submit(WeightEntry? existing) async {
     final value = parseNum(_kgField.text);
-    if (value == null || value < _minKg || value > _maxKg) {
+    if (value == null || value < minWeightKg || value > maxWeightKg) {
       setState(() => _invalid = true);
       return;
     }
@@ -511,7 +512,7 @@ class _WeightFormState extends ConsumerState<_WeightForm> {
     final ok = await runGuarded(
       context,
       () => ref.read(nutritionActionsProvider).saveWeight(entry),
-      success: existing != null ? 'Peso actualizado' : 'Peso registrado',
+      success: existing != null ? l10n.body.weightUpdated : l10n.body.weightLogged,
     );
     if (!mounted) return;
     setState(() {
@@ -532,43 +533,47 @@ class _WeightFormState extends ConsumerState<_WeightForm> {
         Row(children: [
           Icon(Icons.monitor_weight_outlined, size: 18, color: c.primary),
           const SizedBox(width: 8),
-          Text('Registrar peso', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+          Text(l10n.body.logWeight, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
         ]),
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () async {
-                final picked = await pickDate(context, title: 'Fecha del registro', initial: fromDateKey(_date), first: DateTime(2015), last: DateTime.now());
-                if (picked != null) setState(() => _date = toDateKey(picked));
-              },
-              icon: const Icon(Icons.event, size: 18),
-              label: Text(capitalize(dateLabel(_date, todayKey()))),
-            ),
-          ),
-          const SizedBox(width: 8),
-          NumberField(
+        () {
+          final large = largeText(context);
+          final date = OutlinedButton.icon(
+            onPressed: () async {
+              final picked = await pickDate(context, title: l10n.body.recordDate, initial: fromDateKey(_date), first: DateTime(2015), last: DateTime.now());
+              if (picked != null) setState(() => _date = toDateKey(picked));
+            },
+            icon: const Icon(Icons.event, size: 18),
+            label: Text(capitalize(_date == todayKey() ? l10n.format.today : weekdayDate(_date))),
+          );
+          final kg = NumberField(
             controller: _kgField,
-            width: 100,
-            hint: last != null ? plainEs(last.kg) : 'kg',
+            width: large ? null : 100,
+            hint: last != null ? plainNumber(round1(last.kg)) : 'kg',
             error: _invalid,
             onChanged: (_) => setState(() => _invalid = false),
             onSubmitted: (_) => _submit(existing),
-          ),
-          const SizedBox(width: 8),
-          IconButton.filled(
-            tooltip: existing != null ? 'Actualizar el peso de ese día' : 'Registrar peso',
+          );
+          final save = IconButton.filled(
+            tooltip: existing != null ? l10n.body.updateThatDay : l10n.body.logWeight,
             onPressed: _saving || _kgField.text.trim().isEmpty ? null : () => _submit(existing),
             icon: const Icon(Icons.add),
-          ),
-        ]),
+          );
+          return large
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  date,
+                  const SizedBox(height: 8),
+                  Row(children: [Expanded(child: kg), const SizedBox(width: 8), save]),
+                ])
+              : Row(children: [Expanded(child: date), const SizedBox(width: 8), kg, const SizedBox(width: 8), save]);
+        }(),
         if (_invalid) ...[
           const SizedBox(height: 6),
-          Text('Ingresa un peso entre ${plainEs(_minKg)} y ${plainEs(_maxKg)} kg.', style: TextStyle(fontSize: 12, color: c.danger)),
+          Text(l10n.body.weightRange(plainNumber(minWeightKg), plainNumber(maxWeightKg)), style: TextStyle(fontSize: 12, color: c.danger)),
         ],
         if (existing != null && !_invalid) ...[
           const SizedBox(height: 6),
-          Text('Ya hay un registro de ${_kg(existing.kg)} kg ese día; se reemplazará.', style: TextStyle(fontSize: 11, color: c.faint)),
+          Text(l10n.body.willReplace(_kg(existing.kg)), style: TextStyle(fontSize: 11, color: c.faint)),
         ],
       ]),
     );

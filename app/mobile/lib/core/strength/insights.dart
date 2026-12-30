@@ -3,6 +3,7 @@ library;
 
 import 'dart:math' as math;
 
+import '../../l10n/l10n.dart';
 import '../common/date.dart';
 import '../common/numbers.dart';
 import '../common/units.dart';
@@ -27,18 +28,16 @@ const _milestones = [5, 10, 25, 50, 75, 100, 150, 200, 300, 500];
 
 String formatKg(num n) => formatNumber(n, maxFractionDigits: 2);
 
-String _plural(num n, String one, String many) => n == 1 ? one : many;
-
 /// "ayer", "la semana pasada", "hace 12 días"…
 String sinceText(String from, String to) {
   final days = daysBetween(from, to);
-  if (days <= 0) return 'hoy más temprano';
-  if (days == 1) return 'ayer';
-  if (days >= 6 && days <= 8) return 'la semana pasada';
-  return 'hace $days días';
+  if (days <= 0) return l10n.strength.earlierToday;
+  if (days == 1) return l10n.format.yesterday;
+  if (days >= 6 && days <= 8) return l10n.strength.lastWeek;
+  return l10n.format.daysAgo(days);
 }
 
-String _reps(double r) => plainEs(r);
+String _reps(double r) => plainNumber(r);
 
 /// Peso guardado (kg) en la unidad en que se anotó el ejercicio: "60 kg", "135 lb".
 String _w(double kg, WeightUnit unit) =>
@@ -57,7 +56,7 @@ Insight? _exerciseInsight(String name, String id, ExerciseSession cur, List<Exer
       kind: InsightKind.record,
       priority: 100,
       exerciseId: id,
-      text: 'Nuevo récord en $name: ${_w(cur.maxKg, unit)} × ${_reps(cur.repsAtMax)}.',
+      text: l10n.strength.newRecord(name, _w(cur.maxKg, unit), _reps(cur.repsAtMax)),
     );
   }
   if (cur.maxKg > prev.maxKg) {
@@ -65,7 +64,7 @@ Insight? _exerciseInsight(String name, String id, ExerciseSession cur, List<Exer
       kind: InsightKind.weight,
       priority: 80,
       exerciseId: id,
-      text: 'Subiste el peso en $name: ${_w(cur.maxKg, unit)} (antes ${_w(prev.maxKg, unit)}).',
+      text: l10n.strength.moreWeight(name, _w(cur.maxKg, unit), _w(prev.maxKg, unit)),
     );
   }
   if (cur.maxKg > 0 && cur.maxKg == prev.maxKg && cur.repsAtMax > prev.repsAtMax) {
@@ -73,7 +72,7 @@ Insight? _exerciseInsight(String name, String id, ExerciseSession cur, List<Exer
       kind: InsightKind.reps,
       priority: 70,
       exerciseId: id,
-      text: 'Más repeticiones en $name con ${_w(cur.maxKg, unit)}: ${_reps(cur.repsAtMax)} (antes ${_reps(prev.repsAtMax)}).',
+      text: l10n.strength.moreRepsAt(name, _w(cur.maxKg, unit), _reps(cur.repsAtMax), _reps(prev.repsAtMax)),
     );
   }
   if (cur.maxKg == 0 && prev.maxKg == 0 && cur.maxReps > prev.maxReps) {
@@ -81,7 +80,7 @@ Insight? _exerciseInsight(String name, String id, ExerciseSession cur, List<Exer
       kind: InsightKind.reps,
       priority: 70,
       exerciseId: id,
-      text: 'Más repeticiones en $name: ${_reps(cur.maxReps)} (antes ${_reps(prev.maxReps)}).',
+      text: l10n.strength.moreReps(name, _reps(cur.maxReps), _reps(prev.maxReps)),
     );
   }
   // Sin una estimación anterior no hay con qué comparar.
@@ -90,7 +89,7 @@ Insight? _exerciseInsight(String name, String id, ExerciseSession cur, List<Exer
       kind: InsightKind.record,
       priority: 90,
       exerciseId: id,
-      text: 'Mejor 1RM estimado en $name: ${_w(round1(cur.best1RM), unit)}.',
+      text: l10n.strength.bestOneRepMax(name, _w(round1(cur.best1RM), unit)),
     );
   }
   if (cur.sets > prev.sets) {
@@ -99,12 +98,12 @@ Insight? _exerciseInsight(String name, String id, ExerciseSession cur, List<Exer
       kind: InsightKind.sets,
       priority: 60,
       exerciseId: id,
-      text: 'Hoy hiciste $n ${_plural(n, 'serie', 'series')} más de $name que la última vez ($since).',
+      text: l10n.strength.moreSets(n, name, since),
     );
   }
   if (prev.volume > 0 && cur.volume >= prev.volume * 1.05) {
     final pct = jsRound((cur.volume / prev.volume - 1) * 100);
-    return Insight(kind: InsightKind.volume, priority: 40, exerciseId: id, text: 'Moviste $pct % más volumen en $name que la última vez.');
+    return Insight(kind: InsightKind.volume, priority: 40, exerciseId: id, text: l10n.strength.moreVolume(pct, name));
   }
   return null;
 }
@@ -115,8 +114,8 @@ List<Insight> workoutInsights(Workout current, List<Workout> all, {int limit = 6
   final before = all.where((w) => w.id != current.id && w.startedAt < current.startedAt).toList()
     ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
   if (before.isEmpty) {
-    return const [
-      Insight(kind: InsightKind.first, priority: 100, text: '¡Primer entrenamiento registrado! Desde ahora verás aquí cómo avanzas.'),
+    return [
+      Insight(kind: InsightKind.first, priority: 100, text: l10n.strength.firstWorkout),
     ];
   }
 
@@ -141,8 +140,8 @@ List<Insight> workoutInsights(Workout current, List<Workout> all, {int limit = 6
       kind: InsightKind.fresh,
       priority: 30,
       text: fresh.length == 1
-          ? 'Primera vez registrando ${fresh.first}.'
-          : 'Sumaste ${fresh.length} ejercicios nuevos: ${fresh.join(', ')}.',
+          ? l10n.strength.firstTimeLogging(fresh.first)
+          : l10n.strength.newExercises(fresh.length, fresh.join(', ')),
     ));
   }
 
@@ -157,7 +156,7 @@ List<Insight> workoutInsights(Workout current, List<Workout> all, {int limit = 6
         out.add(Insight(
           kind: InsightKind.volume,
           priority: 85,
-          text: 'Volumen total $pct % mayor que la última vez que hiciste ${current.name} (${sinceText(same.date, current.date)}).',
+          text: l10n.strength.totalVolumeUp(pct, current.name, sinceText(same.date, current.date)),
         ));
       }
     }
@@ -165,7 +164,7 @@ List<Insight> workoutInsights(Workout current, List<Workout> all, {int limit = 6
 
   final dates = [...before.map((w) => w.date), current.date];
   final streak = weeklyStreak(dates, current.date);
-  if (streak >= 2) out.add(Insight(kind: InsightKind.streak, priority: 55, text: 'Llevas $streak semanas seguidas entrenando.'));
+  if (streak >= 2) out.add(Insight(kind: InsightKind.streak, priority: 55, text: l10n.strength.weeksInARow(streak)));
 
   final thisWeek = weekStart(current.date);
   final lastWeek = addDays(thisWeek, -7);
@@ -175,13 +174,13 @@ List<Insight> workoutInsights(Workout current, List<Workout> all, {int limit = 6
     out.add(Insight(
       kind: InsightKind.week,
       priority: 50,
-      text: 'Ya llevas $inThis entrenamientos esta semana, más que en toda la semana pasada ($inLast).',
+      text: l10n.strength.moreThanLastWeek(inThis, inLast),
     ));
   }
 
   final total = before.length + 1;
   if (_milestones.contains(total)) {
-    out.add(Insight(kind: InsightKind.milestone, priority: 65, text: '¡Completaste tu entrenamiento número $total!'));
+    out.add(Insight(kind: InsightKind.milestone, priority: 65, text: l10n.strength.workoutNumber(total)));
   }
 
   out.sort((a, b) => b.priority.compareTo(a.priority));

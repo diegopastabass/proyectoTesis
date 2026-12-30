@@ -1,5 +1,7 @@
 import 'models.dart';
 
+import '../../l10n/l10n.dart';
+
 /// Alimentos de la semilla (assets/data/foods.seed.json) listos para guardar.
 List<Food> seedFoodsFromJson(Map<String, dynamic> json, String createdBy) {
   final source = FoodSource.fromMap(json['source']);
@@ -14,6 +16,10 @@ List<Food> seedFoodsFromJson(Map<String, dynamic> json, String createdBy) {
         density: (f['density'] as num?)?.toDouble(),
         source: source,
         createdBy: createdBy,
+        english: switch (f['en']) {
+          final Map<String, dynamic> en => EnglishName(en['name'] as String, (en['aliases'] as List? ?? const []).cast<String>()),
+          _ => null,
+        },
       ),
   ];
 }
@@ -28,6 +34,32 @@ List<Food> withSeedFiber(List<Food> foods, List<Food> seed) {
     for (final f in foods)
       if (f.fiberMissing && base.containsKey(f.id)) f.withFiber(base[f.id]!) else f,
   ];
+}
+
+/// Palabras del inglés que en español nombran otra comida: la tuna es una fruta.
+const _falseFriends = {'tuna'};
+
+/// Alimentos del catálogo base con su nombre en el idioma de la app, y con el del otro
+/// idioma para encontrarlos al escribir. Si la persona les cambió el nombre, queda el suyo.
+List<Food> withSeedNames(List<Food> foods, Map<String, Food> seed) => [for (final f in foods) _named(f, seed[f.id])];
+
+Food _named(Food food, Food? base) {
+  final en = base?.english;
+  if (en == null) return food;
+  final spanish = l10n.language == AppLanguage.es;
+  return food.copyWith(
+    name: seedName(food.id, food.name, {food.id: base!}),
+    otherNames: spanish ? [for (final n in [en.name, ...en.aliases]) if (!_falseFriends.contains(n)) n] : [base.name, ...en.aliases],
+  );
+}
+
+/// Un nombre guardado (en el diario, en los recientes…) en el idioma de la app, si es el
+/// de un alimento del catálogo base. Lo que escribió la persona queda igual.
+String seedName(String id, String saved, Map<String, Food> seed) {
+  final base = seed[id];
+  final en = base?.english;
+  if (en == null || (saved != base!.name && saved != en.name)) return saved;
+  return l10n.language == AppLanguage.es ? base.name : en.name;
 }
 
 class SeedPlan {

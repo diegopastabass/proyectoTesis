@@ -11,6 +11,7 @@ import '../../core/common/numbers.dart';
 import '../../core/nutrition/macros.dart';
 import '../../core/nutrition/models.dart';
 import '../../core/nutrition/recipe.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/macros.dart';
 import '../../ui/widgets.dart';
 import 'food_form_page.dart';
@@ -29,7 +30,7 @@ class RecipeEditorPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return AsyncView(ref.watch(nutritionDataProvider), builder: (data) {
       final recipe = id == 'nueva' ? null : data.recipes.where((r) => r.id == id).firstOrNull;
-      if (id != 'nueva' && recipe == null) return const LoadingView(text: 'Receta no encontrada.');
+      if (id != 'nueva' && recipe == null) return LoadingView(text: l10n.nutrition.recipeNotFound);
       return _RecipeEditor(key: ValueKey(recipe?.id ?? 'nueva'), recipe: recipe, data: data, example: example);
     });
   }
@@ -56,11 +57,11 @@ class _RecipeEditor extends ConsumerStatefulWidget {
 class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
   bool get _filled => widget.example && widget.recipe == null;
 
-  late final _name = TextEditingController(text: widget.recipe?.name ?? (_filled ? 'Avena con plátano y leche' : ''));
+  late final _name = TextEditingController(text: widget.recipe?.name ?? (_filled ? l10n.nutrition.recipeExample : ''));
   late final _aliases = TextEditingController(text: widget.recipe?.aliases.join(', ') ?? '');
-  late final _servings = TextEditingController(text: plainEs(widget.recipe?.servings ?? 1));
+  late final _servings = TextEditingController(text: plainNumber(widget.recipe?.servings ?? 1));
   late final List<_Row> _rows = [
-    for (final i in widget.recipe?.ingredients ?? const <RecipeIngredient>[]) _Row(i.foodId, plainEs(i.grams)),
+    for (final i in widget.recipe?.ingredients ?? const <RecipeIngredient>[]) _Row(i.foodId, plainNumber(i.grams)),
     if (_filled) ...[_Row('avena-hojuelas', '60'), _Row('leche-semidescremada', '250'), _Row('platano', '100')],
   ];
 
@@ -91,7 +92,7 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
 
   Future<void> _pick() async {
     final data = widget.data;
-    final result = await showFoodPicker(context, matcher: data.foodMatcher, ctx: data.ctx, title: 'Agregar ingrediente');
+    final result = await showFoodPicker(context, matcher: data.foodMatcher, ctx: data.ctx, title: l10n.nutrition.addIngredient);
     if (!mounted) return;
     switch (result) {
       case Picked(:final candidate):
@@ -122,7 +123,7 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
       totals: totals.totals,
       perServing: totals.perServing,
     );
-    final ok = await runGuarded(context, () => ref.read(nutritionActionsProvider).saveRecipe(recipe, id: widget.recipe?.id), success: 'Receta guardada');
+    final ok = await runGuarded(context, () => ref.read(nutritionActionsProvider).saveRecipe(recipe, id: widget.recipe?.id), success: l10n.nutrition.recipeSaved);
     if (!mounted) return;
     if (ok) {
       context.go('/recetas');
@@ -136,7 +137,7 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
     final actions = ref.read(nutritionActionsProvider);
     final ok = await runGuarded(context, () => actions.deleteRecipe(recipe.id));
     if (!ok || !mounted) return;
-    showUndo(context, 'Receta «${recipe.name}» eliminada', () => actions.saveRecipe(recipe, id: recipe.id).ignore());
+    showUndo(context, l10n.nutrition.recipeDeleted(recipe.name), () => actions.saveRecipe(recipe, id: recipe.id).ignore());
     context.go('/recetas');
   }
 
@@ -150,50 +151,47 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
     final servings = numOr(_servings.text, 0).clamp(0, double.infinity).toDouble();
     final totals = computeRecipe(ingredients, servings, foods);
     final valid = _name.text.trim().isNotEmpty && servings > 0 && ingredients.isNotEmpty && totals.missing.isEmpty && ingredients.every((i) => i.grams > 0);
+    final large = largeText(context);
+    final name = TextField(
+      controller: _name,
+      maxLength: 120,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(labelText: l10n.common.name, hintText: l10n.nutrition.recipeNameExample, helperText: l10n.nutrition.recipeNameHint, helperMaxLines: 3, counterText: ''),
+    );
+    final portions = NumberField(controller: _servings, label: l10n.common.servings, width: large ? null : MediaQuery.textScalerOf(context).scale(96), onChanged: (_) => setState(() {}));
     // Qué falta para poder guardar, dicho en una frase.
     final missing = [
-      if (_name.text.trim().isEmpty) 'escribe un nombre',
-      if (servings <= 0) 'indica cuántas porciones rinde',
-      if (ingredients.isEmpty) 'agrega al menos un ingrediente' else if (ingredients.any((i) => i.grams <= 0)) 'indica los gramos de cada ingrediente',
-      if (totals.missing.isNotEmpty) 'quita el ingrediente que ya no está en el catálogo',
+      if (_name.text.trim().isEmpty) l10n.nutrition.needName,
+      if (servings <= 0) l10n.nutrition.needServings,
+      if (ingredients.isEmpty) l10n.nutrition.needIngredient else if (ingredients.any((i) => i.grams <= 0)) l10n.nutrition.needGrams,
+      if (totals.missing.isNotEmpty) l10n.nutrition.needRemoveMissing,
     ];
 
     return PageBody(gap: 12, children: [
       PageHeader(
-        title: widget.recipe != null ? 'Editar receta' : 'Nueva receta',
+        title: widget.recipe != null ? l10n.nutrition.editRecipe : l10n.nutrition.newRecipe,
         onBack: () => Navigator.of(context).maybePop(),
         actions: [
           if (widget.recipe != null)
-            IconButton(tooltip: 'Eliminar receta', onPressed: _delete, icon: Icon(Icons.delete_outline, color: c.danger)),
-          FilledButton(onPressed: valid && !_saving ? () => _save(totals, ingredients, servings) : null, child: const Text('Guardar')),
+            IconButton(tooltip: l10n.nutrition.deleteRecipe, onPressed: _delete, icon: Icon(Icons.delete_outline, color: c.danger)),
+          FilledButton(onPressed: valid && !_saving ? () => _save(totals, ingredients, servings) : null, child: Text(l10n.common.save)),
         ],
       ),
       AppCard(
         padding: const EdgeInsets.all(12),
         child: Column(children: [
-          Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _name,
-                maxLength: 120,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'Nombre (así la reconocerá la lista)', hintText: 'Pollo al limón con arroz', counterText: ''),
-              ),
-            ),
-            const SizedBox(width: 8),
-            NumberField(controller: _servings, label: 'Porciones', width: 96, onChanged: (_) => setState(() {})),
-          ]),
+          if (large) ...[name, const SizedBox(height: 8), portions] else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: name), const SizedBox(width: 8), portions]),
           const SizedBox(height: 8),
-          TextField(controller: _aliases, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Alias, separados por coma', hintText: 'pollo al limon')),
+          TextField(controller: _aliases, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: l10n.common.otherNames, hintText: l10n.nutrition.recipeAliasExample, helperText: l10n.common.commaSeparated, helperMaxLines: 3)),
         ]),
       ),
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          CardHeader('Ingredientes', trailing: IconButton(tooltip: 'Agregar ingrediente', onPressed: _pick, icon: Icon(Icons.add, color: c.primary))),
+          CardHeader(l10n.nutrition.ingredients, trailing: IconButton(tooltip: l10n.nutrition.addIngredient, onPressed: _pick, icon: Icon(Icons.add, color: c.primary))),
           if (_rows.isEmpty)
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text('Agrega ingredientes desde el catálogo.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
+              child: Text(l10n.nutrition.addFromCatalog, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
             ),
           for (final row in _rows) ...[
             const Divider(),
@@ -202,8 +200,8 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(foods[row.foodId]?.name ?? 'Alimento eliminado',
-                        overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: foods[row.foodId] != null ? c.fg : c.danger)),
+                    ShortText(foods[row.foodId]?.name ?? l10n.nutrition.deletedFood,
+                        style: TextStyle(fontSize: 14, color: foods[row.foodId] != null ? c.fg : c.danger)),
                     if (foods[row.foodId] case final food?)
                       MacroInline(macrosForGrams(food.per100g, numOr(row.grams.text, 0)), fontSize: 11, fiberMissing: food.fiberMissing),
                   ]),
@@ -212,7 +210,7 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
                 const SizedBox(width: 4),
                 Text('g', style: TextStyle(fontSize: 12, color: c.faint)),
                 IconButton(
-                  tooltip: 'Quitar ingrediente',
+                  tooltip: l10n.nutrition.removeIngredient,
                   onPressed: () => setState(() {
                     _rows.remove(row);
                     row.grams.dispose();
@@ -229,13 +227,13 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
               padding: const EdgeInsets.all(12),
               child: Column(children: [
                 Row(children: [
-                  Expanded(child: Text('Total · ${plainEs(totals.totalGrams)} g', style: TextStyle(fontSize: 12, color: c.muted))),
+                  Expanded(child: Text(l10n.nutrition.totalGrams(plainNumber(round1(totals.totalGrams))), style: TextStyle(fontSize: 12, color: c.muted))),
                   MacroInline(totals.totals, fontSize: 11),
                 ]),
                 const SizedBox(height: 4),
                 Row(children: [
                   Expanded(
-                    child: Text('Por porción · ${servings > 0 ? (totals.totalGrams / servings).round() : 0} g',
+                    child: Text(l10n.nutrition.perServingGrams(servings > 0 ? (totals.totalGrams / servings).round() : 0),
                         style: TextStyle(fontSize: 12, color: c.muted)),
                   ),
                   MacroInline(totals.perServing, fontSize: 11, bold: true),
@@ -251,7 +249,7 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Para guardar, ${missing.length > 1 ? '${missing.take(missing.length - 1).join(', ')} y ${missing.last}' : missing.single}.',
+              l10n.nutrition.toSave(missing),
               style: TextStyle(fontSize: 12, height: 1.35, color: c.muted),
             ),
           ),

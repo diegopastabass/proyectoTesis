@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../app/theme.dart';
+import '../../l10n/l10n.dart';
 
 /// Cómo se obtiene la foto (en las pruebas se reemplaza para no abrir la cámara).
 typedef PhotoSource = Future<Uint8List?> Function(BuildContext context, {required String title});
@@ -27,8 +28,8 @@ Future<Uint8List?> pickPhoto(BuildContext context, {required String title}) asyn
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
           child: Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: c.fgStrong)),
         ),
-        ListTile(leading: Icon(Icons.photo_camera_outlined, color: c.primary), title: const Text('Sacar una foto'), onTap: () => Navigator.pop(sheet, ImageSource.camera)),
-        ListTile(leading: Icon(Icons.photo_library_outlined, color: c.primary), title: const Text('Elegir de la galería'), onTap: () => Navigator.pop(sheet, ImageSource.gallery)),
+        ListTile(leading: Icon(Icons.photo_camera_outlined, color: c.primary), title: Text(l10n.ai.takePhoto), onTap: () => Navigator.pop(sheet, ImageSource.camera)),
+        ListTile(leading: Icon(Icons.photo_library_outlined, color: c.primary), title: Text(l10n.ai.chooseFromLibrary), onTap: () => Navigator.pop(sheet, ImageSource.gallery)),
         const SizedBox(height: 8),
       ]);
     },

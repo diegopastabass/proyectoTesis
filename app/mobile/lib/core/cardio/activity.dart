@@ -3,6 +3,7 @@ library;
 
 import 'dart:math' as math;
 
+import '../../l10n/l10n.dart';
 import '../common/date.dart';
 import '../common/numbers.dart';
 import 'fueling.dart';
@@ -10,16 +11,11 @@ import 'geo.dart';
 import 'track.dart';
 
 enum Discipline {
-  running('Running', 'Carrera'),
-  cycling('Ciclismo', 'Ruta en bici'),
-  trekking('Trekking', 'Trekking');
+  running,
+  cycling,
+  trekking;
 
-  const Discipline(this.label, this.titleBase);
-
-  final String label;
-
-  /// Base del título por defecto ("Carrera de la mañana").
-  final String titleBase;
+  String get label => l10n.terms.discipline(this);
 
   static Discipline from(Object? name) => Discipline.values.where((d) => d.name == name).firstOrNull ?? Discipline.running;
 }
@@ -327,12 +323,17 @@ final _random = math.Random();
 /// Id único y ordenable por fecha.
 String newActivityId(int now) => '${now.toRadixString(36)}${_random.nextInt(1 << 30).toRadixString(36)}';
 
-/// "Carrera de la mañana", "Ruta en bici de la tarde"…
-String defaultTitle(Discipline d, int startedAt) {
-  final h = DateTime.fromMillisecondsSinceEpoch(startedAt).hour;
-  final part = h < 5 ? 'de la noche' : (h < 12 ? 'de la mañana' : (h < 20 ? 'de la tarde' : 'de la noche'));
-  return '${d.titleBase} $part';
+/// Parte del día en que empezó algo.
+enum DayPart {
+  morning,
+  afternoon,
+  night;
+
+  static DayPart at(int hour) => hour < 5 || hour >= 20 ? night : (hour < 12 ? morning : afternoon);
 }
+
+/// "Carrera de la mañana", "Ruta en bici de la tarde"…
+String defaultTitle(Discipline d, int startedAt) => l10n.terms.activityTitle(d, DayPart.at(DateTime.fromMillisecondsSinceEpoch(startedAt).hour));
 
 /// Actividad lista para guardar a partir de la grabación terminada.
 ({CardioActivity activity, CardioTrack track}) finishRecording(Recording r,

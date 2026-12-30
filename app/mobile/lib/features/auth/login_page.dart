@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../app/shell.dart';
 import '../../app/theme.dart';
 import '../../data/repositories.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -39,11 +40,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final method = ref.watch(backendProvider).auth.method;
+    final t = l10n.welcome;
     final (label, note) = switch (method) {
-      SignInMethod.google => ('Ingresar con Google', null),
-      SignInMethod.anonymous => ('Ingresar (emulador)', 'Modo emulador: se crea una cuenta anónima local.'),
-      SignInMethod.demo => ('Entrar en modo demostración', 'Datos de prueba en memoria: se borran al cerrar la app.'),
+      SignInMethod.google => (t.signInGoogle, null),
+      SignInMethod.anonymous => (t.signInEmulator, t.emulatorNote),
+      SignInMethod.demo => (t.signInDemo, t.demoNote),
     };
+    // Con la sesión recién abierta se espera a saber si falta aceptar los términos.
+    final busy = _busy || ref.watch(sessionUserProvider) != null;
 
     return Scaffold(
       body: SafeArea(
@@ -71,13 +75,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.8, color: c.fgStrong),
                     ),
                     const SizedBox(height: 4),
-                    Text('Nutrición, fuerza y cardio', style: TextStyle(fontSize: 12, color: c.muted)),
+                    Text(t.tagline, style: TextStyle(fontSize: 14, color: c.muted)),
                     const SizedBox(height: 20),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
-                        onPressed: _busy ? null : _login,
-                        icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.login),
+                        onPressed: busy ? null : _login,
+                        icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.login),
                         label: Text(label),
                       ),
                     ),
@@ -86,7 +90,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       Text(
                         note,
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 11, color: c.warning),
+                        style: TextStyle(fontSize: 12, color: c.muted),
                       ),
                     ],
                     if (_error != null) ...[

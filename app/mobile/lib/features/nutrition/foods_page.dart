@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/numbers.dart';
 import '../../core/nutrition/models.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/macros.dart';
 import '../../ui/widgets.dart';
 import 'food_form_page.dart';
@@ -43,10 +44,10 @@ class _FoodsPageState extends ConsumerState<FoodsPage> {
       final plan = await ref.read(nutritionActionsProvider).importSeed();
       if (!mounted) return;
       final parts = [
-        if (plan.missing.isNotEmpty) '${plan.missing.length} importados',
-        if (plan.fiberPatches.isNotEmpty) '${plan.fiberPatches.length} con fibra completada',
+        if (plan.missing.isNotEmpty) l10n.nutrition.imported(plan.missing.length),
+        if (plan.fiberPatches.isNotEmpty) l10n.nutrition.fiberFilled(plan.fiberPatches.length),
       ];
-      showToast(context, parts.isEmpty ? 'Catálogo base al día' : parts.join(' · '));
+      showToast(context, parts.isEmpty ? l10n.nutrition.catalogUpToDate : parts.join(' · '));
     } on Object catch (e) {
       if (mounted) showToast(context, errorMessage(e), error: true);
     } finally {
@@ -62,10 +63,10 @@ class _FoodsPageState extends ConsumerState<FoodsPage> {
     final uid = ref.watch(sessionUserProvider)?.uid;
     final pending = plan?.pending ?? 0;
     final importLabel = pending == 0
-        ? 'Catálogo base al día'
+        ? l10n.nutrition.catalogUpToDate
         : (plan!.missing.isNotEmpty
-            ? 'Importar catálogo base (${plan.missing.length} alimentos)'
-            : 'Completar fibra del catálogo base (${plan.fiberPatches.length} alimentos)');
+            ? l10n.nutrition.importCatalog(plan.missing.length)
+            : l10n.nutrition.fillFiber(plan.fiberPatches.length));
 
     return AsyncView(
       data,
@@ -84,7 +85,7 @@ class _FoodsPageState extends ConsumerState<FoodsPage> {
                 child: TextField(
                   controller: _query,
                   onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'Buscar en ${d.foods.length} alimentos o por código…'),
+                  decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: l10n.nutrition.searchFoods(d.foods.length)),
                 ),
               ),
               const SizedBox(width: 6),
@@ -94,21 +95,21 @@ class _FoodsPageState extends ConsumerState<FoodsPage> {
                 icon: const Icon(Icons.cloud_download_outlined),
               ),
               IconButton.filled(
-                tooltip: 'Nuevo alimento',
+                tooltip: l10n.nutrition.newFood,
                 onPressed: () => openFoodForm(context, initialName: _query.text.trim()),
                 icon: const Icon(Icons.add),
               ),
             ]),
             if (d.foods.isEmpty)
-              const AppCard(
+              AppCard(
                 child: EmptyState(
                   icon: Icons.inventory_2_outlined,
-                  title: 'El catálogo está vacío',
-                  message: 'Importa el catálogo base con el botón de descarga o crea tu primer alimento.',
+                  title: l10n.nutrition.emptyCatalog,
+                  message: l10n.nutrition.emptyCatalogHint,
                 ),
               ),
             if (_query.text.trim().isNotEmpty && list.isEmpty)
-              Text('Sin resultados para "${_query.text.trim()}".', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
+              Text(l10n.nutrition.noResultsFor(_query.text.trim()), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
           ],
         );
       },
@@ -140,8 +141,8 @@ class _FoodRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Flexible(child: Text(f.name, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.fg))),
-                if (f.brand != null) Flexible(child: Text(' · ${f.brand}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.faint))),
+                Flexible(child: ShortText(f.name, style: TextStyle(fontSize: 14, color: c.fg))),
+                if (f.brand != null) Flexible(child: ShortText(' · ${f.brand}', style: TextStyle(fontSize: 12, color: c.faint))),
                 if (f.barcode != null) ...[const SizedBox(width: 4), Icon(Icons.qr_code_2, size: 14, color: c.faint)],
                 if (f.verified) ...[const SizedBox(width: 4), Icon(Icons.verified, size: 14, color: c.primary)],
                 if (f.source.type == FoodSourceType.user) ...[
@@ -155,10 +156,8 @@ class _FoodRow extends StatelessWidget {
                 MacroInline(f.per100g, fontSize: 11, fiberMissing: f.fiberMissing),
               ]),
               if (f.portions.isNotEmpty)
-                Text(
-                  f.portions.map((p) => '${p.name} ${plainEs(p.grams)} g').join(', '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                ShortText(
+                  f.portions.map((p) => '${l10n.terms.portion(p.name)} ${plainNumber(p.grams)} g').join(', '),
                   style: TextStyle(fontSize: 11, color: c.faint),
                 ),
             ]),

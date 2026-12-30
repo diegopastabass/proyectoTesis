@@ -10,6 +10,7 @@ library;
 
 import 'dart:math' as math;
 
+import '../../l10n/l10n.dart';
 import '../common/date.dart';
 import '../strength/calendar.dart' show weekStart;
 import 'calendar.dart' show lateGraceDays;
@@ -141,10 +142,10 @@ int nextStreakMilestone(int days) {
 }
 
 String streakMilestoneTitle(int days) => switch (days) {
-      7 => '¡Una semana seguida!',
-      30 => '¡Un mes seguido!',
-      _ when days >= 60 && days % 30 == 0 => '¡${days ~/ 30} meses seguidos!',
-      _ => '¡$days días seguidos!',
+      7 => l10n.activity.oneWeek,
+      30 => l10n.activity.oneMonth,
+      _ when days >= 60 && days % 30 == 0 => l10n.activity.monthsInARow(days ~/ 30),
+      _ => l10n.activity.daysInARow(days),
     };
 
 /// Último hito celebrado (se guarda en el perfil para no repetir el aviso en otro dispositivo).

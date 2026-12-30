@@ -6,12 +6,11 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/strength/plan.dart';
 import '../../core/strength/programs.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 
-const _weekDays = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-
 /// "L, X, V".
-String weekdaysLabel(Set<int> days) => (days.toList()..sort()).map((d) => _weekDays[d - 1]).join(', ');
+String weekdaysLabel(Set<int> days) => (days.toList()..sort()).map((d) => l10n.format.weekdayInitials[d - 1]).join(', ');
 
 /// Cuestionario y programas sugeridos. Las sugerencias se actualizan con cada respuesta.
 class ProgramsPage extends ConsumerStatefulWidget {
@@ -30,16 +29,15 @@ class _ProgramsPageState extends ConsumerState<ProgramsPage> {
     final weekdays = defaultWeekdays(p.days);
     final ok = await confirm(
       context,
-      'Se crearán ${p.routines.length} rutinas (${p.routines.map((r) => r.name).join(', ')}) y quedará como tu programa. '
-      'Días sugeridos: ${weekdaysLabel(weekdays)}; puedes cambiarlos en Ajustes › Notificaciones.',
-      accept: 'Usar programa',
+      l10n.plan.programConfirm(p.routines.length, p.routines.map((r) => r.name).join(', '), weekdaysLabel(weekdays)),
+      accept: l10n.plan.useProgram,
     );
     if (!ok || !mounted) return;
     var created = 0;
     final done = await runGuarded(context, () async => created = await ref.read(strengthActionsProvider).adoptProgram(p, weekdays: weekdays));
     if (done && mounted) {
       context.go('/fuerza');
-      showToast(context, 'Programa listo: $created rutinas creadas');
+      showToast(context, l10n.plan.programReady(created));
     }
   }
 
@@ -67,22 +65,22 @@ class _ProgramsPageState extends ConsumerState<ProgramsPage> {
     return PageBody(
       gap: 16,
       children: [
-        PageHeader(title: 'Programas sugeridos', onBack: () => context.canPop() ? context.pop() : context.go('/fuerza')),
+        PageHeader(title: l10n.plan.programsTitle, onBack: () => context.canPop() ? context.pop() : context.go('/fuerza')),
         Text(
-          'Responde y te sugerimos un programa. Al elegirlo se crean sus rutinas y la app te dice cuál toca cada día.',
+          l10n.plan.programsIntro,
           style: TextStyle(fontSize: 13, color: c.muted, height: 1.4),
         ),
         question(
-          '¿Cuántos días a la semana quieres entrenar fuerza?',
+          l10n.plan.qStrengthDays,
           ChoicePills<int>(
             options: const [2, 3, 4, 5, 6],
             selected: a.days,
-            label: (d) => '$d días',
+            label: (d) => l10n.plan.nDays(d),
             onSelected: (d) => _set(a.copyWith(days: d)),
           ),
         ),
         question(
-          '¿Cuánto llevas entrenando fuerza?',
+          l10n.plan.qStrengthTime,
           ChoicePills<Experience>(
             options: Experience.values,
             selected: a.experience,
@@ -91,7 +89,7 @@ class _ProgramsPageState extends ConsumerState<ProgramsPage> {
           ),
         ),
         question(
-          '¿Qué buscas?',
+          l10n.plan.qGoal,
           ChoicePills<TrainingGoal>(
             options: TrainingGoal.values,
             selected: a.goal,
@@ -100,16 +98,16 @@ class _ProgramsPageState extends ConsumerState<ProgramsPage> {
           ),
         ),
         question(
-          '¿Cuánto tiempo tienes por sesión?',
+          l10n.plan.qSessionTime,
           ChoicePills<int>(
             options: const [45, 60, 90],
             selected: a.minutes,
-            label: (m) => m == 90 ? '90 min o más' : 'Hasta $m min',
+            label: (m) => m == 90 ? l10n.plan.ninetyOrMore : l10n.plan.upTo(m),
             onSelected: (m) => _set(a.copyWith(minutes: m)),
           ),
         ),
         question(
-          '¿Con qué equipo cuentas?',
+          l10n.plan.qEquipment,
           ChoicePills<Equipment>(
             options: Equipment.values,
             selected: a.equipment,
@@ -118,17 +116,17 @@ class _ProgramsPageState extends ConsumerState<ProgramsPage> {
           ),
         ),
         question(
-          '¿Cuántos días a la semana haces cardio?',
+          l10n.plan.qCardioDays,
           ChoicePills<int>(
             options: const [0, 1, 2, 3, 4, 5, 6],
             selected: a.cardioDays,
-            label: (d) => d == 0 ? 'Ninguno' : (d == 6 ? '6 o más' : '$d'),
+            label: (d) => d == 0 ? l10n.plan.none : (d == 6 ? l10n.plan.sixOrMore : '$d'),
             onSelected: (d) => _set(a.copyWith(cardioDays: d)),
           ),
         ),
         if (a.cardioDays > 0)
           question(
-            '¿Qué cardio haces?',
+            l10n.plan.qCardioType,
             ChoicePills<CardioType>(
               options: CardioType.values,
               selected: a.cardio,
@@ -136,13 +134,13 @@ class _ProgramsPageState extends ConsumerState<ProgramsPage> {
               onSelected: (t) => _set(a.copyWith(cardio: t)),
             ),
           ),
-        const SectionTitle('Sugeridos para ti'),
+        SectionTitle(l10n.plan.suggestedForYou),
         if (matches.isEmpty)
-          const AppCard(
+          AppCard(
             child: EmptyState(
               icon: Icons.search_off,
-              title: 'Sin programas para esa combinación',
-              message: 'Prueba con otro equipo o con menos días por semana.',
+              title: l10n.plan.noPrograms,
+              message: l10n.plan.noProgramsHint,
             ),
           ),
         for (var i = 0; i < matches.length; i++)
@@ -155,7 +153,7 @@ class _ProgramsPageState extends ConsumerState<ProgramsPage> {
           ),
         if (tips.isNotEmpty)
           CardList(
-            header: const CardHeader('Fuerza y cardio', icon: Icons.tips_and_updates_outlined),
+            header: CardHeader(l10n.plan.strengthAndCardio, icon: Icons.tips_and_updates_outlined),
             children: [
               for (final t in tips)
                 Padding(
@@ -183,16 +181,8 @@ class _ProgramCard extends StatelessWidget {
     final c = context.colors;
     final p = match.program;
     final levels = p.levels.length == Experience.values.length
-        ? 'todos los niveles'
-        : p.levels
-              .map(
-                (l) => switch (l) {
-                  Experience.beginner => 'principiante',
-                  Experience.intermediate => 'intermedio',
-                  Experience.advanced => 'avanzado',
-                },
-              )
-              .join(' a ');
+        ? l10n.plan.allLevels
+        : l10n.plan.levels(p.levels);
 
     return AppCard(
       borderColor: best ? c.primary.withValues(alpha: 0.6) : null,
@@ -208,7 +198,7 @@ class _ProgramCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
-                      'MEJOR OPCIÓN',
+                      l10n.plan.bestMatch,
                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: c.primary),
                     ),
                   ),
@@ -217,7 +207,7 @@ class _ProgramCard extends StatelessWidget {
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong),
                 ),
                 const SizedBox(height: 2),
-                Text('${p.days} días · ~${p.minutes} min · $levels', style: TextStyle(fontSize: 12, color: c.muted)),
+                Text(l10n.plan.programLine(p.days, p.minutes, levels), style: TextStyle(fontSize: 12, color: c.muted)),
                 const SizedBox(height: 8),
                 Text(p.summary, style: TextStyle(fontSize: 13, color: c.fg, height: 1.4)),
                 const SizedBox(height: 4),
@@ -245,7 +235,7 @@ class _ProgramCard extends StatelessWidget {
             child: ExpansionTile(
               tilePadding: const EdgeInsets.symmetric(horizontal: 12),
               childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              title: Text('Ver rutinas (${p.routines.length})', style: TextStyle(fontSize: 13, color: c.primary)),
+              title: Text(l10n.plan.seeRoutines(p.routines.length), style: TextStyle(fontSize: 13, color: c.primary)),
               expandedCrossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(p.rotation, style: TextStyle(fontSize: 12, color: c.muted, height: 1.4)),
@@ -261,17 +251,15 @@ class _ProgramCard extends StatelessWidget {
                       child: Row(
                         children: [
                           SizedBox(
-                            width: 64,
+                            width: MediaQuery.textScalerOf(context).scale(64),
                             child: Text(
                               '${e.sets} × ${e.reps}',
                               style: TextStyle(fontSize: 12, color: c.muted, fontFeatures: tabular),
                             ),
                           ),
                           Expanded(
-                            child: Text(
+                            child: ShortText(
                               nameOf(e.exerciseId),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 12, color: c.fg),
                             ),
                           ),
@@ -285,10 +273,10 @@ class _ProgramCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: current
-                ? const OutlinedButton(onPressed: null, child: Text('Es tu programa actual'))
+                ? OutlinedButton(onPressed: null, child: Text(l10n.plan.isCurrentProgram))
                 : best
-                ? FilledButton(onPressed: onAdopt, child: const Text('Usar este programa'))
-                : FilledButton.tonal(onPressed: onAdopt, child: const Text('Usar este programa')),
+                ? FilledButton(onPressed: onAdopt, child: Text(l10n.plan.useThisProgram))
+                : FilledButton.tonal(onPressed: onAdopt, child: Text(l10n.plan.useThisProgram)),
           ),
         ],
       ),

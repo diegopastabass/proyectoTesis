@@ -13,6 +13,7 @@ enum HomeWidgetStore {
   static func save(_ data: [String: Any]) {
     guard let json = try? JSONSerialization.data(withJSONObject: data) else { return }
     defaults?.set(json, forKey: key)
+    if let language = data["language"] as? String { defaults?.set(language, forKey: AppText.key) }
   }
 
   static func load() -> HomeSummary? {
@@ -67,9 +68,9 @@ struct HomeSummary: Codable {
     return s
   }
 
-  static let example = HomeSummary(
+  static var example: HomeSummary { HomeSummary(
     date: todayKey(), streak: 12, activeToday: true, kcal: 1450, kcalMin: 2000, kcalMax: 2300,
-    protein: 95, proteinMin: 140, waterMl: 1250, waterGoalMl: 2000, nextRoutine: "Pierna A",
+    protein: 95, proteinMin: 140, waterMl: 1250, waterGoalMl: 2000, nextRoutine: appText("Pierna A"),
     carbs: 160, carbsMin: 240, fat: 45, fatMax: 75, fiber: 18, fiberMin: 30, steps: 6400, stepsGoal: 8000,
-    routeBonusKcal: 0, updatedAt: nil)
+    routeBonusKcal: 0, updatedAt: nil) }
 }

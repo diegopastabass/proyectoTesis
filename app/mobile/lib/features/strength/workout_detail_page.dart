@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
@@ -13,6 +14,7 @@ import '../../core/strength/models.dart';
 import '../../core/strength/session.dart';
 import '../../core/strength/stats.dart';
 import '../../core/training/load.dart';
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/rpe.dart';
 import '../../ui/sim_widgets.dart';
@@ -49,7 +51,7 @@ class WorkoutDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return AsyncView(ref.watch(strengthDataProvider), builder: (data) {
       final workout = data.workouts.where((w) => w.id == id).firstOrNull;
-      if (workout == null) return const LoadingView(text: 'Entrenamiento no encontrado.');
+      if (workout == null) return LoadingView(text: l10n.strength.workoutNotFound);
       return _WorkoutDetail(key: ValueKey(id), workout: workout, data: data, isNew: isNew, exampleNote: exampleNote);
     });
   }
@@ -93,12 +95,12 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
         onBack: _back,
         actions: [
           IconButton(
-            tooltip: 'Eliminar entrenamiento',
+            tooltip: l10n.strength.deleteWorkout,
             onPressed: () async {
               final actions = ref.read(strengthActionsProvider);
               final ok = await runGuarded(context, () => actions.deleteWorkout(w.id));
               if (!ok || !context.mounted) return;
-              showUndo(context, 'Entrenamiento eliminado', () => actions.restoreWorkout(w).ignore());
+              showUndo(context, l10n.strength.workoutDeleted, () => actions.restoreWorkout(w).ignore());
               context.go('/fuerza/historial');
             },
             icon: Icon(Icons.delete_outline, color: c.danger),
@@ -116,12 +118,12 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
             child: const GradientIcon(Icons.check, size: 52),
           ),
           const SizedBox(height: 8),
-          Text('¡Entrenamiento terminado!', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.fgStrong)),
+          Text(l10n.strength.workoutDone, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.fgStrong)),
         ]),
       AppCard(
         padding: const EdgeInsets.all(16),
         child: Column(children: [
-          Text('Peso total levantado', style: TextStyle(fontSize: 12, color: c.muted)),
+          Text(l10n.strength.totalLifted, style: TextStyle(fontSize: 12, color: c.muted)),
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: totals.volume.toDouble()),
             duration: const Duration(milliseconds: 1200),
@@ -130,28 +132,28 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
           ),
           if (delta != null && previous != null)
             Text(
-              '${delta > 0 ? '+' : delta < 0 ? '−' : ''}${delta.abs()} % vs. ${formatVolume(prevVolume!, unit)} la vez anterior (${longDate(previous.date)})',
+              l10n.strength.vsPrevious(delta > 0 ? '+' : delta < 0 ? '−' : '', delta.abs(), formatVolume(prevVolume!, unit), longDate(previous.date)),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: delta > 0 ? c.success : c.muted),
             ),
           const SizedBox(height: 4),
-          Text('Suma de peso × repeticiones de las series efectivas (sin calentamiento).',
+          Text(l10n.strength.volumeHint,
               textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
         ]),
       ),
       TileGrid(columns: 3, children: [
-        StatTile(icon: Icons.layers_outlined, label: 'Series', value: '${totals.sets}'),
-        StatTile(icon: Icons.repeat, label: 'Repeticiones', value: '${totals.reps}'),
-        StatTile(icon: Icons.timer_outlined, label: 'Duración', value: formatDuration(totals.durationMin)),
+        StatTile(icon: Icons.layers_outlined, label: l10n.common.sets, value: '${totals.sets}'),
+        StatTile(icon: Icons.repeat, label: l10n.common.repsLong, value: '${totals.reps}'),
+        StatTile(icon: Icons.timer_outlined, label: l10n.common.duration, value: formatDuration(totals.durationMin)),
       ]),
       TileGrid(children: [
         StatTile(
           icon: Icons.speed,
-          label: 'Esfuerzo',
-          value: w.rpe == null ? 'Indicar' : '${w.rpe}/10',
-          caption: w.rpe == null ? 'Toca para indicarlo' : rpeLabel(w.rpe!),
+          label: l10n.common.effort,
+          value: w.rpe == null ? l10n.common.set : '${w.rpe}/10',
+          caption: w.rpe == null ? l10n.strength.tapToSet : rpeLabel(w.rpe!),
           onTap: () async {
-            final answer = await askSessionRpe(context, title: '¿Qué tan duro fue el entrenamiento?', initial: w.rpe, allowSkip: false);
+            final answer = await askSessionRpe(context, title: l10n.strength.howHardWorkout, initial: w.rpe, allowSkip: false);
             final rpe = answer?.rpe;
             if (rpe == null || rpe == w.rpe || !context.mounted) return;
             await runGuarded(context, () => ref.read(strengthActionsProvider).setWorkoutRpe(w.id, rpe));
@@ -159,15 +161,15 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
         ),
         StatTile(
           icon: Icons.bolt,
-          label: 'Carga',
+          label: l10n.strength.load,
           value: formatLoad(load.load),
-          caption: load.estimated ? 'Estimada (sin esfuerzo)' : 'Esfuerzo × minutos',
-          tooltip: 'Carga de la sesión: esfuerzo percibido (1–10) × minutos. Sirve para comparar fuerza y cardio.',
+          caption: load.estimated ? l10n.strength.loadEstimated : l10n.strength.loadFormula,
+          tooltip: l10n.strength.loadHint,
         ),
       ]),
       if (ref.watch(previewEnabledProvider)) FeelingNoteCard(noteKey: 'fuerza-${w.id}', initial: widget.exampleNote),
       if (insights.isNotEmpty)
-        CardList(header: const CardHeader('Tus avances'), children: [
+        CardList(header: CardHeader(l10n.strength.yourProgress), children: [
           for (final ins in insights)
             Padding(
               padding: const EdgeInsets.all(12),
@@ -190,8 +192,8 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
         Container(
           padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
           decoration: BoxDecoration(border: Border.all(color: c.border), borderRadius: BorderRadius.circular(10)),
-          child: Row(children: [
-            Expanded(child: Text('¿Usar lo de hoy como plantilla de «${routine.name}»?', style: TextStyle(fontSize: 12, color: c.muted))),
+          child: SideBySide(
+            Text(l10n.strength.updateRoutineAsk(routine.name), style: TextStyle(fontSize: 12, color: c.muted)),
             TextButton.icon(
               onPressed: _routineUpdated
                   ? null
@@ -199,40 +201,45 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
                       final ok = await runGuarded(
                         context,
                         () => ref.read(strengthActionsProvider).saveRoutine(name: routine.name, exercises: routineExercisesFrom(w, routine), id: routine.id),
-                        success: 'Rutina actualizada con esta sesión',
+                        success: l10n.strength.routineUpdated,
                       );
                       if (ok && mounted) setState(() => _routineUpdated = true);
                     },
               icon: Icon(_routineUpdated ? Icons.check : Icons.restart_alt, size: 18),
-              label: Text(_routineUpdated ? 'Listo' : 'Actualizar'),
+              label: Text(_routineUpdated ? l10n.common.done : l10n.strength.update),
             ),
-          ]),
+          ),
         ),
       for (final (index, e) in w.exercises.indexed)
         () {
           final labels = setLabels(e.sets.map((s) => s.type).toList());
           final best = e.sets.where(isEffective).fold(0.0, (m, s) => math.max(m, estimate1RM(s.kg ?? 0, s.reps ?? 0)));
+          final name = ShortText(data.nameOf(e.exerciseId, e.name), lines: 3, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.primary));
+          final side = [
+            if (best > 0) Text(l10n.strength.e1rmLine(formatWeight(round1(best), e.unit)), style: TextStyle(fontSize: 11, color: c.faint)),
+            // Corregir a mano la unidad con que quedó anotado (máquina en libras anotada en kg).
+            if (e.sets.any((s) => (s.kg ?? 0) > 0))
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(40, 32), padding: const EdgeInsets.symmetric(horizontal: 8), visualDensity: VisualDensity.compact),
+                onPressed: () => askSavedExerciseUnit(context, ref, w, index),
+                child: Text(e.unit.symbol, semanticsLabel: l10n.strength.loggedUnitLine(e.unit.plural)),
+              ),
+          ];
           return AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               InkWell(
-                onTap: () => context.push('/fuerza/ejercicios/${Uri.encodeComponent(e.exerciseId)}'),
+                onTap: () => context.openDetail('/fuerza/ejercicios/${Uri.encodeComponent(e.exerciseId)}'),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
                   child: Row(children: [
                     ExerciseThumb(data.exercise(e.exerciseId), size: 32),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(data.nameOf(e.exerciseId, e.name),
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.primary)),
+                      child: largeText(context)
+                          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: side)])
+                          : name,
                     ),
-                    if (best > 0) Text('1RM est. ${formatWeight(round1(best), e.unit)}', style: TextStyle(fontSize: 11, color: c.faint)),
-                    // Corregir a mano la unidad con que quedó anotado (máquina en libras anotada en kg).
-                    if (e.sets.any((s) => (s.kg ?? 0) > 0))
-                      TextButton(
-                        style: TextButton.styleFrom(minimumSize: const Size(40, 32), padding: const EdgeInsets.symmetric(horizontal: 8), visualDensity: VisualDensity.compact),
-                        onPressed: () => askSavedExerciseUnit(context, ref, w, index),
-                        child: Text(e.unit.symbol, semanticsLabel: 'Unidad anotada: ${e.unit.plural}. Cambiar'),
-                      ),
+                    if (!largeText(context)) ...side,
                   ]),
                 ),
               ),
@@ -244,7 +251,7 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
                       padding: const EdgeInsets.symmetric(vertical: 2),
                       child: Row(children: [
                         SizedBox(
-                          width: 22,
+                          width: MediaQuery.textScalerOf(context).scale(22),
                           child: Text(labels[j],
                               textAlign: TextAlign.center,
                               style: TextStyle(
@@ -262,7 +269,7 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
             ]),
           );
         }(),
-      if (widget.isNew) FilledButton.icon(onPressed: () => context.go('/fuerza'), icon: const Icon(Icons.fitness_center), label: const Text('Listo')),
+      if (widget.isNew) FilledButton.icon(onPressed: () => context.go('/fuerza'), icon: const Icon(Icons.fitness_center), label: Text(l10n.common.done)),
     ]);
   }
 }

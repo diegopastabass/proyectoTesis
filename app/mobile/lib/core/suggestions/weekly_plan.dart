@@ -10,7 +10,9 @@
 ///    unas cien mil), así que se revisan todas y el resultado siempre es el mismo.
 library;
 
+import '../../l10n/l10n.dart';
 import '../cardio/activity.dart';
+import '../common/numbers.dart';
 import '../strength/programs.dart';
 import 'profile.dart';
 import 'reason.dart';
@@ -18,27 +20,25 @@ import 'reason.dart';
 enum SessionKind { strength, cardio }
 
 enum CardioIntensity {
-  easy('suave', 3, 'zona cómoda, puedes conversar'),
-  long('larga', 4, 'ritmo constante y cómodo'),
-  intervals('intervalos', 7, 'bloques intensos con pausas');
+  easy(3),
+  long(4),
+  intervals(7);
 
-  const CardioIntensity(this.label, this.rpe, this.hint);
-
-  final String label;
+  const CardioIntensity(this.rpe);
 
   /// Esfuerzo planificado (escala CR-10), para estimar la carga de la semana.
   final int rpe;
-  final String hint;
-}
 
-/// Nombre corto de cada día (1 = lunes).
-const weekdayShort = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  String get label => l10n.terms.intensity(this);
+
+  String get hint => l10n.terms.intensityHint(this);
+}
 
 class PlannedSession {
   const PlannedSession({
     required this.kind,
     required this.weekday,
-    required this.title,
+    this._title = '',
     required this.minutes,
     required this.rpe,
     this.discipline,
@@ -68,7 +68,7 @@ class PlannedSession {
 
   /// 1 = lunes … 7 = domingo.
   final int weekday;
-  final String title;
+  final String _title;
   final int minutes;
 
   /// Esfuerzo planificado (CR-10).
@@ -84,6 +84,10 @@ class PlannedSession {
 
   /// Ese día también hay una sesión del otro tipo (van separadas al menos 6 h).
   final bool sharedDay;
+
+  /// La de fuerza lleva el nombre de su rutina, tal como se guardó; la de cardio se nombra
+  /// en el idioma de la app.
+  String get title => discipline != null && intensity != null ? l10n.plan.cardioTitle(discipline!, intensity!) : _title;
 
   /// Carga planificada en UA (RPE × minutos), la misma escala que la carga registrada.
   int get load => rpe * minutes;
@@ -105,7 +109,7 @@ class PlannedSession {
       };
 
   @override
-  String toString() => '${weekdayShort[weekday - 1]} $title';
+  String toString() => '$weekday $title';
 }
 
 class WeeklyPlan {
@@ -287,12 +291,6 @@ int _longMinutes(Discipline d, Level l, int minutes) {
   return base < cap ? base : cap;
 }
 
-String _cardioTitle(Discipline d, CardioIntensity i) => switch (i) {
-      CardioIntensity.intervals => '${d.label}: intervalos',
-      CardioIntensity.long => d == Discipline.trekking ? 'Trekking largo' : '${d.label} largo',
-      CardioIntensity.easy => d == Discipline.trekking ? 'Caminata o trekking suave' : '${d.label} suave',
-    };
-
 class _Cardio {
   const _Cardio(this.intensity, this.discipline, this.minutes);
 
@@ -460,14 +458,11 @@ bool _canonical(List<int> days, List<_Cardio> cardio) {
   return true;
 }
 
-String _duration(int minutes) =>
-    minutes < 60 ? '$minutes min' : (minutes % 60 == 0 ? '${minutes ~/ 60} h' : '${minutes ~/ 60} h ${minutes % 60} min');
-
 /// Texto corto de la sesión: "45 min · zona cómoda, puedes conversar".
 String sessionDetail(PlannedSession s) {
-  final what = s.kind == SessionKind.strength ? (s.legHeavy ? 'con pierna' : 'sin pierna pesada') : s.intensity!.hint;
-  final shared = s.sharedDay ? ' · separada 6 h de la otra sesión' : '';
-  return '${_duration(s.minutes)} · $what$shared';
+  final t = l10n.plan;
+  final what = s.kind == SessionKind.strength ? (s.legHeavy ? t.withLegs : t.noHeavyLegs) : s.intensity!.hint;
+  return [formatDuration(s.minutes), what, if (s.sharedDay) t.apart].join(' · ');
 }
 
 /// Plan sugerido para el perfil. `program` permite fijar otro programa de fuerza.
@@ -514,7 +509,6 @@ WeeklyPlan buildWeeklyPlan(AthleteProfile p, {Program? program}) {
       PlannedSession(
         kind: SessionKind.cardio,
         weekday: day,
-        title: _cardioTitle(w.cardio[i].discipline, w.cardio[i].intensity),
         minutes: w.cardio[i].minutes,
         rpe: w.cardio[i].intensity.rpe,
         discipline: w.cardio[i].discipline,
@@ -525,11 +519,11 @@ WeeklyPlan buildWeeklyPlan(AthleteProfile p, {Program? program}) {
 
   final why = <Reason>[
     ...c.why,
-    Reason('Fuerza: ${prog.name}. ${prog.forWhom}'),
+    Reason(l10n.plan.whyProgram(prog.name, prog.forWhom)),
     if (cardio.isNotEmpty)
-      const Reason('La mayor parte del cardio es suave y hay a lo más una sesión intensa: así sumas volumen sin acumular tanta fatiga.', source: Sources.design),
+      Reason(l10n.plan.whyEasyCardio, source: Sources.design),
     if (cardio.isNotEmpty)
-      const Reason('Fuerza y cardio van en días distintos o separados al menos 6 horas, para reducir la interferencia entre ambos.', source: Sources.concurrent),
+      Reason(l10n.plan.whyApart, source: Sources.concurrent),
     if (cardio.any((x) => x.intensity != CardioIntensity.easy) && routineLegs.any((l) => l))
       _legsReason(w),
     if (cardio.any((x) => x.intensity == CardioIntensity.long))
@@ -544,10 +538,9 @@ Reason _legsReason(_Week w) {
       if ((w.legs[day] ?? false) && (w.demandingOn(_next(day)) || w.demandingOn(day))) day,
   ];
   return broken.isEmpty
-      ? const Reason('No hay pierna pesada el día antes (ni el mismo día) de tu sesión larga o de intervalos.', source: Sources.concurrent)
+      ? Reason(l10n.plan.whyLegs, source: Sources.concurrent)
       : Reason(
-          'Con tus días no se pudo evitar pierna pesada cerca de una sesión exigente (${broken.map((d) => weekdayShort[d - 1]).join(', ')}): '
-          'si llegas cansado, baja la carga de las piernas ese día.',
+          l10n.plan.whyLegsClose(l10n.format.list([for (final d in broken) l10n.format.weekdays[d - 1]])),
           source: Sources.concurrent,
         );
 }
@@ -555,7 +548,6 @@ Reason _legsReason(_Week w) {
 Reason _longReason(_Week w) {
   final day = w.cardioDay.entries.firstWhere((e) => w.cardio[e.value].intensity == CardioIntensity.long).key;
   return day >= 6
-      ? const Reason('La sesión larga va el fin de semana, cuando suele haber más tiempo.', source: Sources.design)
-      : Reason('La sesión larga quedó el ${weekdayShort[day - 1].toLowerCase()} para respetar las otras reglas; muévela si el fin de semana te acomoda más.',
-          source: Sources.design);
+      ? Reason(l10n.plan.whyLongWeekend, source: Sources.design)
+      : Reason(l10n.plan.whyLongWeekday(day), source: Sources.design);
 }

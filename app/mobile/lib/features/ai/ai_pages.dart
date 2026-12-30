@@ -26,6 +26,7 @@ import '../../core/nutrition/models.dart';
 import '../../core/nutrition/resolve.dart';
 import '../../data/ai/ai_service.dart';
 import '../../data/simulated/sim_data.dart' show SimStat;
+import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/macros.dart';
 import '../../ui/sim_widgets.dart';
@@ -36,11 +37,7 @@ import 'photo_picker.dart';
 /// Etapas de los flujos: escribir o sacar la foto, esperar al asistente y revisar.
 enum _Step { input, working, review }
 
-/// Ejemplo para conocer la función de fuerza.
-const strengthExample =
-    'Sentadilla, 4 series de 8 con 80 kilos. Después peso muerto rumano 3 de 10 con 60. Terminé con wall balls, 3 series de 20 con un balón de 6 kilos.';
-
-String _errorText(Object e) => e is AiException ? e.message : 'Algo falló con el asistente. Prueba otra vez o registra a mano.';
+String _errorText(Object e) => e is AiException ? e.message : l10n.ai.failed;
 
 class _Working extends StatelessWidget {
   const _Working(this.text);
@@ -62,7 +59,7 @@ class _Working extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Puedes revisar y corregir el resultado antes de guardar.',
+          l10n.ai.canReview,
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, color: c.muted),
         ),
@@ -84,9 +81,8 @@ class _PrivacyNote extends ConsumerWidget {
     final ai = ref.watch(aiServiceProvider);
     final text = switch (ai.mode) {
       AiMode.gemini =>
-        '$what se envía a Gemini (Google) solo para esta estimación, sin tu nombre ni tus datos. '
-            'En el nivel gratuito, Google puede usar lo enviado para mejorar sus productos.',
-      AiMode.demo => 'Modo demostración: el asistente responde un ejemplo fijo, sin enviar nada.',
+        l10n.ai.whatIsSent(what),
+      AiMode.demo => l10n.ai.demoFixed,
       AiMode.off => '',
     };
     if (text.isEmpty) return const SizedBox.shrink();
@@ -109,8 +105,8 @@ class _AiOff extends StatelessWidget {
         InfoNote(
           icon: Icons.auto_awesome,
           color: c.warning,
-          title: 'El asistente no está disponible',
-          text: 'Esta versión de la app no lo incluye. Puedes $manual.',
+          title: l10n.ai.unavailable,
+          text: l10n.ai.unavailableHint(manual),
         ),
         FilledButton(onPressed: () => context.go(manualRoute), child: Text(capitalize(manual))),
       ],
@@ -147,7 +143,7 @@ class _TypeHere extends StatelessWidget {
               Icon(Icons.mic_none, size: 16, color: c.muted),
               const SizedBox(width: 6),
               Expanded(
-                child: Text('También puedes dictar con el micrófono del teclado.', style: TextStyle(fontSize: 12, color: c.muted)),
+                child: Text(l10n.ai.dictateHint, style: TextStyle(fontSize: 12, color: c.muted)),
               ),
             ],
           ),
@@ -205,7 +201,7 @@ class _MealReviewState extends ConsumerState<_MealReview> {
     setState(() => _saving = true);
     final date = _date;
     final entries = [for (final e in _items) e.toEntry(_meal, via: widget.via)];
-    final ok = await runGuarded(context, () => ref.read(nutritionActionsProvider).addEntries(date, entries), success: 'Comida guardada en tu diario');
+    final ok = await runGuarded(context, () => ref.read(nutritionActionsProvider).addEntries(date, entries), success: l10n.ai.mealSaved);
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) context.openDiary(date);
@@ -217,12 +213,12 @@ class _MealReviewState extends ConsumerState<_MealReview> {
     final total = totalOf(_items);
     final pending = _items.where((e) => e.needsReview).length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Revisa tu comida')),
+      appBar: AppBar(title: BarTitle(l10n.ai.checkMeal)),
       bottomNavigationBar: BottomActions(
         children: [
           FilledButton(
             onPressed: _items.isEmpty || pending > 0 || _saving ? null : _save,
-            child: Text(pending > 0 ? 'Revisa ${pending == 1 ? '1 alimento' : '$pending alimentos'} para guardar' : 'Guardar en mi diario'),
+            child: Text(pending > 0 ? l10n.ai.foodsToReview(pending) : l10n.ai.saveToDiary),
           ),
         ],
       ),
@@ -236,15 +232,15 @@ class _MealReviewState extends ConsumerState<_MealReview> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Estimación de la comida',
+                  l10n.ai.mealEstimate,
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.muted),
                 ),
                 const SizedBox(height: 8),
                 StatRow([
-                  SimStat('Calorías', '${total.kcal.round()} kcal'),
-                  SimStat('Proteína', '${total.protein.round()} g'),
-                  SimStat('Carbohidr.', '${total.carbs.round()} g'),
-                  SimStat('Grasa', '${total.fat.round()} g'),
+                  SimStat(l10n.common.calories, '${total.kcal.round()} kcal'),
+                  SimStat(l10n.common.protein, '${total.protein.round()} g'),
+                  SimStat(l10n.common.carbs, '${total.carbs.round()} g'),
+                  SimStat(l10n.common.fat, '${total.fat.round()} g'),
                 ]),
               ],
             ),
@@ -253,24 +249,24 @@ class _MealReviewState extends ConsumerState<_MealReview> {
             InfoNote(
               icon: Icons.warning_amber_rounded,
               color: c.warning,
-              title: 'Revisa lo marcado',
-              text: 'El asistente no está seguro de ${pending == 1 ? 'un alimento' : 'algunos alimentos'}. Corrige los gramos o confírmalo para guardar.',
+              title: l10n.ai.checkMarked,
+              text: l10n.ai.notSure(pending),
             ),
           if (_items.isEmpty)
-            const AppCard(
+            AppCard(
               child: EmptyState(
                 icon: Icons.no_food_outlined,
-                title: 'No hay alimentos',
-                message: 'Vuelve atrás para intentarlo de nuevo o regístralos a mano.',
+                title: l10n.ai.noFoods,
+                message: l10n.ai.noFoodsHint,
               ),
             ),
           if (_items.isNotEmpty)
             CardList(
-              header: const CardHeader('Alimentos detectados', icon: Icons.restaurant),
+              header: CardHeader(l10n.ai.detectedFoods, icon: Icons.restaurant),
               children: [for (var i = 0; i < _items.length; i++) _itemTile(i, c)],
             ),
           Text(
-            '¿Cuándo lo comiste?',
+            l10n.ai.whenEaten,
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong),
           ),
           DateNav(date: _date, onChanged: (d) => setState(() => _date = d)),
@@ -280,15 +276,15 @@ class _MealReviewState extends ConsumerState<_MealReview> {
             children: [
               for (final m in MealSlot.values)
                 ChoiceChip(
-                  avatar: Icon(mealMeta[m]!.icon, size: 16, color: m == _meal ? c.onPrimary : c.muted),
-                  label: Text(mealMeta[m]!.label),
+                  avatar: Icon(m.icon, size: 16, color: m == _meal ? c.onPrimary : c.muted),
+                  label: Text(m.label),
                   selected: m == _meal,
                   onSelected: (_) => setState(() => _meal = m),
                 ),
             ],
           ),
           Text(
-            'Los macros de los alimentos del catálogo salen del catálogo; los demás son estimaciones del asistente.',
+            l10n.ai.macrosSource,
             style: TextStyle(fontSize: 11, color: c.faint),
           ),
         ],
@@ -300,31 +296,31 @@ class _MealReviewState extends ConsumerState<_MealReview> {
     final e = _items[i];
     final review = e.needsReview;
     final origin = switch (e.source) {
-      EstimateSource.catalog => 'del catálogo',
-      EstimateSource.rules => 'de tu lista',
-      EstimateSource.model => 'estimado por el asistente',
+      EstimateSource.catalog => l10n.ai.fromCatalog,
+      EstimateSource.rules => l10n.ai.fromList,
+      EstimateSource.model => l10n.ai.estimatedByAi,
     };
     return ListTile(
       key: ValueKey('$i-${e.name}'),
       dense: true,
       leading: review
           ? IconButton(
-              tooltip: 'Confirmar ${e.name}',
+              tooltip: l10n.ai.confirm(e.name),
               onPressed: () => setState(() => _items[i] = e.copyWith(confirmed: true)),
               icon: Icon(Icons.help_outline, color: c.warning),
             )
           : Icon(Icons.check_circle_outline, size: 20, color: c.success),
       title: Text(e.name, style: TextStyle(fontSize: 14, color: c.fgStrong)),
       subtitle: Text(
-        '${e.macros.kcal.round()} kcal · P ${e.macros.protein.round()} · C ${e.macros.carbs.round()} · G ${e.macros.fat.round()} · $origin'
-        '${review ? ' · confianza ${e.confidence.round()} %' : ''}',
+        l10n.ai.estimate(e.macros.kcal.round(), e.macros.protein.round(), e.macros.carbs.round(), e.macros.fat.round(), origin) +
+            (review ? l10n.ai.confidence(e.confidence.round()) : ''),
         style: TextStyle(fontSize: 12, color: review ? c.warning : c.muted),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           NumberField(
-            initialValue: plainEs(e.grams.round()),
+            initialValue: plainNumber(e.grams.round()),
             width: 58,
             dense: true,
             textAlign: TextAlign.center,
@@ -336,7 +332,7 @@ class _MealReviewState extends ConsumerState<_MealReview> {
             child: Text('g', style: TextStyle(fontSize: 13, color: c.muted)),
           ),
           IconButton(
-            tooltip: 'Quitar ${e.name}',
+            tooltip: l10n.ai.remove(e.name),
             visualDensity: VisualDensity.compact,
             onPressed: () => setState(() => _items = [..._items]..removeAt(i)),
             icon: Icon(Icons.close, size: 18, color: c.faint),
@@ -379,7 +375,7 @@ class _AiPhotoPageState extends ConsumerState<AiPhotoPage> {
   }
 
   Future<void> _take() async {
-    final photo = await ref.read(photoSourceProvider)(context, title: 'Foto de tu plato');
+    final photo = await ref.read(photoSourceProvider)(context, title: l10n.ai.platePhoto);
     if (photo != null && mounted) await _analyze(photo);
   }
 
@@ -429,25 +425,25 @@ class _AiPhotoPageState extends ConsumerState<AiPhotoPage> {
     final ai = ref.watch(aiServiceProvider);
     if (ai.mode == AiMode.off) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Comida con foto')),
-        body: _AiOff(manual: 'registrar la comida con tu lista', manualRoute: _logRoute(widget.target)),
+        appBar: AppBar(title: BarTitle(l10n.ai.mealWithPhoto)),
+        body: _AiOff(manual: l10n.ai.logWithList, manualRoute: _logRoute(widget.target)),
       );
     }
     final data = ref.watch(nutritionDataProvider).value;
     if (_step == _Step.review && _meal != null && data != null) {
       return _MealReview(
         items: [for (final f in _meal!.items) estimateFromAi(f, data.ctx)],
-        via: 'IA: foto',
+        via: l10n.ai.sourcePhoto,
         target: widget.target,
-        note: _meal!.note ?? (_meal!.items.isEmpty ? 'El asistente no encontró alimentos en la foto.' : null),
+        note: _meal!.note ?? (_meal!.items.isEmpty ? l10n.ai.noFoodsInPhoto : null),
         leading: _photoView(),
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text(_step == _Step.working ? 'Analizando la foto' : 'Comida con foto')),
+      appBar: AppBar(title: BarTitle(_step == _Step.working ? l10n.ai.analyzingPhoto : l10n.ai.mealWithPhoto)),
       bottomNavigationBar: _step == _Step.input
           ? BottomActions(
-              children: [FilledButton.icon(onPressed: _take, icon: const Icon(Icons.photo_camera_outlined), label: const Text('Sacar o elegir una foto'))],
+              children: [FilledButton.icon(onPressed: _take, icon: const Icon(Icons.photo_camera_outlined), label: Text(l10n.ai.takeOrChoose))],
             )
           : null,
       body: switch (_step) {
@@ -456,13 +452,13 @@ class _AiPhotoPageState extends ConsumerState<AiPhotoPage> {
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: [_photoView(height: 210), const SizedBox(height: 22), const _Working('El asistente está mirando tu plato…')],
+              children: [_photoView(height: 210), const SizedBox(height: 22), _Working(l10n.ai.lookingAtPlate)],
             ),
           ),
         ),
         _ => PageBody(
           children: [
-            if (_error != null) InfoNote(icon: Icons.error_outline, color: c.danger, title: 'No se pudo usar el asistente', text: _errorText(_error!)),
+            if (_error != null) InfoNote(icon: Icons.error_outline, color: c.danger, title: l10n.ai.couldntUse, text: _errorText(_error!)),
             AppCard(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -470,24 +466,24 @@ class _AiPhotoPageState extends ConsumerState<AiPhotoPage> {
                   Icon(Icons.restaurant, size: 40, color: c.primary),
                   const SizedBox(height: 10),
                   Text(
-                    'Encuadra tu plato completo',
+                    l10n.ai.framePlate,
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.fgStrong),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Desde arriba, con buena luz y todo a la vista. El asistente estima los alimentos y los gramos; tú los revisas antes de guardar.',
+                    l10n.ai.framePlateHint,
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, height: 1.35, color: c.muted),
                   ),
                 ],
               ),
             ),
-            const _PrivacyNote(what: 'La foto'),
+            _PrivacyNote(what: l10n.ai.thePhoto),
             // Se vuelve a la lista como quedó (o se abre, si se llegó por otro camino).
             if (_error != null)
               OutlinedButton(
                 onPressed: () => context.canPop() ? context.pop() : context.go(_logRoute(widget.target)),
-                child: const Text('Registrar con mi lista'),
+                child: Text(l10n.ai.logWithMyList),
               ),
           ],
         ),
@@ -519,7 +515,7 @@ class AiMealTextPage extends ConsumerStatefulWidget {
 class _AiMealTextPageState extends ConsumerState<AiMealTextPage> {
   _Step _step = _Step.input;
   late final _text = TextEditingController(
-    text: widget.initialText ?? (widget.estado == null ? '' : '1 taza de arroz\nUn plato de porotos con riendas y una ensalada'),
+    text: widget.initialText ?? (widget.estado == null ? '' : l10n.ai.mealExample),
   );
   List<EstimatedItem>? _items;
   String? _note;
@@ -543,7 +539,7 @@ class _AiMealTextPageState extends ConsumerState<AiMealTextPage> {
     FocusScope.of(context).unfocus();
     final data = ref.read(nutritionDataProvider).value;
     if (data == null) {
-      showToast(context, 'Cargando el catálogo de alimentos… prueba en un momento');
+      showToast(context, l10n.ai.loadingFoods);
       return;
     }
     setState(() {
@@ -579,14 +575,14 @@ class _AiMealTextPageState extends ConsumerState<AiMealTextPage> {
     ref.watch(nutritionDataProvider);
     if (ai.mode == AiMode.off) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Contar mi comida')),
-        body: _AiOff(manual: 'registrar la comida con tu lista', manualRoute: _logRoute(widget.target)),
+        appBar: AppBar(title: BarTitle(l10n.ai.describeMeal)),
+        body: _AiOff(manual: l10n.ai.logWithList, manualRoute: _logRoute(widget.target)),
       );
     }
     if (_step == _Step.review && _items != null) {
       return _MealReview(
         items: _items!,
-        via: 'IA: texto',
+        via: l10n.ai.sourceText,
         target: widget.target,
         note: _note,
         leading: AppCard(
@@ -599,31 +595,31 @@ class _AiMealTextPageState extends ConsumerState<AiMealTextPage> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Contar mi comida')),
+      appBar: AppBar(title: BarTitle(l10n.ai.describeMeal)),
       bottomNavigationBar: _step == _Step.input
           ? BottomActions(
               children: [
                 FilledButton.icon(
                   onPressed: _text.text.trim().isEmpty ? null : _estimate,
                   icon: const Icon(Icons.auto_awesome),
-                  label: const Text('Estimar con el asistente'),
+                  label: Text(l10n.ai.estimateWithAssistant),
                 ),
               ],
             )
           : null,
       body: _step == _Step.working
-          ? const Center(
-              child: Padding(padding: EdgeInsets.all(24), child: _Working('El asistente está estimando tu comida…')),
+          ? Center(
+              child: Padding(padding: const EdgeInsets.all(24), child: _Working(l10n.ai.estimatingMeal)),
             )
           : PageBody(
               children: [
-                if (_error != null) InfoNote(icon: Icons.error_outline, color: c.danger, title: 'No se pudo usar el asistente', text: _errorText(_error!)),
-                const InfoNote(
+                if (_error != null) InfoNote(icon: Icons.error_outline, color: c.danger, title: l10n.ai.couldntUse, text: _errorText(_error!)),
+                InfoNote(
                   icon: Icons.auto_awesome,
-                  text: 'Describe lo que comiste con tus palabras. Lo que la app entiende sola se toma del catálogo; el asistente solo estima el resto.',
+                  text: l10n.ai.describeMealHint,
                 ),
-                _TypeHere(controller: _text, hint: 'Un plato de porotos con riendas y una ensalada…', onChanged: () => setState(() {})),
-                const _PrivacyNote(what: 'El texto que la app no entienda sola'),
+                _TypeHere(controller: _text, hint: l10n.ai.describeMealExample, onChanged: () => setState(() {})),
+                _PrivacyNote(what: l10n.ai.theRest),
               ],
             ),
     );
@@ -646,7 +642,7 @@ class AiStrengthPage extends ConsumerStatefulWidget {
 
 class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
   _Step _step = _Step.input;
-  late final _text = TextEditingController(text: widget.estado == null ? '' : strengthExample);
+  late final _text = TextEditingController(text: widget.estado == null ? '' : l10n.ai.strengthExample);
   List<ImportedExercise>? _items;
   Object? _error;
 
@@ -716,19 +712,19 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
 
   Future<void> _pickHour() async {
     final now = DateTime.now();
-    final m = await pickTime(context, minutes: _minutes ?? now.hour * 60 + now.minute, title: '¿A qué hora terminaste?');
+    final m = await pickTime(context, minutes: _minutes ?? now.hour * 60 + now.minute, title: l10n.common.whenDidYouFinish);
     if (m != null && mounted) setState(() => _minutes = m);
   }
 
   Future<void> _continue() async {
     final items = _items!;
     if (ref.read(activeWorkoutProvider) != null &&
-        !await confirm(context, 'Ya tienes un entrenamiento en curso. ¿Reemplazarlo por la sesión contada?', accept: 'Reemplazar', destructive: true)) {
+        !await confirm(context, l10n.ai.replaceWorkout, accept: l10n.ai.replace, destructive: true)) {
       return;
     }
     if (!mounted) return;
     ref.read(activeWorkoutProvider.notifier).set(workoutFromImport(items, now: DateTime.now().millisecondsSinceEpoch, endedAt: _endedAt));
-    showToast(context, 'Revisa las series y toca Terminar para guardar');
+    showToast(context, l10n.ai.reviewAndFinish);
     context.go('/fuerza/entrenar');
   }
 
@@ -738,8 +734,8 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
     final ai = ref.watch(aiServiceProvider);
     if (ai.mode == AiMode.off) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Contar mi sesión')),
-        body: const _AiOff(manual: 'anotar la sesión con el formulario', manualRoute: '/fuerza'),
+        appBar: AppBar(title: BarTitle(l10n.ai.describeSession)),
+        body: _AiOff(manual: l10n.ai.logWithForm, manualRoute: '/fuerza'),
       );
     }
     // Mantiene cargado el catálogo de ejercicios para cruzar lo que diga el asistente.
@@ -747,16 +743,16 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
     final items = _items;
     final unknown = items?.where((i) => !i.recognized).length ?? 0;
     return Scaffold(
-      appBar: AppBar(title: Text(_step == _Step.review ? 'Revisa tu sesión' : 'Contar mi sesión')),
+      appBar: AppBar(title: BarTitle(_step == _Step.review ? l10n.ai.checkSession : l10n.ai.describeSession)),
       bottomNavigationBar: switch (_step) {
         _Step.input => BottomActions(
           children: [
             FilledButton.icon(
               onPressed: _text.text.trim().isEmpty ? null : _organize,
               icon: const Icon(Icons.auto_awesome),
-              label: const Text('Ordenar con el asistente'),
+              label: Text(l10n.ai.sortOut),
             ),
-            OutlinedButton(onPressed: () => context.go('/fuerza'), child: const Text('Usar el formulario')),
+            OutlinedButton(onPressed: () => context.go('/fuerza'), child: Text(l10n.ai.useForm)),
           ],
         ),
         _Step.working => null,
@@ -764,7 +760,7 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
           children: [
             FilledButton(
               onPressed: items == null || items.isEmpty || unknown > 0 ? null : _continue,
-              child: Text(unknown > 0 ? 'Elige ${unknown == 1 ? 'el ejercicio que falta' : 'los $unknown ejercicios que faltan'}' : 'Revisar y guardar'),
+              child: Text(unknown > 0 ? l10n.ai.exercisesToPick(unknown) : l10n.ai.reviewAndSave),
             ),
           ],
         ),
@@ -772,25 +768,25 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
       body: switch (_step) {
         _Step.input => PageBody(
           children: [
-            if (_error != null) InfoNote(icon: Icons.error_outline, color: c.danger, title: 'No se pudo usar el asistente', text: _errorText(_error!)),
-            const InfoNote(
+            if (_error != null) InfoNote(icon: Icons.error_outline, color: c.danger, title: l10n.ai.couldntUse, text: _errorText(_error!)),
+            InfoNote(
               icon: Icons.auto_awesome,
-              text: 'Cuéntalo como se lo dirías a alguien: qué ejercicios hiciste, cuántas series y con cuánto peso (en kilos o libras).',
+              text: l10n.ai.describeSessionHint,
             ),
-            _TypeHere(controller: _text, hint: 'Sentadilla, 4 series de 8 con 80 kilos…', onChanged: () => setState(() {})),
+            _TypeHere(controller: _text, hint: l10n.ai.describeSessionExample, onChanged: () => setState(() {})),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: () => setState(() => _text.text = strengthExample),
+                onPressed: () => setState(() => _text.text = l10n.ai.strengthExample),
                 icon: const Icon(Icons.lightbulb_outline, size: 18),
-                label: const Text('Ver un ejemplo'),
+                label: Text(l10n.ai.seeExample),
               ),
             ),
-            const _PrivacyNote(what: 'El texto'),
+            _PrivacyNote(what: l10n.ai.theText),
           ],
         ),
-        _Step.working => const Center(
-          child: Padding(padding: EdgeInsets.all(24), child: _Working('El asistente está ordenando tu sesión…')),
+        _Step.working => Center(
+          child: Padding(padding: const EdgeInsets.all(24), child: _Working(l10n.ai.sortingSession)),
         ),
         _Step.review => PageBody(
           children: [
@@ -802,19 +798,19 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
               ),
             ),
             if (items != null && items.isEmpty)
-              const AppCard(
+              AppCard(
                 child: EmptyState(
                   icon: Icons.fitness_center,
-                  title: 'No encontramos ejercicios',
-                  message: 'Vuelve atrás y cuéntalo con más detalle, o usa el formulario.',
+                  title: l10n.ai.noExercises,
+                  message: l10n.ai.noExercisesHint,
                 ),
               ),
             if (unknown > 0)
               InfoNote(
                 icon: Icons.help_outline,
                 color: c.warning,
-                title: unknown == 1 ? 'Falta confirmar un ejercicio' : 'Faltan confirmar $unknown ejercicios',
-                text: unknown == 1 ? 'No reconocimos un ejercicio en la lista. Elígelo para poder guardar.' : 'No reconocimos algunos ejercicios en la lista. Elígelos para poder guardar.',
+                title: unknown == 1 ? l10n.ai.oneToConfirm : l10n.ai.someToConfirm(unknown),
+                text: unknown == 1 ? l10n.ai.oneUnknown : l10n.ai.someUnknown,
               ),
             if (items != null && items.isNotEmpty)
               AppCard(
@@ -823,10 +819,10 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      '¿Cuándo entrenaste?',
+                      l10n.ai.whenTrained,
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong),
                     ),
-                    if (_dayFromText) Text('El día salió de tu texto. Cámbialo si no es ese.', style: TextStyle(fontSize: 12, color: c.muted)),
+                    if (_dayFromText) Text(l10n.ai.dayFromText, style: TextStyle(fontSize: 12, color: c.muted)),
                     const SizedBox(height: 4),
                     Wrap(
                       spacing: 8,
@@ -845,8 +841,8 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
                           onPressed: _pickHour,
                           icon: const Icon(Icons.schedule, size: 18),
                           label: Text(switch (_endedAt) {
-                            final end? => 'Terminé a las ${clockAt(end)}',
-                            null => 'Terminé recién',
+                            final end? => l10n.ai.finishedAt(clockAt(end)),
+                            null => l10n.ai.justFinished,
                           }),
                         ),
                       ],
@@ -856,7 +852,7 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
               ),
             for (var i = 0; i < (items?.length ?? 0); i++) _ExerciseCard(item: items![i], onPick: () => _pick(i)),
             Text(
-              'Al continuar se abre como un entrenamiento con todo marcado: revisa las series y toca Terminar para guardarlo.',
+              l10n.ai.opensAsWorkout,
               style: TextStyle(fontSize: 11, color: c.faint),
             ),
           ],
@@ -895,14 +891,14 @@ class _ExerciseCard extends StatelessWidget {
                       item.exercise?.name ?? (s.name.isEmpty ? s.written : s.name),
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong),
                     ),
-                    if (s.written.isNotEmpty) Text('Escribiste: «${s.written}»', style: TextStyle(fontSize: 11, color: c.faint)),
+                    if (s.written.isNotEmpty) Text(l10n.ai.youWrote(s.written), style: TextStyle(fontSize: 11, color: c.faint)),
                   ],
                 ),
               ),
               TextButton(
                 style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 onPressed: onPick,
-                child: Text(pending ? 'Elegir' : 'Cambiar'),
+                child: Text(pending ? l10n.ai.choose : l10n.common.change),
               ),
             ],
           ),
@@ -916,7 +912,7 @@ class _ExerciseCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                   decoration: ShapeDecoration(color: c.surface2.withValues(alpha: 0.7), shape: smoothShape(9)),
                   child: Text(
-                    '${s.sets[i].warmup ? 'C' : '${i + 1}.'}  ${setLabel(s.sets[i], item.unit)}',
+                    '${s.sets[i].warmup ? l10n.strength.warmupLetter : '${i + 1}.'}  ${setLabel(s.sets[i], item.unit)}',
                     style: TextStyle(fontSize: 12, color: c.fg, fontFeatures: tabular),
                   ),
                 ),
