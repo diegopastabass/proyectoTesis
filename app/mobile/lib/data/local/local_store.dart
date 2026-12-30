@@ -107,6 +107,21 @@ class LocalStore {
 
   Future<void> setCardioDiscipline(String name) => _prefs.setString('cardio-discipline', name);
 
+  /// Avisos por voz durante la ruta (JSON).
+  String? get cardioVoice => _prefs.getString('cardio-voice');
+
+  Future<void> setCardioVoice(String json) => _prefs.setString('cardio-voice', json);
+
+  /// Pausar sola la grabación de una disciplina al detenerse.
+  bool? autoPause(String discipline) => _prefs.getBool('auto-pause:$discipline');
+
+  Future<void> setAutoPause(String discipline, bool on) => _prefs.setBool('auto-pause:$discipline', on);
+
+  /// Última meta usada en una disciplina (JSON), para repetirla de un toque.
+  String? lastRoutePlan(String discipline) => _prefs.getString('meta-ruta:$discipline');
+
+  Future<void> setLastRoutePlan(String discipline, String json) => _prefs.setString('meta-ruta:$discipline', json);
+
   /// Unidad de peso preferida para los ejercicios nuevos y los totales ('kg' o 'lb').
   String? get weightUnit => _prefs.getString('weight-unit');
 

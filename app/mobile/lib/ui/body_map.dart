@@ -105,6 +105,12 @@ class BodyArt {
   }
 
   final Map<(String, BodySide), _View> _views;
+
+  /// Solo el contorno de la figura, para la guía de las fotos.
+  ({Path path, Rect box})? outline(BodyFigure figure, BodySide side) => switch (_views[(figure.name, side)]) {
+        final v? => (path: v.outline, box: v.box),
+        null => null,
+      };
 }
 
 final bodyArtProvider = FutureProvider<BodyArt>((ref) async => BodyArt.fromJson(jsonDecode(await rootBundle.loadString('assets/data/body.json')) as Map<String, dynamic>));

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/body/progress.dart';
@@ -19,6 +20,11 @@ import 'progress_page.dart';
 /// Pesos que se aceptan (kg).
 const minWeightKg = 20.0;
 const maxWeightKg = 400.0;
+
+/// "Último: 78,4 kg, ayer", o solo cuándo si la persona no quiere ver el número.
+String lastWeightLine(WeightEntry last) => shown.weight
+    ? l10n.quick.lastWeight('${formatKgValue(last.kg)} kg', relativeDay(last.date))
+    : l10n.tracking.lastLogged(relativeDay(last.date));
 
 /// Hoja corta con el último peso ya puesto: si no cambió, basta con guardar.
 Future<void> showWeightSheet(BuildContext context, WidgetRef ref) async {
@@ -39,7 +45,7 @@ Future<void> showWeightSheet(BuildContext context, WidgetRef ref) async {
   if (!await runGuarded(context, () => actions.saveWeight(entry)) || !context.mounted) return;
   showUndo(
     context,
-    l10n.quick.weightSaved('${formatKgValue(kg)} kg'),
+    shown.weight ? l10n.quick.weightSaved('${formatKgValue(kg)} kg') : l10n.tracking.weightSaved,
     () => (before == null ? actions.deleteWeight(today) : actions.saveWeight(before)).ignore(),
     icon: Icons.monitor_weight_outlined,
   );
@@ -56,8 +62,11 @@ class _WeightSheet extends StatefulWidget {
 }
 
 class _WeightSheetState extends State<_WeightSheet> {
-  late final _field = TextEditingController(text: widget.initial == null ? '' : plainNumber(round1(widget.initial!.kg)));
+  late final _field = TextEditingController(text: _prefilled ? plainNumber(round1(widget.initial!.kg)) : '');
   bool _showError = false;
+
+  /// El último peso ya escrito, con − y + para corregirlo. Si está oculto se escribe entero.
+  bool get _prefilled => widget.initial != null && shown.weight;
 
   double? get _value => switch (parseNum(_field.text)) { final v? when v >= minWeightKg && v <= maxWeightKg => round1(v), _ => null };
 
@@ -102,19 +111,18 @@ class _WeightSheetState extends State<_WeightSheet> {
             Text(t.weightToday, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: c.fgStrong)),
             const SizedBox(height: 4),
             Text(
-              widget.initial == null ? t.weightHint : t.lastWeight('${formatKgValue(widget.initial!.kg)} kg', relativeDay(widget.initial!.date)),
+              widget.initial == null ? t.weightHint : lastWeightLine(widget.initial!),
               style: TextStyle(fontSize: 14, color: c.muted),
             ),
             const SizedBox(height: 18),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              step(Icons.remove, t.decrease, -0.1),
-              const SizedBox(width: 12),
+              if (shown.weight) ...[step(Icons.remove, t.decrease, -0.1), const SizedBox(width: 12)],
               Flexible(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 170),
                   child: TextField(
                     controller: _field,
-                    autofocus: widget.initial == null,
+                    autofocus: !_prefilled,
                     textAlign: TextAlign.center,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
@@ -130,8 +138,7 @@ class _WeightSheetState extends State<_WeightSheet> {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
-              step(Icons.add, t.increase, 0.1),
+              if (shown.weight) ...[const SizedBox(width: 12), step(Icons.add, t.increase, 0.1)],
             ]),
             if (_showError) ...[
               const SizedBox(height: 10),

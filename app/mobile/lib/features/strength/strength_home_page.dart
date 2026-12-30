@@ -6,9 +6,7 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
 import '../../core/strength/calendar.dart';
-import '../../core/strength/models.dart';
 import '../../core/strength/programs.dart';
-import '../../core/strength/session.dart';
 import '../../core/strength/stats.dart';
 import '../../core/suggestions/alerts.dart';
 import '../../data/ai/ai_service.dart';
@@ -19,21 +17,7 @@ import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 import 'programs_page.dart';
 import 'routine_list.dart';
-
-/// Empieza un entrenamiento (desde una rutina o libre), confirmando si ya hay otro en curso.
-Future<void> startWorkout(BuildContext context, WidgetRef ref, [Routine? routine]) async {
-  if (ref.read(activeWorkoutProvider) != null &&
-      !await confirm(context, l10n.strength.replaceWorkout, accept: l10n.strength.startAnother, destructive: true)) {
-    return;
-  }
-  final now = DateTime.now().millisecondsSinceEpoch;
-  final workouts = ref.read(workoutsProvider).value ?? const <Workout>[];
-  final preferred = ref.read(weightUnitProvider);
-  ref.read(activeWorkoutProvider.notifier).set(routine != null
-      ? workoutFromRoutine(routine, now, unitFor: (id) => unitForExercise(id, workouts, fallback: preferred))
-      : emptyWorkout(now));
-  if (context.mounted) context.push('/fuerza/entrenar');
-}
+import 'start_workout.dart';
 
 /// Deja el plan semanal sugerido, tras confirmar. Devuelve true si se quitó.
 Future<bool> confirmDeclineWeeklyPlan(BuildContext context, WidgetRef ref, WeeklyPlan plan) async {
@@ -253,7 +237,7 @@ class StrengthHomePage extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: FilledButton.icon(
-                    onPressed: () => startWorkout(context, ref, next),
+                    onPressed: () => openRoutine(context, ref, next),
                     icon: const Icon(Icons.play_arrow, size: 18),
                     label: Text(l10n.strength.upNext(next.name)),
                   ),

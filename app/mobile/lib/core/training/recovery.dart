@@ -109,6 +109,23 @@ class MuscleRecovery {
   RecoveryState get state => RecoveryState.of(percent);
 }
 
+/// Lo mismo, para los deportes que se anotan a mano. De «Otro deporte» no se supone nada.
+const _sportMuscles = {
+  OtherSport.elliptical: {'quadriceps': 0.8, 'glutes': 0.7, 'hamstrings': 0.6, 'calves': 0.5},
+  OtherSport.rowing: {'lats': 1.0, 'middle back': 0.9, 'quadriceps': 0.8, 'hamstrings': 0.6, 'glutes': 0.6, 'lower back': 0.6, 'biceps': 0.5},
+  OtherSport.stairs: {'quadriceps': 1.0, 'glutes': 0.9, 'calves': 0.7, 'hamstrings': 0.5},
+  OtherSport.swimming: {'shoulders': 1.0, 'lats': 1.0, 'triceps': 0.6, 'chest': 0.5, 'middle back': 0.5},
+  OtherSport.football: {'quadriceps': 0.9, 'hamstrings': 0.9, 'calves': 0.9, 'glutes': 0.6, 'adductors': 0.6},
+  OtherSport.basketball: {'quadriceps': 0.9, 'calves': 0.9, 'glutes': 0.6, 'hamstrings': 0.6},
+  OtherSport.volleyball: {'quadriceps': 0.7, 'calves': 0.7, 'shoulders': 0.6},
+  OtherSport.tennis: {'quadriceps': 0.7, 'calves': 0.7, 'shoulders': 0.7, 'forearms': 0.6},
+  OtherSport.padel: {'quadriceps': 0.7, 'calves': 0.7, 'shoulders': 0.7, 'forearms': 0.6},
+  OtherSport.dance: {'calves': 0.7, 'quadriceps': 0.6, 'glutes': 0.5},
+  OtherSport.martialArts: {'shoulders': 0.8, 'quadriceps': 0.7, 'calves': 0.6, 'abdominals': 0.6},
+  OtherSport.jumpRope: {'calves': 1.0, 'quadriceps': 0.6},
+  OtherSport.walking: {'calves': 0.5, 'quadriceps': 0.4, 'glutes': 0.4},
+};
+
 /// Cuánto toca cada disciplina a cada músculo (1 = el que más trabaja).
 const _cardioMuscles = {
   Discipline.running: {'calves': 1.0, 'quadriceps': 0.85, 'hamstrings': 0.85, 'glutes': 0.6},
@@ -180,7 +197,8 @@ Map<String, MuscleRecovery> muscleRecovery({
       minutes: (a.stats.durationS / 60).round(),
     );
     final descent = a.discipline == Discipline.cycling ? 0.0 : a.stats.lossM / _descentPerSet;
-    _cardioMuscles[a.discipline]!.forEach((m, share) {
+    final muscles = _cardioMuscles[a.discipline] ?? _sportMuscles[a.sport] ?? const <String, double>{};
+    muscles.forEach((m, share) {
       final points = load * share + (m == 'quadriceps' ? descent : 0);
       if (points > 0.5) hits.putIfAbsent(m, () => []).add(_Hit(points, cause));
     });

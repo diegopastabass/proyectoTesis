@@ -168,7 +168,7 @@ void main() {
       expect(lines[1], contains('"Pecho; día 1"'), reason: 'el separador dentro del texto va entre comillas');
       expect(lines[2], contains(';Normal;100;lb;45,36;8;362,87'));
       expect(lines[1], contains(';Calentamiento;45;lb;'));
-      expect(lines[1], endsWith(';0'), reason: 'el calentamiento no suma volumen');
+      expect(lines[1], endsWith(';0;;;;;;'), reason: 'el calentamiento no suma volumen');
       expect(lines[1], contains('2026-03-02;18:05;'));
     });
   });

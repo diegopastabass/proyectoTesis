@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
+import '../../app/strength_providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
 import '../../core/common/numbers.dart';
@@ -136,7 +137,8 @@ class _StrengthProgressPageState extends ConsumerState<StrengthProgressPage> {
           for (final f in frequent)
             () {
               final history = exerciseHistory(workouts, f.exerciseId);
-              final best = history.reduce((b, h) => h.maxKg > b.maxKg || (h.maxKg == b.maxKg && h.repsAtMax > b.repsAtMax) ? h : b);
+              final best = bestSession(history);
+              final factor = ref.watch(loadFactorProvider(f.exerciseId));
               final estimates = [for (final h in history) if (h.best1RM > 0) h.best1RM];
               final gain = estimates.length < 2 ? 0.0 : estimates.last - estimates.first;
               final exUnit = unitForExercise(f.exerciseId, workouts, fallback: unit);
@@ -145,14 +147,14 @@ class _StrengthProgressPageState extends ConsumerState<StrengthProgressPage> {
                 leading: ExerciseThumb(data.exercise(f.exerciseId), size: 36),
                 title: ShortText(data.nameOf(f.exerciseId, f.name), lines: 3),
                 subtitle: Text(
-                  l10n.strength.exerciseLine(f.sessions, formatSet(kg: best.maxKg, reps: best.repsAtMax, unit: exUnit)),
+                  l10n.strength.exerciseLine(f.sessions, formatStrengthSet(best.best, unit: exUnit, mode: best.mode, factor: factor)),
                   style: TextStyle(fontSize: 12, color: c.faint),
                 ),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (gain != 0)
                     Tooltip(
                       message: l10n.strength.e1rmChange,
-                      child: Text('${gain > 0 ? '+' : '−'}${formatWeight(round1(gain.abs()), exUnit)}',
+                      child: Text('${gain > 0 ? '+' : '−'}${formatWeight(round1(gain.abs()) * factor, exUnit)}',
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: gain > 0 ? c.success : c.faint)),
                     ),
                   Icon(Icons.chevron_right, color: c.faint),

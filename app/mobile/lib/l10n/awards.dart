@@ -102,7 +102,6 @@ class AwardsTexts {
   String get medals => 'Medallas';
   String get showcase => 'Vitrina';
   String earnedOf(int n, int total) => '$n de $total';
-  String get seeShowcase => 'Ver la vitrina';
   String get earned => 'Obtenidas';
   String get inProgress => 'En curso';
   String get toDiscover => 'Por descubrir';
@@ -177,9 +176,7 @@ class AwardsTexts {
   String get recordsHint => 'Lo mejor de cada ejercicio y disciplina';
   String get searchExercise => 'Buscar un ejercicio';
   String get allRecords => 'Todas';
-  String get maxWeight => 'Más peso';
   String get oneRepMax => '1RM estimado';
-  String get sessionVolume => 'Volumen de una sesión';
   String get mostReps => 'Más repeticiones';
   String get byReps => 'Mejor peso por repeticiones';
   String reps(int n) => n == 1 ? '1 repetición' : '$n repeticiones';
@@ -211,7 +208,6 @@ class AwardsTexts {
   String get accept => 'Acepto';
   String get another => 'Otro';
   String get notThisMonth => 'Este mes no';
-  String challengeProgress(String value, int target) => '$value de $target';
   String daysLeft(int n) => n == 1 ? 'Queda 1 día' : 'Quedan $n días';
   String get challengeDone => '¡Desafío cumplido!';
   String get challengeDeclined => 'Listo, este mes sin desafío';
@@ -370,8 +366,6 @@ class AwardsTextsEn implements AwardsTexts {
   @override
   String earnedOf(int n, int total) => '$n of $total';
   @override
-  String get seeShowcase => 'See the showcase';
-  @override
   String get earned => 'Earned';
   @override
   String get inProgress => 'In progress';
@@ -461,11 +455,7 @@ class AwardsTextsEn implements AwardsTexts {
   @override
   String get allRecords => 'All';
   @override
-  String get maxWeight => 'Heaviest';
-  @override
   String get oneRepMax => 'Estimated 1RM';
-  @override
-  String get sessionVolume => 'Volume in one workout';
   @override
   String get mostReps => 'Most reps';
   @override
@@ -515,8 +505,6 @@ class AwardsTextsEn implements AwardsTexts {
   String get another => 'Another';
   @override
   String get notThisMonth => 'Not this month';
-  @override
-  String challengeProgress(String value, int target) => '$value of $target';
   @override
   String daysLeft(int n) => n == 1 ? '1 day left' : '$n days left';
   @override

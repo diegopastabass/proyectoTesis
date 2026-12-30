@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/today_providers.dart';
@@ -73,11 +74,13 @@ class PaceSummary extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final hidden = ref.watch(localFlagProvider(UiFlag.paceHidden));
+    final paceHidden = ref.watch(localFlagProvider(UiFlag.paceHidden));
+    // El ritmo se mide en calorías: sin verlas quedan los nutrientes y qué falta.
+    final hidden = paceHidden || !shown.kcal;
     final today = date == ref.watch(todayProvider);
     final (title, icon, color) = paceStyle(pace.status, c, today: today);
     final detail = paceDetail(pace, today: today);
-    final gap = hidden ? null : gapText(pace, today: today);
+    final gap = paceHidden ? null : gapText(pace, today: today);
     final split = ref.watch(usualSplitProvider).value;
     final usual = hidden || !today || pace.status == PaceStatus.inRange || pace.status == PaceStatus.over ? null : pace.usual;
 
@@ -104,7 +107,7 @@ class PaceSummary extends ConsumerWidget {
         ],
         const SizedBox(height: 12),
       ],
-      PaceBar(pace: pace, usual: usual, plain: hidden),
+      if (shown.kcal) PaceBar(pace: pace, usual: usual, plain: hidden),
       if (usual != null && usual.high > 0) ...[
         const SizedBox(height: 6),
         Row(children: [
@@ -118,7 +121,7 @@ class PaceSummary extends ConsumerWidget {
           ),
         ]),
       ],
-      if (child != null) ...[const SizedBox(height: 14), child!],
+      if (child != null) ...[if (shown.kcal) const SizedBox(height: 14), child!],
       if (gap != null) ...[
         const SizedBox(height: 14),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

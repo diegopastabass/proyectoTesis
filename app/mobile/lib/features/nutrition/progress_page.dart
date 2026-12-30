@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/body_providers.dart';
+import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/body/progress.dart';
@@ -11,7 +13,9 @@ import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/trend_chart.dart';
 import '../../ui/widgets.dart';
-import 'body_extras.dart';
+import 'measurements_card.dart';
+import 'progress_photos.dart';
+import 'review_page.dart';
 import 'weight_sheet.dart';
 
 String _kg(num n) => formatNumber(n, maxFractionDigits: 1);
@@ -70,70 +74,107 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
         final visible = days == null ? entries : entries.where((e) => e.date.compareTo(addDays(todayKey(), -days)) >= 0).toList();
         final history = entries.reversed.take(60).toList();
 
+        final trend = ref.watch(weightTrendProvider);
+        final smooth = {for (final p in trend) p.date: p.trend};
+        final goalCard = goal == null || _editingGoal
+            ? _GoalForm(goal: goal, currentKg: stats.current?.kg, onDone: () => setState(() => _editingGoal = false))
+            : stats.reached
+                ? _GoalReachedCard(goal: goal, stats: stats, onMaintain: () => _maintain(goal, stats), onChange: () => setState(() => _editingGoal = true))
+                : _GoalCard(goal: goal, stats: stats, onEdit: () => setState(() => _editingGoal = true));
+        final form = _WeightForm(entries: entries, onSaved: (entry) => afterWeight(context, ref, entries, goal, entry, onNewGoal: () => setState(() => _editingGoal = true)));
+        final body = [
+          if (ref.watch(bodyLockProvider)) const _LockedBody() else ...const [MeasurementsCard(), ProgressPhotosCard()],
+        ];
+        final review = ref.watch(weeklyReviewProvider);
+        final reviewCard = [if (review != null && !review.empty) const ReviewCard()];
+
+        // Sin ver el número: se sigue anotando, y el resto de la pantalla funciona igual.
+        if (!shown.weight) return PageBody(children: [...reviewCard, const _HiddenWeight(), form, ...body]);
+
         return PageBody(children: [
-          if (goal == null || _editingGoal)
-            _GoalForm(goal: goal, currentKg: stats.current?.kg, onDone: () => setState(() => _editingGoal = false))
-          else if (stats.reached)
-            _GoalReachedCard(goal: goal, stats: stats, onMaintain: () => _maintain(goal, stats), onChange: () => setState(() => _editingGoal = true))
-          else
-            _GoalCard(goal: goal, stats: stats, onEdit: () => setState(() => _editingGoal = true)),
-          if (entries.isNotEmpty) _StatTiles(stats: stats, goal: goal),
+          ...reviewCard,
+          goalCard,
+          if (entries.isNotEmpty) _StatTiles(stats: stats, goal: goal, trend: trend.lastOrNull?.trend),
           AppCard(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(14, 6, 6, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              OverflowBar(alignment: MainAxisAlignment.spaceBetween, spacing: 16, overflowSpacing: 6, children: [
-                Text(l10n.common.weight, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
-                if (entries.length > 1)
-                  ChoicePills<_Period>(
-                    options: _Period.values,
-                    selected: _period,
-                    onSelected: (p) => setState(() => _period = p),
-                    label: (p) => switch (p) {
-                      _Period.d30 => '30 d',
-                      _Period.d90 => '90 d',
-                      _Period.all => l10n.common.everything,
-                    },
+              Row(children: [
+                Expanded(child: Text(l10n.common.weight, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: c.fgStrong))),
+                IconButton(
+                  tooltip: l10n.tracking.trendInfo,
+                  onPressed: () => showSheet<void>(
+                    context,
+                    title: l10n.tracking.trend,
+                    builder: (_) => PageBody(children: [Text(l10n.tracking.trendWhy, style: TextStyle(fontSize: 15, height: 1.5, color: c.fg))]),
                   ),
-              ]),
-              const SizedBox(height: 8),
-              if (entries.isEmpty)
-                EmptyState(
-                  icon: Icons.monitor_weight_outlined,
-                  title: l10n.body.noWeightYet,
-                  message: l10n.body.noWeightHint,
-                )
-              else if (visible.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 32),
-                  child: Text(l10n.body.noRecordsInPeriod, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
-                )
-              else
-                TrendChart<WeightEntry>(
-                  points: [for (final e in visible) TrendPoint(date: e.date, value: e.kg, data: e)],
-                  unit: 'kg',
-                  label: l10n.body.weightChart,
-                  reference: goal?.targetKg == null ? null : ChartReference(goal!.targetKg!, l10n.body.targetKg(_kg(goal.targetKg!))),
+                  icon: Icon(Icons.info_outline, size: 20, color: c.muted),
                 ),
-              if (entries.length == 1)
-                Text(l10n.body.secondWeight, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
+              ]),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (entries.length > 1) ...[
+                    ChoicePills<_Period>(
+                      options: _Period.values,
+                      selected: _period,
+                      onSelected: (p) => setState(() => _period = p),
+                      label: (p) => switch (p) {
+                        _Period.d30 => '30 d',
+                        _Period.d90 => '90 d',
+                        _Period.all => l10n.common.everything,
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (entries.isEmpty)
+                    EmptyState(
+                      icon: Icons.monitor_weight_outlined,
+                      title: l10n.body.noWeightYet,
+                      message: l10n.body.noWeightHint,
+                    )
+                  else if (visible.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 32),
+                      child: Text(l10n.body.noRecordsInPeriod, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: c.muted)),
+                    )
+                  else
+                    TrendChart<WeightEntry>(
+                      points: [for (final e in visible) TrendPoint(date: e.date, value: e.kg, data: e)],
+                      unit: 'kg',
+                      label: l10n.body.weightChart,
+                      smooth: [for (final e in visible) smooth[e.date] ?? e.kg],
+                      detail: (e) => smooth[e.date] == null ? null : capitalize(l10n.tracking.trendOf('${_kg(smooth[e.date]!)} kg')),
+                      reference: goal?.targetKg == null ? null : ChartReference(goal!.targetKg!, l10n.body.targetKg(_kg(goal.targetKg!))),
+                    ),
+                  if (entries.length == 1) Text(l10n.body.secondWeight, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
+                ]),
+              ),
             ]),
           ),
-          _WeightForm(entries: entries, onSaved: (entry) => afterWeight(context, ref, entries, goal, entry, onNewGoal: () => setState(() => _editingGoal = true))),
-          const MeasurementsCard(),
-          const ProgressPhotosCard(),
+          form,
+          ...body,
           if (history.isNotEmpty)
             CardList(header: CardHeader(l10n.nav.history), children: [
               for (var i = 0; i < history.length; i++)
                 Padding(
-                  padding: const EdgeInsets.only(left: 12),
+                  padding: const EdgeInsets.fromLTRB(14, 4, 2, 4),
                   child: Row(children: [
-                    Expanded(child: Text(capitalize(weekdayDateYear(history[i].date)), style: TextStyle(fontSize: 14, color: c.muted))),
-                    if (i + 1 < history.length && round1(history[i].kg - history[i + 1].kg) != 0)
-                      Text(_signed(round1(history[i].kg - history[i + 1].kg)), style: TextStyle(fontSize: 12, color: c.faint, fontFeatures: tabular)),
-                    SizedBox(
-                      width: 72,
-                      child: Text('${_kg(history[i].kg)} kg',
-                          textAlign: TextAlign.right, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: tabular)),
+                    Expanded(
+                      child: SideBySide(
+                        Text(capitalize(weekdayDateYear(history[i].date)), style: TextStyle(fontSize: 14, color: c.fg)),
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text.rich(
+                            TextSpan(children: [
+                              if (i + 1 < history.length && round1(history[i].kg - history[i + 1].kg) != 0)
+                                TextSpan(text: '${_signed(round1(history[i].kg - history[i + 1].kg))}  ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: c.muted)),
+                              TextSpan(text: '${_kg(history[i].kg)} kg'),
+                            ]),
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: tabular),
+                          ),
+                          if (smooth[history[i].date] case final t?) Text(l10n.tracking.trendOf(_kg(t)), style: TextStyle(fontSize: 12, color: c.muted, fontFeatures: tabular)),
+                        ]),
+                        gap: 8,
+                      ),
                     ),
                     IconButton(
                       tooltip: l10n.body.deleteWeight(shortDate(history[i].date)),
@@ -151,6 +192,54 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
             ]),
         ]);
       },
+    );
+  }
+}
+
+/// En lugar del peso cuando la persona prefiere no verlo.
+class _HiddenWeight extends ConsumerWidget {
+  const _HiddenWeight();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final t = l10n.tracking;
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Row(children: [
+        Icon(Icons.visibility_off_outlined, color: c.muted),
+        const SizedBox(width: 12),
+        Expanded(
+          child: SideBySide(
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t.weightHidden, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+              Text(t.weightHiddenHint, style: TextStyle(fontSize: 13, height: 1.35, color: c.muted)),
+            ]),
+            TextButton(onPressed: () => ref.read(localFlagProvider(UiFlag.weightHidden).notifier).set(false), child: Text(t.show)),
+            gap: 8,
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Fotos y medidas detrás de Face ID (R25.7).
+class _LockedBody extends ConsumerWidget {
+  const _LockedBody();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    return AppCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(children: [
+        Icon(Icons.lock_outline, size: 34, color: c.primary),
+        const SizedBox(height: 10),
+        Text(l10n.tracking.locked, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: () => runGuarded(context, () => ref.read(bodyLockProvider.notifier).unlock()), child: Text(l10n.tracking.unlock)),
+      ]),
     );
   }
 }
@@ -195,7 +284,7 @@ Future<bool> saveGoalAndRetarget(BuildContext context, WidgetRef ref, BodyGoal g
     final kcal = next.range(MacroKey.kcal);
     showUndo(
       context,
-      l10n.body.goalSavedAdjusted(formatNumber(kcal.min), formatNumber(kcal.max)),
+      shown.kcal ? l10n.body.goalSavedAdjusted(formatNumber(kcal.min), formatNumber(kcal.max)) : l10n.tracking.goalsChanged,
       () => ref.read(nutritionActionsProvider).saveGoals(r.previous!).ignore(),
       icon: Icons.track_changes,
     );
@@ -411,10 +500,13 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
 }
 
 class _StatTiles extends StatelessWidget {
-  const _StatTiles({required this.stats, required this.goal});
+  const _StatTiles({required this.stats, required this.goal, required this.trend});
 
   final ProgressStats stats;
   final BodyGoal? goal;
+
+  /// Tendencia de hoy.
+  final double? trend;
 
   @override
   Widget build(BuildContext context) {
@@ -435,7 +527,7 @@ class _StatTiles extends StatelessWidget {
         icon: Icons.monitor_weight_outlined,
         label: l10n.body.currentWeight,
         value: stats.current != null ? '${_kg(stats.current!.kg)} kg' : '—',
-        caption: stats.current != null ? shortDate(stats.current!.date) : null,
+        caption: stats.current == null ? null : [shortDate(stats.current!.date), if (trend != null) l10n.tracking.trendOf(_kg(trend!))].join(' · '),
       ),
       StatTile(
         icon: Icons.speed,
@@ -549,7 +641,7 @@ class _WeightFormState extends ConsumerState<_WeightForm> {
           final kg = NumberField(
             controller: _kgField,
             width: large ? null : 100,
-            hint: last != null ? plainNumber(round1(last.kg)) : 'kg',
+            hint: last != null && shown.weight ? plainNumber(round1(last.kg)) : 'kg',
             error: _invalid,
             onChanged: (_) => setState(() => _invalid = false),
             onSubmitted: (_) => _submit(existing),
@@ -573,7 +665,7 @@ class _WeightFormState extends ConsumerState<_WeightForm> {
         ],
         if (existing != null && !_invalid) ...[
           const SizedBox(height: 6),
-          Text(l10n.body.willReplace(_kg(existing.kg)), style: TextStyle(fontSize: 11, color: c.faint)),
+          Text(shown.weight ? l10n.body.willReplace(_kg(existing.kg)) : l10n.body.updateThatDay, style: TextStyle(fontSize: 11, color: c.faint)),
         ],
       ]),
     );

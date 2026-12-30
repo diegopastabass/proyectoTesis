@@ -67,9 +67,9 @@ class CommonTexts {
   String get commaSeparated => 'Separados por coma';
   String get vsLast => 'vs. sesión anterior';
   String get all => 'Todos';
-  String get noResults => 'Sin resultados.';
   String get start => 'Empezar';
   String get edit => 'Editar';
+  String get add => 'Agregar';
   String get sets => 'Series';
   String get repsLong => 'Repeticiones';
   String get back => 'Volver';
@@ -228,11 +228,11 @@ class CommonTextsEn implements CommonTexts {
   @override
   String get all => 'All';
   @override
-  String get noResults => 'No results.';
-  @override
   String get start => 'Start';
   @override
   String get edit => 'Edit';
+  @override
+  String get add => 'Add';
   @override
   String get sets => 'Sets';
   @override

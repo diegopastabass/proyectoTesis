@@ -69,8 +69,8 @@ void main() {
     await tester.runAsync(() => container.read(nutritionActionsProvider).saveWeight(WeightEntry(date: today, kg: 70)));
     await go(tester, container, '/cardio');
 
-    expect(find.text('Alimentación en ruta'), findsOneWidget);
-    await tap(tester, find.byType(Switch));
+    await tap(tester, find.bySemanticsLabel('Comer: Sin avisos'));
+    await tap(tester, find.text('Guardar y activar'));
     expect(container.read(fuelPrefsProvider(Discipline.running)).enabled, isTrue);
     await tap(tester, find.bySemanticsLabel(RegExp('^Iniciar')));
 

@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/cardio_providers.dart';
 import '../../app/dock.dart';
+import '../../app/meal_providers.dart';
 import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
@@ -24,8 +25,9 @@ import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 import '../cardio/cardio_widgets.dart';
+import '../nutrition/water_card.dart';
 import '../nutrition/weight_sheet.dart';
-import '../strength/strength_home_page.dart';
+import '../strength/start_workout.dart';
 import '../today/training_card.dart';
 
 /// Abre el menú. `from` es el botón «+» y `location` la pantalla abierta, a la que se
@@ -116,7 +118,7 @@ class _QuickMenu extends ConsumerWidget {
     final weight = _QuickRow(
       icon: Icons.monitor_weight_outlined,
       title: t.weight,
-      detail: last == null ? t.firstWeight : t.lastWeight('${formatKgValue(last.kg)} kg', relativeDay(last.date)),
+      detail: last == null ? t.firstWeight : lastWeightLine(last),
       onTap: () => then(() => showWeightSheet(host, hostRef)),
     );
 
@@ -163,12 +165,13 @@ class _QuickMenu extends ConsumerWidget {
           padding: const EdgeInsets.only(left: 6),
           child: OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size(52, 44), padding: const EdgeInsets.symmetric(horizontal: 10)),
-            onPressed: () => then(() => _addWater(host, hostRef, today, add)),
+            onPressed: () => then(() => logWater(host, hostRef, today, add)),
             child: Text('+${add.round()} ml', maxLines: 1, style: const TextStyle(fontSize: 14)),
           ),
         );
     final stacked = largeText(context);
-    final amounts = [for (final add in const [250.0, 500.0]) amount(add)];
+    // Los dos primeros de los propios caben en la fila; los demás están en el diario.
+    final amounts = [for (final add in ref.watch(mealBookProvider).waters.take(2)) amount(add.toDouble())];
     final water = _QuickRow(
       icon: Icons.water_drop_outlined,
       title: t.water,
@@ -188,13 +191,6 @@ class _QuickMenu extends ConsumerWidget {
 
     final rows = [weight, cardio, workout, water, food];
     return [for (final (i, row) in rows.indexed) ...[if (i > 0) const Divider(indent: 68, endIndent: 14), row]];
-  }
-}
-
-Future<void> _addWater(BuildContext context, WidgetRef ref, String date, double ml) async {
-  final actions = ref.read(nutritionActionsProvider);
-  if (await runGuarded(context, () => actions.addWater(date, ml)) && context.mounted) {
-    showUndo(context, l10n.quick.waterAdded('${ml.round()} ml'), () => actions.addWater(date, -ml).ignore(), icon: Icons.water_drop_outlined);
   }
 }
 

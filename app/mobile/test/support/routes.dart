@@ -6,8 +6,9 @@ const realRoutes = [
   '/', '/diario', '/registrar', '/registrar?ejemplo=1', '/alimentos', '/recetas', '/recetas/nueva', '/progreso', '/objetivos',
   '/fuerza', '/fuerza/historial', '/fuerza/historial/demo-w1', '/fuerza/ejercicios',
   '/fuerza/ejercicios/Barbell_Bench_Press_-_Medium_Grip', '/fuerza/programas', '/fuerza/rutinas/demo-pecho', '/fuerza/rutinas/nueva',
-  '/cardio', '/cardio/historial', '/cardio/historial/demo-running-1', '/cardio/historial/demo-trekking-6/exportar',
-  '/progreso/fuerza', '/progreso/carga', '/progreso/calendario',
+  '/fuerza/previa/demo-pecho', '/fuerza/editar/demo-w1', '/fuerza/importar', '/ajustes/gimnasios', '/ajustes/gimnasios/nuevo',
+  '/cardio', '/cardio/manual', '/cardio/equipo', '/cardio/historial', '/cardio/historial/demo-running-1', '/cardio/historial/demo-trekking-6/exportar',
+  '/progreso/revision', '/progreso/fuerza', '/progreso/carga', '/progreso/calendario',
   '/progreso/musculos', '/progreso/musculos?capa=recovery', '/progreso/musculos?capa=ranks', '/progreso/musculos/chest', '/progreso/musculos/lats',
   '/progreso/logros', '/progreso/logros/rango/pecho', '/progreso/logros/rango/core', '/progreso/logros/medallas', '/progreso/logros/marcas',
   '/ajustes', '/ajustes/creditos', '/perfil', '/notificaciones', '/metas',
@@ -17,6 +18,6 @@ const realRoutes = [
 
 /// Las de demostración y las que se abren desde otra pantalla.
 const otherRoutes = [
-  '/metas?dia=descanso', '/ajustes/datos', '/ajustes/datos/eliminar', '/carga/alerta', '/cardio/manual', '/cardio/manual?ejemplo=1',
+  '/metas?dia=descanso', '/ajustes/datos', '/ajustes/datos/eliminar', '/carga/alerta', '/cardio/manual?ejemplo=1',
   '/cardio/reloj', '/cardio/reloj?estado=conectado', '/cardio/archivo', '/premium', '/premium/suscripcion', '/comunidad', '/comunidad/publicar', '/escaner',
 ];

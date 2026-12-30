@@ -6,10 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
+import '../../app/strength_providers.dart';
 import '../../app/theme.dart';
-import '../../core/common/date.dart';
 import '../../core/common/numbers.dart';
 import '../../core/common/units.dart';
+import '../../core/strength/gyms.dart';
+import '../../core/strength/log_mode.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/session.dart';
 import '../../core/strength/session_tools.dart';
@@ -21,62 +23,16 @@ import '../../l10n/l10n.dart';
 import '../../platform/capability.dart';
 import '../../platform/platform_providers.dart';
 import '../../ui/format.dart';
-import '../../ui/rpe.dart';
 import '../../ui/widgets.dart';
 import 'active_workout_pill.dart';
 import 'exercise_block.dart';
 import 'exercise_note_sheet.dart';
-import 'exercise_widgets.dart';
+import 'exercise_picker.dart';
+import 'finish_sheet.dart';
+import 'gyms_pages.dart';
+import 'log_sheets.dart';
 import 'set_options.dart';
 import 'unit_sheets.dart';
-
-/// La sesión quedó abierta: ¿terminó con la última serie o recién ahora? Si quedó
-/// olvidada ([forgotten]), "ahora" no es una respuesta posible y se puede elegir la
-/// hora. Devuelve la hora de término (ms), o null si se cierra sin elegir.
-Future<int?> askEndTime(BuildContext context, {required int startedAt, required int? lastSet, required int now, bool forgotten = false}) async {
-  final c = context.colors;
-  final start = DateTime.fromMillisecondsSinceEpoch(startedAt);
-  // Sin series con hora (una sesión de una versión anterior), se propone una hora de entrenamiento.
-  final proposed = lastSet ?? startedAt + 3600000;
-  String took(int end) => formatDuration(((end - startedAt) / 60000).round());
-  final chosen = await showModalBottomSheet<int>(
-    context: context,
-    useRootNavigator: true,
-    useSafeArea: true,
-    builder: (sheet) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(l10n.common.whenDidYouFinish, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: c.fgStrong)),
-        const SizedBox(height: 4),
-        Text(
-          '${forgotten || lastSet == null ? l10n.strength.startedAt(relativeDay(toDateKey(start)), clockAt(startedAt)) : l10n.strength.lastSetAgo(formatDuration(((now - lastSet) / 60000).round()))} '
-          '${l10n.strength.durationMatters}',
-          style: TextStyle(fontSize: 13, color: c.muted, height: 1.35),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: () => Navigator.pop(sheet, proposed),
-          child: Text(lastSet == null ? l10n.strength.aboutAnHour : l10n.strength.atLastSet(clockAt(lastSet), took(lastSet))),
-        ),
-        const SizedBox(height: 8),
-        if (forgotten)
-          OutlinedButton(onPressed: () => Navigator.pop(sheet, _pickEnd), child: Text(l10n.strength.pickTime))
-        else
-          OutlinedButton(onPressed: () => Navigator.pop(sheet, now), child: Text(l10n.strength.atNow(clockAt(now), took(now)))),
-      ]),
-    ),
-  );
-  if (chosen != _pickEnd || !context.mounted) return chosen == _pickEnd ? null : chosen;
-  final at = DateTime.fromMillisecondsSinceEpoch(proposed);
-  final minutes = await pickTime(context, minutes: at.hour * 60 + at.minute, title: l10n.common.whenDidYouFinish);
-  if (minutes == null) return null;
-  // Una hora anterior a la de inicio es del día siguiente: la sesión pasó la medianoche.
-  final sameDay = DateTime(start.year, start.month, start.day, 0, minutes);
-  return (sameDay.isBefore(start) ? DateTime(start.year, start.month, start.day + 1, 0, minutes) : sameDay).millisecondsSinceEpoch;
-}
-
-/// Respuesta de [askEndTime] que pide elegir la hora (no es una hora posible).
-const _pickEnd = -1;
 
 /// Sesión en curso: marcar series, agregar ejercicios y terminar.
 class WorkoutPage extends ConsumerStatefulWidget {
@@ -122,31 +78,31 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   /// Avisa en el momento si la serie recién marcada es un récord del ejercicio.
   void _checkRecord(DraftExercise ex, DraftSet set, int index, List<Workout> history) {
-    if (set.type == SetType.warmup) return;
-    final kg = parseAmount(set.kg);
-    final reps = parseAmount(set.reps);
-    if (kg == null || reps == null) return;
-    final record = liveRecord(
-      kg: toKg(kg, ex.unit),
-      reps: reps,
+    final record = liveRecordFor(
+      ex.mode,
+      ex.read(set),
       history: exerciseHistory(history, ex.exerciseId),
       doneToday: [
         for (var k = 0; k < ex.sets.length; k++)
-          if (k != index && ex.sets[k].done && ex.sets[k].type != SetType.warmup)
-            StrengthSet(type: ex.sets[k].type, kg: switch (parseAmount(ex.sets[k].kg)) { final v? => toKg(v, ex.unit), null => null }, reps: parseAmount(ex.sets[k].reps)),
+          if (k != index && ex.sets[k].done) ex.read(ex.sets[k]),
       ],
     );
     if (record == null) return;
     HapticFeedback.heavyImpact();
     final name = ref.read(strengthDataProvider).value?.nameOf(ex.exerciseId) ?? l10n.strength.thisExercise;
-    showToast(
-      context,
-      record.kind == RecordKind.weight
-          ? l10n.strength.weightRecordToast(name, formatWeight(record.kg, ex.unit), formatWeight(record.previousKg, ex.unit))
-          : l10n.strength.e1rmRecordToast(name, formatWeight(round1(record.kg), ex.unit), formatWeight(round1(record.previousKg), ex.unit)),
-      icon: Icons.emoji_events,
-    );
+    final factor = ex.sum ? 2.0 : 1.0;
+    String text(double v) => switch (record.kind) {
+          RecordKind.weight || RecordKind.oneRepMax => formatWeight(round1(v) * factor, ex.unit),
+          RecordKind.assist => formatWeight(v, ex.unit),
+          RecordKind.reps => l10n.common.reps(plainNumber(v)),
+          RecordKind.time => secondsText(v),
+          RecordKind.distance => '${plainNumber(v)} m',
+          RecordKind.plates => l10n.gym.plateN(plainNumber(v)).toLowerCase(),
+        };
+    showToast(context, l10n.gym.recordToast(record.kind, name, text(record.kg), text(record.previousKg)), icon: Icons.emoji_events);
   }
+
+  Exercise? _exercise(String id) => ref.read(exercisesProvider).value?.byId[id];
 
   /// Cambia kg ↔ lb. Si ya hay pesos escritos, pregunta si convertirlos o mantenerlos.
   Future<void> _switchUnit(DraftExercise ex, WeightUnit to) async {
@@ -158,6 +114,93 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }
     HapticFeedback.selectionClick();
     _updateExercise(ex.key, (e) => switchUnit(e, to, convert: convert));
+    // La máquina queda con su unidad en el gimnasio de hoy (R22.15).
+    ref.read(gymActionsProvider).rememberUnit(ex.exerciseId, _exercise(ex.exerciseId), to).ignore();
+  }
+
+  /// Modo del ejercicio y mancuernas. La suma vale para todos los que usan dos.
+  Future<void> _logMode(DraftExercise ex, String name) async {
+    final choice = await chooseLogMode(
+      context,
+      exerciseId: ex.exerciseId,
+      name: name,
+      exercise: _exercise(ex.exerciseId),
+      current: LogChoice(ex.mode, pair: ex.pair, sum: ex.sum),
+    );
+    if (choice == null || !mounted) return;
+    final sum = choice.pair ? choice.sum : ref.read(exercisePrefsProvider).sumDumbbells;
+    _ctrl.update((w) => w.copyWith(exercises: [
+          for (final e in w.exercises)
+            if (e.key == ex.key) e.withMode(choice.mode).withPair(pair: choice.pair, sum: sum) else if (e.pair) e.withPair(pair: true, sum: sum) else e,
+        ]));
+    final actions = ref.read(gymActionsProvider);
+    await runGuarded(context, () async {
+      if (choice.mode != ex.mode || choice.pair != ex.pair) await actions.setMode(ex.exerciseId, choice.mode, pair: choice.pair == ex.pair ? null : choice.pair);
+      if (choice.pair && sum != ref.read(exercisePrefsProvider).sumDumbbells) await actions.setSumDumbbells(sum);
+    });
+  }
+
+  Future<void> _replace(ActiveWorkout active, int index, StrengthData data) async {
+    final ex = active.exercises[index];
+    final from = data.exercise(ex.exerciseId);
+    final others = {for (final e in active.exercises) e.exerciseId};
+    final to = from == null ? await pickExercise(context, selected: others.toList(), title: l10n.gym.replaceTitle) : await pickReplacement(context, ref, from, exclude: others);
+    if (to == null || !mounted) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final before = container.read(activeWorkoutProvider);
+    final at = before?.exercises.indexWhere((e) => e.key == ex.key) ?? -1;
+    if (before == null || at < 0) return;
+    final how = ref.read(setupForProvider)(to.id);
+    final done = before.exercises[at].sets.where((s) => s.done).length;
+    _ctrl.set(before.copyWith(exercises: replaceExercise(before.exercises, at, (pending) => newDraftExercise(to.id, data.workouts, how).withSets(pending).withRest(ex.restSec))));
+    HapticFeedback.selectionClick();
+    final name = data.nameOf(ex.exerciseId);
+    showUndo(context, done == 0 ? l10n.gym.replaced(name, to.name) : l10n.gym.replacedKeeping(name, to.name, done), () {
+      final now = container.read(activeWorkoutProvider);
+      if (now != null && now.startedAt == before.startedAt) container.read(activeWorkoutProvider.notifier).set(now.copyWith(exercises: before.exercises));
+    }, icon: Icons.swap_horiz);
+  }
+
+  Future<void> _reorder(ActiveWorkout active, StrengthData data) async {
+    final labels = groupLabels([for (final e in active.exercises) e.group]);
+    final keys = await reorderExercises(context, [
+      for (final (i, e) in active.exercises.indexed)
+        OrderItem(
+          key: e.key,
+          name: data.nameOf(e.exerciseId),
+          exercise: data.exercise(e.exerciseId),
+          detail: l10n.strength.setsOf(e.sets.where((s) => s.done).length, e.sets.length),
+          group: labels[i],
+        ),
+    ]);
+    if (keys == null) return;
+    _ctrl.update((w) {
+      final byKey = {for (final e in w.exercises) e.key: e};
+      return w.copyWith(exercises: tidyGroups([for (final k in keys) ?byKey.remove(k), ...byKey.values]));
+    });
+  }
+
+  Future<void> _addExercises(ActiveWorkout active, StrengthData data) async {
+    final chosen = await pickExercises(context, selected: [for (final e in active.exercises) e.exerciseId]);
+    if (chosen == null || chosen.isEmpty || !mounted) return;
+    final setup = ref.read(setupForProvider);
+    _ctrl.update((w) => w.copyWith(exercises: [...w.exercises, for (final e in chosen) newDraftExercise(e.id, data.workouts, setup(e.id))]));
+  }
+
+  /// Al cambiar de gimnasio, lo que aún no tiene pesos toma la unidad de ese lugar.
+  Future<void> _chooseGym() async {
+    final before = ref.read(gymsProvider).active?.id;
+    if (ref.read(gymsProvider).list.isEmpty) {
+      unawaited(context.push('/ajustes/gimnasios'));
+      return;
+    }
+    await chooseGym(context, ref);
+    if (!mounted || ref.read(gymsProvider).active?.id == before) return;
+    final setup = ref.read(setupForProvider);
+    _ctrl.update((w) => w.copyWith(exercises: [
+          for (final e in w.exercises)
+            if (e.sets.any((s) => s.kg.trim().isNotEmpty)) e else e.withUnit(setup(e.exerciseId).unit).withMode(setup(e.exerciseId, mode: e.mode == LogMode.plates ? null : e.mode).mode),
+        ]));
   }
 
   Future<void> _finish(ActiveWorkout active, StrengthData data) async {
@@ -165,35 +208,24 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       showToast(context, l10n.strength.markOneSet, error: true);
       return;
     }
-    final pending = pendingSets(active);
-    if (pending > 0 &&
-        !await confirm(context, l10n.strength.finishAnyway(pending),
-            accept: l10n.common.finish)) {
-      return;
-    }
-    // La hora de término es la de tocar Terminar, no la de responder el esfuerzo. Si la
-    // sesión quedó abierta, se propone la de la última serie.
-    var end = DateTime.now().millisecondsSinceEpoch;
-    if (!mounted) return;
-    final last = suggestedEnd(active, end);
-    final forgotten = isForgotten(active, end);
-    if (last != null || forgotten) {
-      final chosen = await askEndTime(context, startedAt: active.startedAt, lastSet: last, now: end, forgotten: forgotten);
-      if (chosen == null || !mounted) return;
-      end = chosen;
-    }
-    // ¿Algún peso parece anotado en la otra unidad (kg en una máquina en libras)?
-    final suspicions = suspectUnits(active, withUnitFixes(data.workouts, ref.read(unitIssuesProvider)));
-    if (suspicions.isNotEmpty) {
-      final fixes = await reviewUnits(context, suspicions, data.nameOf);
-      if (fixes == null || !mounted) return;
-      if (fixes.isNotEmpty) {
-        active = applyUnitFixes(active, fixes);
-        _ctrl.set(active);
-      }
-    }
-    if (!mounted) return;
-    final answer = await askSessionRpe(context, title: l10n.strength.howHardWorkout);
+    // La hora de término es la de tocar Terminar, no la de cerrar la hoja.
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final history = withUnitFixes(data.workouts, ref.read(unitIssuesProvider));
+    final bodyKg = ref.read(bodyKgProvider);
+    final routine = active.routineId == null ? null : data.routines.where((r) => r.id == active.routineId).firstOrNull;
+    ActiveWorkout closed(ActiveWorkout w, {required bool pending}) => pending ? markPendingSets(w, history, now: now, exerciseOf: data.exercise) : w;
+    final answer = await showFinishSheet(
+      context,
+      active: active,
+      now: now,
+      volume: activeVolume(active, bodyKg: bodyKg),
+      // ¿Algún peso parece anotado en la otra unidad (kg en una máquina en libras)?
+      suspicions: suspectUnits(active, history),
+      routine: routine,
+      done: ({required pending}) => finishWorkout(closed(active, pending: pending), now, data.nameOf).exercises,
+      nameOf: data.nameOf,
+      onNote: (v) => _ctrl.update((w) => w.copyWith(note: v)),
+    );
     if (answer == null || !mounted) return;
     setState(() => _saving = true);
     // Se leen antes de esperar: si la pantalla se cierra mientras se guarda, la
@@ -201,8 +233,18 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final ctrl = _ctrl;
     final actions = ref.read(strengthActionsProvider);
     try {
-      final id = await actions.saveWorkout(finishWorkout(active, end, data.nameOf, rpe: answer.rpe));
+      var w = active.copyWith(note: answer.note);
+      if (answer.fixes.isNotEmpty) w = applyUnitFixes(w, answer.fixes);
+      final done = finishWorkout(closed(w, pending: answer.markPending), now, data.nameOf, rpe: answer.rpe, bodyKg: bodyKg, end: answer.end);
+      final id = await actions.saveWorkout(done);
       ctrl.set(null);
+      // La sesión ya está a salvo: si la rutina no se puede guardar, se avisa y nada más.
+      try {
+        if (answer.updateRoutine && routine != null) await actions.saveRoutine(id: routine.id, name: routine.name, exercises: routineExercisesFrom(done, routine));
+        if (answer.saveAsRoutine) await actions.saveRoutine(name: done.name, exercises: routineExercisesFrom(done));
+      } on Object {
+        if (mounted) showToast(context, l10n.gym.savedButRoutine, error: true);
+      }
       if (!mounted) return;
       context.go('/fuerza/historial/$id?nuevo=1');
     } on Object catch (e) {
@@ -212,17 +254,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }
   }
 
-  void _discard() {
+  Future<void> _discard() async {
     // El aviso puede tocarse con esta pantalla ya cerrada: se usa el contenedor, no `ref`.
     final container = ProviderScope.containerOf(context, listen: false);
     final before = container.read(activeWorkoutProvider);
+    if (before == null || !await confirm(context, l10n.gym.discardAsk(doneSets(before)), accept: l10n.gym.discard, destructive: true) || !mounted) return;
     _ctrl.set(null);
-    if (before != null) {
-      showUndo(context, l10n.strength.workoutDiscarded, () {
-        // Solo si mientras tanto no se empezó otro.
-        if (container.read(activeWorkoutProvider) == null) container.read(activeWorkoutProvider.notifier).set(before);
-      });
-    }
+    showUndo(context, l10n.strength.workoutDiscarded, () {
+      // Solo si mientras tanto no se empezó otro.
+      if (container.read(activeWorkoutProvider) == null) container.read(activeWorkoutProvider.notifier).set(before);
+    });
     context.go('/fuerza');
   }
 
@@ -257,214 +298,311 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }
 
     return Scaffold(body: AsyncView(ref.watch(strengthDataProvider), builder: (data) {
-      final volume = activeVolume(active);
-      final done = doneSets(active);
+      final volume = activeVolume(active, bodyKg: ref.watch(bodyKgProvider));
       final rest = active.rest;
-      return Stack(children: [
-        Positioned.fill(child: _body(active, data, volume, done, resting: rest != null)),
-        if (rest != null)
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: 12 + MediaQuery.paddingOf(context).bottom,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: RestBar(
-                  key: ValueKey(rest.endsAt),
-                  rest: rest,
-                  onAdjust: (d) => _ctrl.update((w) => w.rest == null ? w : w.withRest(adjustRest(w.rest!, d, DateTime.now().millisecondsSinceEpoch))),
-                  onDone: () => _ctrl.update((w) => w.withRest(null)),
-                  onPause: () => _ctrl.update((w) {
-                    final r = w.rest;
-                    if (r == null) return w;
-                    final now = DateTime.now().millisecondsSinceEpoch;
-                    return w.withRest(r.paused ? r.resume(now) : r.pause(now));
-                  }),
+      final large = largeText(context);
+      final stats = _Stats(active: active, volume: volume);
+      return Column(children: [
+        _bar(active, data, large ? null : stats),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: Stack(children: [
+              Positioned.fill(child: _body(active, data, resting: rest != null, top: large ? [_nameField(), stats] : const [])),
+              if (rest != null)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12 + MediaQuery.paddingOf(context).bottom,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: RestBar(
+                        key: ValueKey(rest.endsAt),
+                        rest: rest,
+                        onAdjust: (d) => _ctrl.update((w) => w.rest == null ? w : w.withRest(adjustRest(w.rest!, d, DateTime.now().millisecondsSinceEpoch))),
+                        onDone: () => _ctrl.update((w) => w.withRest(null)),
+                        onPause: () => _ctrl.update((w) {
+                          final r = w.rest;
+                          if (r == null) return w;
+                          final now = DateTime.now().millisecondsSinceEpoch;
+                          return w.withRest(r.paused ? r.resume(now) : r.pause(now));
+                        }),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
+            ]),
           ),
+        ),
       ]);
     }));
   }
 
-  Widget _body(ActiveWorkout active, StrengthData data, double volume, int done, {required bool resting}) {
+  Widget _nameField() => TextField(
+        controller: _name,
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: context.colors.fgStrong),
+        decoration: const InputDecoration(filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, isDense: true),
+        onChanged: (v) => _ctrl.update((w) => w.copyWith(name: v)),
+      );
+
+  /// Barra fija: minimizar, nombre, opciones y «Terminar». «Descartar» va en el menú, lejos
+  /// del botón que se usa siempre (R22.3).
+  Widget _bar(ActiveWorkout active, StrengthData data, Widget? stats) {
     final c = context.colors;
-    // La última sesión de cada ejercicio, sin arrastrar registros en la unidad equivocada.
-    final history = withUnitFixes(data.workouts, ref.watch(unitIssuesProvider));
-    // Sin ícono: ese ancho lo aprovecha el nombre de la sesión.
-    final finish = FilledButton(onPressed: _saving ? null : () => _finish(active, data), child: Text(l10n.common.finish));
-    Widget stat(IconData icon, Widget text) => Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: c.primary), const SizedBox(width: 4), text]);
-    // Con el descanso a la vista, el final de la lista queda sobre la barra.
-    return PageBody(gap: 12, bottomPadding: resting ? 130 : 48, children: [
-      AppCard(
-        padding: const EdgeInsets.fromLTRB(4, 12, 12, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            IconButton(
-              tooltip: l10n.strength.minimize,
-              onPressed: () => context.canPop() ? context.pop() : context.go('/fuerza'),
-              icon: const Icon(Icons.keyboard_arrow_down),
-            ),
-            Expanded(
-              child: TextField(
-                controller: _name,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.fgStrong),
-                decoration: const InputDecoration(filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, isDense: true),
-                onChanged: (v) => _ctrl.update((w) => w.copyWith(name: v)),
-              ),
-            ),
-            IconButton(tooltip: l10n.strength.discardWorkout, onPressed: _discard, icon: Icon(Icons.delete_outline, color: c.danger)),
-            if (!largeText(context)) finish,
+    final gym = ref.watch(gymsProvider).active;
+    PopupMenuItem<VoidCallback> item(IconData icon, String text, VoidCallback onTap, {Color? color}) => PopupMenuItem(
+          value: onTap,
+          child: Row(children: [
+            Icon(icon, size: 20, color: color ?? c.muted),
+            const SizedBox(width: 12),
+            Expanded(child: Text(text, style: TextStyle(color: color))),
           ]),
-          if (largeText(context)) ...[const SizedBox(height: 4), finish],
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.only(left: 12),
-            child: Wrap(spacing: 16, runSpacing: 4, children: [
-            stat(Icons.timer_outlined, SessionClock(active, style: TextStyle(fontSize: 12, color: c.muted))),
-            Tooltip(
-              message: l10n.strength.volumeDoneHint,
-              child: stat(
-                Icons.scale_outlined,
-                Text(formatVolume(volume, ref.watch(weightUnitProvider)), style: TextStyle(fontSize: 12, color: c.muted, fontFeatures: tabular)),
-              ),
-            ),
-            stat(Icons.check, Text(l10n.strength.setsDone(done), style: TextStyle(fontSize: 12, color: c.muted))),
+        );
+    return Material(
+      color: c.canvas,
+      child: DecoratedBox(
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 12, 8),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                IconButton(
+                  tooltip: l10n.strength.minimize,
+                  onPressed: () => context.canPop() ? context.pop() : context.go('/fuerza'),
+                  icon: const Icon(Icons.keyboard_arrow_down),
+                ),
+                if (stats == null) const Spacer() else Expanded(child: _nameField()),
+                PopupMenuButton<VoidCallback>(
+                  tooltip: l10n.gym.sessionOptions,
+                  icon: Icon(Icons.more_vert, color: c.muted),
+                  onSelected: (run) => run(),
+                  itemBuilder: (_) => [
+                    if (active.exercises.length > 1) item(Icons.swap_vert, l10n.gym.reorder, () => _reorder(active, data)),
+                    item(Icons.location_on_outlined, gym == null ? l10n.gym.noGymChosen : l10n.gym.gymChosen(gym.name), _chooseGym),
+                    item(Icons.album_outlined, l10n.strength.plateCalculator, () => showPlateCalculator(context, unit: gym?.unit ?? ref.read(weightUnitProvider), gym: gym)),
+                    const PopupMenuDivider(),
+                    item(Icons.delete_outline, l10n.strength.discardWorkout, _discard, color: c.danger),
+                  ],
+                ),
+                const SizedBox(width: 4),
+                FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+                  onPressed: _saving ? null : () => _finish(active, data),
+                  child: Text(l10n.common.finish),
+                ),
+              ]),
+              ?stats,
             ]),
           ),
-        ]),
+        ),
       ),
+    );
+  }
+
+  Widget _body(ActiveWorkout active, StrengthData data, {required bool resting, List<Widget> top = const []}) {
+    // La última sesión de cada ejercicio, sin arrastrar registros en la unidad equivocada.
+    final history = withUnitFixes(data.workouts, ref.watch(unitIssuesProvider));
+    final labels = groupLabels([for (final e in active.exercises) e.group]);
+    final prefs = ref.watch(exercisePrefsProvider);
+    final gym = ref.watch(gymsProvider).active;
+    // Con el descanso a la vista, el final de la lista queda sobre la barra.
+    return PageBody(gap: 12, bottomPadding: resting ? 130 : 48, children: [
+      ...top,
       if (active.exercises.isEmpty)
         AppCard(
           child: EmptyState(icon: Icons.fitness_center, title: l10n.strength.addFirstExercise, message: l10n.strength.addFirstExerciseHint),
         ),
       for (var i = 0; i < active.exercises.length; i++)
-        () {
-          final ex = active.exercises[i];
-          final labels = groupLabels([for (final e in active.exercises) e.group]);
-          final prev = previousFor(ex, history, active.startedAt, earlier: earlierSetsOf(active, i));
-          final progress = progressionKg(ex, prev, step: progressionStepIn(data.exercise(ex.exerciseId), ex.unit));
-          final range = ex.sets.where((s) => s.type != SetType.warmup && s.targetRepsMax != null).firstOrNull;
-          return ExerciseBlock(
-            note: range == null ? null : l10n.strength.targetReps(repsRangeLabel(range.targetReps, range.targetRepsMax)),
-            highlight: progress == null
-                ? null
-                : l10n.strength.progressTip(formatWeight(progress, ex.unit), plainNumber(range?.targetReps)),
-            key: ValueKey(ex.key),
-            index: i,
-            total: active.exercises.length,
-            exercise: data.exercise(ex.exerciseId),
-            name: data.nameOf(ex.exerciseId),
-            previous: prev,
-            unit: ex.unit,
-            onUnitChange: (to) => _switchUnit(ex, to),
-            rows: [
-              for (var j = 0; j < ex.sets.length; j++)
-                () {
-                  final s = ex.sets[j];
-                  final hint = suggestion(s, prev[j], progressKg: progress);
-                  return SetRow(key: s.key, type: s.type, kg: s.kg, reps: s.reps, done: s.done, hintKg: hint.kg, hintReps: hint.reps);
-                }(),
-            ],
-            onChange: (j, p) => _updateExercise(ex.key, (e) => e.withSets([
-                  for (var k = 0; k < e.sets.length; k++) k == j ? e.sets[k].copyWith(type: p.type, kg: p.kg, reps: p.reps) : e.sets[k],
-                ])),
-            onRemoveSet: (j) => _removeWithUndo(
-                  l10n.strength.setRemoved,
-                  (w) => w.copyWith(exercises: [for (final e in w.exercises) e.key == ex.key ? e.withSets([...e.sets]..removeAt(j)) : e]),
-                ),
-            onAddSet: () => _updateExercise(ex.key, (e) => e.withSets(appendSet(e.sets))),
-            onAddDrop: (j) => _updateExercise(ex.key, (e) => e.withSets(insertDrop(e.sets, j, fromKg: suggestion(e.sets[j], prev[j], progressKg: progress).kg, unit: e.unit))),
-            restSec: ex.restSec,
-            onRestChange: (sec) => _updateExercise(ex.key, (e) => e.withRest(sec)),
-            onToggleDone: (j) {
-              final now = DateTime.now().millisecondsSinceEpoch;
-              // Al desmarcar la serie que lo empezó, el descanso se detiene.
-              final stopRest = restBelongsTo(active, ex.sets[j]);
-              final next = toggleDone(ex.sets[j], prev[j], progressKg: progress, unit: ex.unit, now: now);
-              if (next == null) {
-                showToast(context, l10n.strength.enterReps, error: true);
-                return;
-              }
-              if (next.done) HapticFeedback.lightImpact();
-              _updateExercise(ex.key, (e) => e.withSets([for (var k = 0; k < e.sets.length; k++) k == j ? next : e.sets[k]]));
-              if (stopRest) _ctrl.update((w) => w.withRest(null));
-              if (next.done) _checkRecord(ex, next, j, history);
-              // En una superserie el descanso va al terminar la vuelta.
-              final after = ref.read(activeWorkoutProvider)?.exercises ?? const <DraftExercise>[];
-              final at = after.indexWhere((e) => e.key == ex.key);
-              final rest = next.done && at >= 0 ? restAfterInWorkout(after, at, j) : null;
-              if (rest != null) unawaited(_startRest(rest));
-            },
-            userNote: ref.watch(exerciseNotesProvider).value?[ex.exerciseId],
-            onEditNote: () => editExerciseNote(context, ref, exerciseId: ex.exerciseId, name: data.nameOf(ex.exerciseId)),
-            onAddWarmup: () {
-              final work = workWeight(ex, prev, progressKg: progress);
-              if (work == null) {
-                showToast(context, l10n.strength.enterFirstWeight, error: true);
-                return;
-              }
-              final updated = withWarmups(ex, work, barbell: usesPlates(data.exercise(ex.exerciseId)?.equipment));
-              final added = updated.sets.where((s) => s.type == SetType.warmup && !s.done).length;
-              if (added == 0) {
-                showToast(context, l10n.strength.noWarmupNeeded(plainNumber(work), ex.unit.symbol));
-                return;
-              }
-              HapticFeedback.selectionClick();
-              _updateExercise(ex.key, (_) => updated);
-              showToast(context, l10n.strength.warmupAdded(added, plainNumber(work), ex.unit.symbol));
-            },
-            groupLabel: labels[i],
-            onJoinNext: () => _ctrl.update((w) => w.copyWith(exercises: joinWithNext(w.exercises, i))),
-            onLeaveGroup: () => _ctrl.update((w) => w.copyWith(exercises: leaveGroup(w.exercises, i))),
-            onMove: (d) => _ctrl.update((w) {
-              final list = [...w.exercises];
-              final item = list.removeAt(i);
-              list.insert(i + d, item);
-              return w.copyWith(exercises: list);
-            }),
-            onRemove: () => _removeWithUndo(
-                  l10n.strength.exerciseRemoved(data.nameOf(ex.exerciseId)),
-                  (w) => w.copyWith(exercises: w.exercises.where((e) => e.key != ex.key).toList()),
-                ),
-          );
-        }(),
+        KeyedSubtree(
+          key: ValueKey(active.exercises[i].key),
+          child: _block(active, i, data, history, label: labels[i], askReserve: prefs.askReserve, gym: gym),
+        ),
       OutlinedButton.icon(
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-        onPressed: () async {
-          final exercise = await pickExercise(context, selected: active.exercises.map((e) => e.exerciseId).toList());
-          if (exercise == null) return;
-          _ctrl.update((w) => w.copyWith(exercises: [
-                ...w.exercises,
-                DraftExercise(
-                  key: newKey(),
-                  exerciseId: exercise.id,
-                  sets: setsForNewExercise(exercise.id, data.workouts),
-                  restSec: restForNewExercise(exercise.id, data.workouts),
-                  unit: unitForExercise(exercise.id, data.workouts, fallback: ref.read(weightUnitProvider)),
-                ),
-              ]));
-        },
+        onPressed: () => _addExercises(active, data),
         icon: const Icon(Icons.add),
-        label: Text(l10n.strength.addExercise),
+        label: Text(l10n.gym.addExercises),
       ),
       // Al final de la lista, donde se llega tras la última serie.
-      if (active.exercises.isNotEmpty) ...[
-        const SizedBox(height: 4),
+      if (active.exercises.isNotEmpty)
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
           onPressed: _saving ? null : () => _finish(active, data),
           icon: const Icon(Icons.check),
           label: Text(l10n.strength.finishWorkout),
         ),
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: c.danger),
-          onPressed: _discard,
-          child: Text(l10n.strength.discardWorkout),
-        ),
-      ],
     ]);
+  }
+
+  Widget _block(ActiveWorkout active, int i, StrengthData data, List<Workout> history, {required String? label, required bool askReserve, required Gym? gym}) {
+    final ex = active.exercises[i];
+    final exercise = data.exercise(ex.exerciseId);
+    final name = data.nameOf(ex.exerciseId);
+    final prev = previousFor(ex, history, active.startedAt, earlier: earlierSetsOf(active, i));
+    final progress = progressionKg(ex, prev, step: progressionStepIn(exercise, ex.unit));
+    final range = ex.sets.where((s) => s.type != SetType.warmup && s.targetRepsMax != null).firstOrNull;
+    final factor = ex.sum ? 2.0 : 1.0;
+    String weight(double kg) => formatWeight(kg * factor, ex.unit);
+
+    // El ajuste de la serie que sigue, según cómo salió la anterior (R22.10).
+    SetAdvice? advice;
+    var adviceAt = -1;
+    for (var j = 1; j < ex.sets.length && advice == null; j++) {
+      advice = setAdvice(ex, j, prev, progressKg: progress, exercise: exercise);
+      adviceAt = j;
+    }
+    ({double? kg, double? reps}) hintOf(int j) {
+      final hint = suggestion(ex.sets[j], prev[j], progressKg: progress, mode: ex.mode);
+      return advice != null && j == adviceAt ? (kg: advice.kg, reps: hint.reps) : hint;
+    }
+
+    final asked = askReserve ? reserveQuestionAt(ex) : null;
+    final answered = ex.sets.lastIndexWhere((s) => s.done && s.reserve != null);
+
+    return ExerciseBlock(
+      note: range == null ? null : l10n.strength.targetReps(repsRangeLabel(range.targetReps, range.targetRepsMax)),
+      highlight: progress == null ? null : l10n.strength.progressTip(weight(progress), plainNumber(range?.targetReps)),
+      index: i,
+      total: active.exercises.length,
+      exercise: exercise,
+      name: name,
+      previous: [
+        for (final p in prev)
+          switch (p) {
+            final p? when p.first(ex.mode) != null || p.second(ex.mode) != null => PreviousSet(
+                formatStrengthSet(p, unit: ex.unit, mode: ex.mode, factor: factor),
+                kg: switch (p.first(ex.mode)) { final v? => ex.showFirst(v), null => '' },
+                reps: switch (p.second(ex.mode)) { final v? => ex.showSecond(v), null => '' },
+              ),
+            _ => null,
+          },
+      ],
+      unit: ex.unit,
+      onUnitChange: (to) => _switchUnit(ex, to),
+      mode: ex.mode,
+      pair: ex.pair,
+      sum: ex.sum,
+      onMode: () => _logMode(ex, name),
+      adviceAt: advice == null ? null : adviceAt,
+      advice: switch (advice) {
+        null => null,
+        SetAdvice(kind: AdviceKind.lower, :final kg, :final reps, :final goal) => l10n.gym.adviceLower(plainNumber(reps), plainNumber(goal), weight(kg)),
+        SetAdvice(kind: AdviceKind.raise, :final kg, :final reps, :final goal, :final reserve) =>
+          (reserve ?? 0) >= maxReserve || goal == null ? l10n.gym.adviceSpare(weight(kg)) : l10n.gym.adviceRaise(plainNumber(reps), plainNumber(goal), weight(kg)),
+        SetAdvice(:final kg) => l10n.gym.adviceFollow(weight(kg)),
+      },
+      reserveAt: asked ?? (answered < 0 ? null : answered),
+      onReserve: (j, v) => _updateExercise(ex.key, (e) => e.withSets([for (var k = 0; k < e.sets.length; k++) k == j ? e.sets[k].copyWith(reserve: v) : e.sets[k]])),
+      onStopReserve: () async {
+        if (await runGuarded(context, () => ref.read(gymActionsProvider).setAskReserve(false)) && mounted) showToast(context, l10n.gym.reserveStopped);
+      },
+      onPlates: () => showPlateCalculator(context, unit: ex.unit, initial: workWeight(ex, prev, progressKg: progress), gym: gym),
+      rows: [
+        for (var j = 0; j < ex.sets.length; j++)
+          () {
+            final s = ex.sets[j];
+            final hint = hintOf(j);
+            return SetRow(
+              key: s.key,
+              type: s.type,
+              kg: s.kg,
+              reps: s.reps,
+              done: s.done,
+              hintKg: hint.kg == null ? null : ex.showFirst(hint.kg!),
+              hintReps: hint.reps == null ? null : ex.showSecond(hint.reps!),
+              reserve: s.reserve,
+            );
+          }(),
+      ],
+      onChange: (j, p) => _updateExercise(ex.key, (e) => e.withSets([
+            for (var k = 0; k < e.sets.length; k++) k == j ? e.sets[k].copyWith(type: p.type, kg: p.kg, reps: p.reps) : e.sets[k],
+          ])),
+      onRemoveSet: (j) => _removeWithUndo(
+        l10n.strength.setRemoved,
+        (w) => w.copyWith(exercises: [for (final e in w.exercises) e.key == ex.key ? e.withSets([...e.sets]..removeAt(j)) : e]),
+      ),
+      onAddSet: () => _updateExercise(ex.key, (e) => e.withSets(appendSet(e.sets))),
+      onAddDrop: (j) => _updateExercise(ex.key, (e) => e.withSets(insertDrop(e.sets, j, fromKg: hintOf(j).kg, unit: e.unit, factor: factor))),
+      restSec: ex.restSec,
+      onRestChange: (sec) => _updateExercise(ex.key, (e) => e.withRest(sec)),
+      onToggleDone: (j) {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        // Con el cronómetro, el tiempo se escribe justo antes de marcar: se lee lo último.
+        final current = ref.read(activeWorkoutProvider)?.exercises.where((e) => e.key == ex.key).firstOrNull ?? ex;
+        final set = current.sets[j];
+        // Al desmarcar la serie que lo empezó, el descanso se detiene.
+        final stopRest = restBelongsTo(active, set);
+        final hint = hintOf(j);
+        final typed = advice != null && j == adviceAt && set.kg.trim().isEmpty && !set.done && hint.kg != null ? set.copyWith(kg: ex.showFirst(hint.kg!)) : set;
+        final next = toggleDone(typed, prev[j], progressKg: progress, now: now, exercise: current);
+        if (next == null) {
+          showToast(context, l10n.strength.enterReps, error: true);
+          return;
+        }
+        if (next.done) HapticFeedback.lightImpact();
+        _updateExercise(ex.key, (e) => e.withSets([for (var k = 0; k < e.sets.length; k++) k == j ? next : e.sets[k]]));
+        if (stopRest) _ctrl.update((w) => w.withRest(null));
+        if (next.done) _checkRecord(current, next, j, history);
+        // En una superserie el descanso va al terminar la vuelta.
+        final after = ref.read(activeWorkoutProvider)?.exercises ?? const <DraftExercise>[];
+        final at = after.indexWhere((e) => e.key == ex.key);
+        final rest = next.done && at >= 0 ? restAfterInWorkout(after, at, j) : null;
+        if (rest != null) unawaited(_startRest(rest));
+      },
+      userNote: ref.watch(exerciseNotesProvider).value?[ex.exerciseId],
+      onEditNote: () => editExerciseNote(context, ref, exerciseId: ex.exerciseId, name: name),
+      onAddWarmup: () {
+        final work = workWeight(ex, prev, progressKg: progress);
+        if (work == null) {
+          showToast(context, l10n.strength.enterFirstWeight, error: true);
+          return;
+        }
+        final updated = withWarmups(ex, work, barbell: usesPlates(exercise?.equipment));
+        final added = updated.sets.where((s) => s.type == SetType.warmup && !s.done).length;
+        if (added == 0) {
+          showToast(context, l10n.strength.noWarmupNeeded(plainNumber(work), ex.unit.symbol));
+          return;
+        }
+        HapticFeedback.selectionClick();
+        _updateExercise(ex.key, (_) => updated);
+        showToast(context, l10n.strength.warmupAdded(added, plainNumber(work), ex.unit.symbol));
+      },
+      groupLabel: label,
+      onJoinNext: () => _ctrl.update((w) => w.copyWith(exercises: joinWithNext(w.exercises, i))),
+      onLeaveGroup: () => _ctrl.update((w) => w.copyWith(exercises: leaveGroup(w.exercises, i))),
+      onReplace: () => _replace(active, i, data),
+      onReorder: () => _reorder(active, data),
+      onRemove: () => _removeWithUndo(
+        l10n.strength.exerciseRemoved(name),
+        (w) => w.copyWith(exercises: w.exercises.where((e) => e.key != ex.key).toList()),
+      ),
+    );
+  }
+}
+
+/// Cuánto va de la sesión: tiempo, volumen y series.
+class _Stats extends ConsumerWidget {
+  const _Stats({required this.active, required this.volume});
+
+  final ActiveWorkout active;
+  final double volume;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final style = TextStyle(fontSize: 12, color: c.muted, fontFeatures: tabular);
+    Widget stat(IconData icon, Widget text) => Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: c.primary), const SizedBox(width: 4), text]);
+    return Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Wrap(spacing: 16, runSpacing: 4, children: [
+        stat(Icons.timer_outlined, SessionClock(active, style: style)),
+        Tooltip(message: l10n.strength.volumeDoneHint, child: stat(Icons.scale_outlined, Text(formatVolume(volume, ref.watch(weightUnitProvider)), style: style))),
+        stat(Icons.check, Text(l10n.strength.setsDone(doneSets(active)), style: style)),
+      ]),
+    );
   }
 }

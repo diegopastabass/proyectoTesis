@@ -20,7 +20,6 @@ import '../../core/body/measurements.dart';
 import '../../core/body/progress.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/common/date.dart';
-import '../../core/common/units.dart';
 import '../../core/nutrition/models.dart';
 import '../../core/nutrition/goals.dart';
 import '../../core/strength/models.dart';
@@ -245,11 +244,12 @@ class FirestoreDiaryRepository implements DiaryRepository {
       });
 
   @override
-  Future<void> addEntries(String uid, String date, List<NewDiaryEntry> entries) async {
+  Future<List<String>> addEntries(String uid, String date, List<NewDiaryEntry> entries) async {
     final batch = _db.batch();
+    final docs = [for (final _ in entries) _entries(uid, date).doc()];
     // Las entradas de un mismo lote comparten createdAt; `position` conserva el orden de la lista.
     for (var i = 0; i < entries.length; i++) {
-      batch.set(_entries(uid, date).doc(), {...entries[i].toMap(), 'position': i, 'createdAt': FieldValue.serverTimestamp()});
+      batch.set(docs[i], {...entries[i].toMap(), 'position': i, 'createdAt': FieldValue.serverTimestamp()});
     }
     batch.set(
       _day(uid, date),
@@ -262,6 +262,35 @@ class FirestoreDiaryRepository implements DiaryRepository {
       },
       SetOptions(merge: true),
     );
+    await _sent(batch.commit());
+    return [for (final d in docs) d.id];
+  }
+
+  @override
+  Future<void> updateEntry(String uid, String date, DiaryEntry before, DiaryEntry after, {required String to}) async {
+    final batch = _db.batch();
+    final data = {
+      ...after.toMap(),
+      // Lo que dejó de tener se borra: si no, al combinar quedaría el valor de antes.
+      if (after.source == null) 'source': FieldValue.delete(),
+      if (after.activityId == null) 'activityId': FieldValue.delete(),
+      'createdAt': Timestamp.fromMillisecondsSinceEpoch(before.createdAt),
+    };
+    Map<String, dynamic> summary({required int entries, required double kcal}) => {
+          if (entries != 0) 'entries': FieldValue.increment(entries),
+          'kcal': FieldValue.increment(kcal),
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+    final merge = SetOptions(merge: true);
+    batch.set(_entries(uid, to).doc(before.id), data, merge);
+    if (to == date) {
+      batch.set(_day(uid, date), summary(entries: 0, kcal: after.macros.kcal - before.macros.kcal), merge);
+    } else {
+      batch
+        ..delete(_entries(uid, date).doc(before.id))
+        ..set(_day(uid, date), summary(entries: -1, kcal: -before.macros.kcal), merge)
+        ..set(_day(uid, to), {...summary(entries: 1, kcal: after.macros.kcal), if (loggedOnTime(to, todayKey())) 'onTime': true}, merge);
+    }
     await _sent(batch.commit());
   }
 
@@ -472,41 +501,23 @@ class FirestoreStrengthRepository implements StrengthRepository {
 
   CollectionReference<Map<String, dynamic>> _col(String uid, String name) => _db.collection('users').doc(uid).collection(name);
 
-  static List<WorkoutExercise> _workoutExercises(Object? data) => [
-        for (final e in data is List ? data : const [])
-          WorkoutExercise(
-            exerciseId: (e as Map)['exerciseId'] as String? ?? '',
-            name: e['name'] as String? ?? '',
-            sets: setsFrom(e['sets']),
-            restSec: restFrom(e['restSec']),
-            unit: WeightUnit.from(e['unit']),
-            group: e['group'] as String?,
-          ),
-      ];
+  static List<WorkoutExercise> _workoutExercises(Object? data) => [for (final e in data is List ? data : const []) WorkoutExercise.fromMap(e as Map)];
 
   @override
   Stream<List<Routine>> watchRoutines(String uid) => _col(uid, 'routines').snapshots().map((s) => [
         for (final d in s.docs)
-          Routine(
-            id: d.id,
-            name: d.data()['name'] as String? ?? '',
-            exercises: [
-              for (final e in d.data()['exercises'] as List? ?? const [])
-                RoutineExercise(
-                  exerciseId: (e as Map)['exerciseId'] as String? ?? '',
-                  sets: setsFrom(e['sets']),
-                  restSec: restFrom(e['restSec']),
-                  unit: WeightUnit.tryParse(e['unit']),
-                  group: e['group'] as String?,
-                ),
-            ],
-            updatedAt: d.data()['updatedAt'] is Timestamp ? (d.data()['updatedAt'] as Timestamp).millisecondsSinceEpoch : 0,
-          ),
+          Routine.fromMap(d.id, d.data(), updatedAt: d.data()['updatedAt'] is Timestamp ? (d.data()['updatedAt'] as Timestamp).millisecondsSinceEpoch : 0),
       ]..sort((a, b) => a.name.compareTo(b.name)));
 
   @override
-  Future<String> saveRoutine(String uid, {required String name, required List<RoutineExercise> exercises, String? id}) async {
-    final data = {'name': name, 'exercises': exercises.map((e) => e.toMap()).toList(), 'updatedAt': FieldValue.serverTimestamp()};
+  Future<String> saveRoutine(String uid, {required String name, required List<RoutineExercise> exercises, String? id, String? note, String? folder}) async {
+    final data = {
+      'name': name,
+      'exercises': exercises.map((e) => e.toMap()).toList(),
+      'note': ?note,
+      'folder': ?folder,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
     if (id != null) {
       await _sent(_col(uid, 'routines').doc(id).set(data, SetOptions(merge: true)));
       return id;
@@ -531,6 +542,7 @@ class FirestoreStrengthRepository implements StrengthRepository {
             finishedAt: _millis(d.data()['finishedAt']),
             exercises: _workoutExercises(d.data()['exercises']),
             rpe: (d.data()['rpe'] as num?)?.toInt(),
+            note: d.data()['note'] as String? ?? '',
           ),
       ]..sort((a, b) => b.startedAt.compareTo(a.startedAt)));
 
@@ -577,21 +589,31 @@ class FirestoreStrengthRepository implements StrengthRepository {
             name: d.data()['name'] as String? ?? '',
             equipment: d.data()['equipment'] as String?,
             primary: (d.data()['primary'] as List? ?? const []).cast<String>(),
+            secondary: (d.data()['secondary'] as List? ?? const []).cast<String>(),
             custom: true,
           ),
       ]);
 
   @override
-  Future<Exercise> createCustomExercise(String uid, {required String name, String? equipment, required List<String> primary}) async {
-    final ref = _col(uid, 'exercises').doc();
-    await _sent(ref.set({
-      'name': name,
-      'equipment': equipment,
-      'primary': primary,
-      'createdAt': FieldValue.serverTimestamp(),
-    }));
-    return Exercise(id: '$customExercisePrefix${ref.id}', name: name, equipment: equipment, primary: primary, custom: true);
+  Future<Exercise> createCustomExercise(String uid, {required String name, String? equipment, required List<String> primary, List<String> secondary = const []}) async {
+    final e = Exercise(id: '$customExercisePrefix${_col(uid, 'exercises').doc().id}', name: name, equipment: equipment, primary: primary, secondary: secondary, custom: true);
+    await saveCustomExercise(uid, e);
+    return e;
   }
+
+  DocumentReference<Map<String, dynamic>> _exerciseDoc(String uid, String id) => _col(uid, 'exercises').doc(id.replaceFirst(customExercisePrefix, ''));
+
+  @override
+  Future<void> saveCustomExercise(String uid, Exercise exercise) => _sent(_exerciseDoc(uid, exercise.id).set({
+        'name': exercise.name,
+        'equipment': exercise.equipment,
+        'primary': exercise.primary,
+        'secondary': exercise.secondary,
+        'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true)));
+
+  @override
+  Future<void> deleteCustomExercise(String uid, String id) => _sent(_exerciseDoc(uid, id).delete());
 }
 
 class FirestoreSettingsRepository implements SettingsRepository {

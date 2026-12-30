@@ -51,7 +51,13 @@ List<List<Object?>> workoutRows(List<Workout> workouts) {
           s.kg == null ? null : e.unit.symbol,
           s.kg,
           s.reps,
-          isEffective(s) ? setVolume(s) : 0.0,
+          isEffective(s) ? setVolume(s, e) : 0.0,
+          s.reserve,
+          s.seconds,
+          s.meters,
+          s.assistKg,
+          s.plates,
+          w.note.isEmpty ? null : w.note,
         ]);
       }
     }

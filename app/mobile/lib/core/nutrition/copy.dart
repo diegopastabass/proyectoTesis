@@ -9,10 +9,11 @@ import 'quantity.dart';
 /// catálogo actual: si el alimento se corrigió después, la copia queda bien.
 /// Si el alimento o la receta ya no existen, se usan los macros guardados.
 List<NewDiaryEntry> copyEntries(Iterable<DiaryEntry> source, {required Map<String, Food> foods, required Map<String, Recipe> recipes}) => [
-      for (final e in source) _copy(e, foods, recipes),
+      for (final e in source) refreshEntry(e, foods, recipes),
     ];
 
-NewDiaryEntry _copy(DiaryEntry e, Map<String, Food> foods, Map<String, Recipe> recipes) {
+/// El mismo registro con el nombre y los macros que el catálogo tiene ahora.
+NewDiaryEntry refreshEntry(NewDiaryEntry e, Map<String, Food> foods, Map<String, Recipe> recipes) {
   var name = e.name;
   var grams = e.grams;
   var servings = e.servings;

@@ -41,7 +41,7 @@ void main() {
       '/fuerza/ejercicios/Barbell_Bench_Press_-_Medium_Grip': 'Press de banca con barra',
       '/cardio': 'INICIAR',
       '/cardio/historial': 'Carrera de la mañana',
-      '/cardio/historial/demo-running-1': 'Parciales por kilómetro',
+      '/cardio/historial/demo-running-1': 'Parciales cada 1 km',
       '/cardio/historial/demo-trekking-6/exportar': 'Imagen para historias',
       '/ajustes': 'Integraciones del sistema',
       '/progreso/calendario': '12 días seguidos',
@@ -84,10 +84,11 @@ void main() {
     final container = await bootApp(tester, overrides: [todayProvider.overrideWith((ref) => ref.watch(day))]);
     // La app se abrió ayer y quedó abierta en el diario.
     await go(tester, container, '/diario');
-    expect(find.text('Sin registros este día'), findsNothing, reason: 'ayer tiene registros de ejemplo');
+    expect(find.byTooltip('Opciones de desayuno'), findsOneWidget, reason: 'ayer tiene registros de ejemplo');
     container.read(day.notifier).next();
     await settle(tester);
-    expect(find.text('Sin registros este día'), findsOneWidget);
+    expect(find.byTooltip('Opciones de desayuno'), findsNothing);
+    expect(find.byTooltip('Agregar a desayuno'), findsOneWidget);
   });
 
   testWidgets('la tarjeta de pasos abre el detalle: por hora, periodos, estadísticas y meta', (tester) async {

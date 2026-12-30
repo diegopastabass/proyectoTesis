@@ -142,23 +142,11 @@ List<HistoricUnitIssue> findHistoricUnitIssues(List<Workout> workouts) {
 /// de la máquina) y cambian los kg guardados. "100 kg" pasa a "100 lb" (45,4 kg).
 WorkoutExercise reinterpretUnit(WorkoutExercise e, WeightUnit to) {
   if (e.unit == to) return e;
-  return WorkoutExercise(
-    exerciseId: e.exerciseId,
-    name: e.name,
-    restSec: e.restSec,
-    unit: to,
-    group: e.group,
-    sets: [
-      for (final s in e.sets)
-        StrengthSet(
-          type: s.type,
-          // Se redondea lo anotado a 2 decimales para no arrastrar ruido de la conversión.
-          kg: s.kg == null ? null : toKg(round2(fromKg(s.kg!, e.unit)), to),
-          reps: s.reps,
-          repsMax: s.repsMax,
-        ),
-    ],
-  );
+  return e.withUnit(to, [
+    for (final s in e.sets)
+      // Se redondea lo anotado a 2 decimales para no arrastrar ruido de la conversión.
+      s.copyWith(kg: s.kg == null ? null : toKg(round2(fromKg(s.kg!, e.unit)), to)),
+  ]);
 }
 
 /// El historial leído con las correcciones pendientes aplicadas, sin guardarlas.

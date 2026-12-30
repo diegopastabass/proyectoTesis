@@ -70,7 +70,7 @@ FatigueView fatigueView({required List<Workout> workouts, required List<CardioAc
         LoadedSession(load: strengthSessionLoad(w), title: w.name, route: '/fuerza/historial/${w.id}', startedAt: w.startedAt),
     for (final a in activities)
       if (a.date.compareTo(from) >= 0 && a.date.compareTo(today) <= 0)
-        LoadedSession(load: cardioSessionLoad(a), title: a.title.isEmpty ? a.discipline.label : a.title, route: '/cardio/historial/${a.id}', startedAt: a.startedAt),
+        LoadedSession(load: cardioSessionLoad(a), title: a.title.isEmpty ? a.sportLabel : a.title, route: '/cardio/historial/${a.id}', startedAt: a.startedAt),
   ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
   return FatigueView(
     series: series,

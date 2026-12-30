@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/cardio_providers.dart';
+import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
@@ -31,51 +32,6 @@ Future<void> _ensureNotifications(BuildContext context, WidgetRef ref) async {
   if (status == CapabilityStatus.notDetermined) status = await requestNotifications(ref);
   if (context.mounted && status == CapabilityStatus.denied) {
     showToast(context, l10n.cardio.noticesOff, icon: Icons.notifications_off_outlined);
-  }
-}
-
-/// En el inicio de cardio: activar los recordatorios de comer y ver el plan.
-class FuelStartCard extends ConsumerWidget {
-  const FuelStartCard({super.key, required this.discipline});
-
-  final Discipline discipline;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final prefs = ref.watch(fuelPrefsProvider(discipline));
-    final s = ref.watch(fuelSuggestionProvider(discipline));
-    final ctrl = ref.read(fuelPrefsProvider(discipline).notifier);
-    final long = s.duration != PlannedDuration.under1h;
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-      onTap: () => showFuelPlanSheet(context, discipline: discipline),
-      child: Row(children: [
-        Icon(Icons.restaurant_outlined, color: prefs.enabled ? c.primary : c.faint),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l10n.cardio.fueling, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
-            Text(
-              prefs.enabled
-                  ? '${s.plan.summary} · ${s.duration.label}'
-                  : long
-                      ? l10n.cardio.fuelingPitch
-                      : l10n.cardio.fuelingSubtitle,
-              style: TextStyle(fontSize: 12, color: c.muted),
-            ),
-          ]),
-        ),
-        Switch.adaptive(
-          value: prefs.enabled,
-          onChanged: (on) async {
-            HapticFeedback.selectionClick();
-            ctrl.set(prefs.copyWith(enabled: on));
-            if (on) await _ensureNotifications(context, ref);
-          },
-        ),
-      ]),
-    );
   }
 }
 
@@ -129,7 +85,7 @@ class _FuelPlanEditorState extends ConsumerState<_FuelPlanEditor> {
   Future<void> _pickItem() async {
     final data = ref.read(nutritionDataProvider).value;
     if (data == null) return;
-    final result = await showFoodPicker(context, matcher: data.ctx.matcher, ctx: data.ctx, title: l10n.cardio.whatDoYouCarry, allowCreate: false);
+    final result = await showFoodPicker(context, ctx: data.ctx, title: l10n.cardio.whatDoYouCarry, allowCreate: false);
     if (result is! Picked || !mounted) return;
     final item = fuelItemFor(result.candidate.kind, result.candidate.id, data.ctx.foods, data.ctx.recipes);
     if (item == null) return;
@@ -239,6 +195,14 @@ class _FuelPlanEditorState extends ConsumerState<_FuelPlanEditor> {
             Navigator.pop(context);
           },
           child: Text(l10n.cardio.removeNotices, style: TextStyle(color: c.danger)),
+        ),
+      if (!widget.live && ref.watch(fuelPrefsProvider(widget.discipline)).enabled)
+        TextButton(
+          onPressed: () {
+            ref.read(fuelPrefsProvider(widget.discipline).notifier).set(ref.read(fuelPrefsProvider(widget.discipline)).copyWith(enabled: false));
+            Navigator.pop(context);
+          },
+          child: Text(l10n.route.noFuelNotices, style: TextStyle(color: c.danger)),
         ),
       Text(
         l10n.cardio.fuelingScience,
@@ -410,7 +374,7 @@ class FuelSaveCard extends StatelessWidget {
           onChanged: record.totalUnits > 0 ? onLogChanged : null,
           title: Text(l10n.cardio.addToDiary, style: TextStyle(fontSize: 14, color: c.fgStrong)),
           subtitle: Text(
-            bonusKcal != null && bonusKcal! > 0
+            bonusKcal != null && bonusKcal! > 0 && shown.kcal
                 ? l10n.cardio.addToDiaryBonus(bonusKcal)
                 : l10n.cardio.addToDiaryHint,
             style: TextStyle(fontSize: 12, color: c.muted),

@@ -16,7 +16,7 @@ import '../../platform/platform_providers.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 import 'cardio_widgets.dart';
-import 'fueling_widgets.dart';
+import 'outing_options.dart';
 
 /// Inicio de cardio: elegir disciplina y un botón grande para empezar a grabar.
 /// Mientras está abierta, el GPS ya busca señal para que "Iniciar" sea inmediato.
@@ -44,10 +44,13 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
     setState(() => _starting = true);
     HapticFeedback.mediumImpact();
     final fuel = ref.read(fuelPrefsProvider(_discipline)).enabled ? ref.read(fuelSuggestionProvider(_discipline)).plan : null;
-    final status = await ref.read(recordingProvider.notifier).start(_discipline, fuel: fuel);
+    final plan = ref.read(nextPlanProvider(_discipline));
+    final status = await ref.read(recordingProvider.notifier).start(_discipline, fuel: fuel, plan: plan);
     if (!mounted) return;
     setState(() => _starting = false);
     if (status.usable) {
+      // La meta vale para esta salida; la próxima parte sin meta.
+      ref.read(nextPlanProvider(_discipline).notifier).set(null);
       context.push('/cardio/grabar');
     } else {
       showToast(context, l10n.cardio.noLocation, error: true);
@@ -76,7 +79,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
 
     return PageBody(
       children: [
-        RouteMap(segments: const [], current: fix == null ? null : LatLng(fix.latitude, fix.longitude), follow: true, height: 220),
+        RouteMap(segments: const [], current: fix == null ? null : LatLng(fix.latitude, fix.longitude), follow: true, height: 176),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -91,7 +94,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
         Center(
           child: DisciplinePicker(value: recording?.recording.discipline ?? _discipline, onChanged: recording == null ? _pick : (_) {}),
         ),
-        if (recording == null) FuelStartCard(discipline: _discipline),
+        if (recording == null) OutingOptions(discipline: _discipline),
         Center(
           child: Semantics(
             container: true,
@@ -135,10 +138,12 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
             ),
           ),
         ),
+        Center(
+          child: TextButton.icon(onPressed: () => context.push('/cardio/manual'), icon: const Icon(Icons.edit_note), label: Text(l10n.route.byHand)),
+        ),
         if (ref.watch(previewEnabledProvider))
           ButtonRow(children: [
             for (final (icon, label, route) in [
-              (Icons.edit_note, l10n.cardio.byHand, '/cardio/manual'),
               (Icons.watch_outlined, l10n.cardio.fromWatch, '/cardio/reloj'),
               (Icons.upload_file, l10n.cardio.file, '/cardio/archivo'),
             ])
@@ -181,7 +186,8 @@ class ActivityTile extends StatelessWidget {
             width: 64,
             height: 64,
             decoration: BoxDecoration(color: c.bgHard, borderRadius: BorderRadius.circular(12)),
-            child: CustomPaint(painter: RoutePainter([route], strokeWidth: 2.5)),
+            // Sin ruta (anotada a mano), el ícono de su deporte.
+            child: route.isEmpty ? Icon(activityIcon(a), size: 28, color: c.muted) : CustomPaint(painter: RoutePainter([route], strokeWidth: 2.5)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -190,7 +196,7 @@ class ActivityTile extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(disciplineIcon(a.discipline), size: 15, color: c.primary),
+                    Icon(activityIcon(a), size: 15, color: c.primary),
                     const SizedBox(width: 4),
                     Expanded(
                       child: ShortText(

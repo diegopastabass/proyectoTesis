@@ -11,7 +11,7 @@ import '../../core/suggestions/today.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 import '../cardio/cardio_widgets.dart';
-import '../strength/strength_home_page.dart';
+import '../strength/start_workout.dart';
 import 'today_page.dart';
 
 /// El cuestionario está sin responder y su recordatorio sigue a la vista en «Hoy».
@@ -27,7 +27,7 @@ void openSuggestion(BuildContext context, WidgetRef ref, TodaySuggestion s) {
       context.push('/carga/alerta/${s.alert!.id}');
     case TodayKind.strength:
       final routine = ref.read(routinesProvider).value?.where((r) => r.id == s.routineId).firstOrNull;
-      if (routine != null) startWorkout(context, ref, routine);
+      if (routine != null) openRoutine(context, ref, routine);
     case TodayKind.cardio:
       if (s.discipline case final d?) ref.read(localStoreProvider).setCardioDiscipline(d.name);
       context.go('/cardio', extra: newRequest());
@@ -53,7 +53,8 @@ String? suggestionAction(TodaySuggestion s) {
   final t = l10n.today;
   return switch (s.kind) {
     TodayKind.alert => t.seeWhy,
-    TodayKind.strength || TodayKind.free => t.start,
+    TodayKind.strength => t.seeAndStart,
+    TodayKind.free => t.start,
     TodayKind.cardio => t.goToCardio,
     TodayKind.done => s.workoutId == null ? null : t.seeSession,
     TodayKind.questionnaire => t.answer,

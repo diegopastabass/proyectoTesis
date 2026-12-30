@@ -23,21 +23,36 @@ class HttpLookupRepository implements LookupRepository {
 
   @override
   Future<OffDraft?> lookupBarcode(String code) async {
-    final uri = Uri.parse('https://world.openfoodfacts.org/api/v2/product/${Uri.encodeComponent(code)}.json?fields=$_fields');
+    final data = await _off(Uri.https(_offHost, '/api/v2/product/$code.json', {'fields': _fields}));
+    final product = data['product'];
+    if (data['status'] != 1 || product is! Map<String, dynamic>) return null;
+    return mapOffProduct(code, product);
+  }
+
+  @override
+  Future<List<OffDraft>> searchProducts(String query) async => mapOffSearch(await _off(Uri.https(_offHost, '/cgi/search.pl', {
+        'search_terms': query,
+        'search_simple': '1',
+        'action': 'process',
+        'json': '1',
+        'page_size': '15',
+        'fields': _fields,
+      })));
+
+  static const _offHost = 'world.openfoodfacts.org';
+
+  Future<Map<String, dynamic>> _off(Uri uri) async {
     http.Response res;
     try {
       res = await _client.get(uri, headers: {'User-Agent': _userAgent}).timeout(_timeout);
     } on Exception {
       throw LookupException(l10n.common.offUnreachable);
     }
-    // Bajo carga o al superar el límite (~15 lecturas por minuto), la API responde HTML.
+    // Bajo carga o al superar el límite (15 lecturas o 10 búsquedas por minuto), responde HTML.
     if (!(res.headers['content-type'] ?? '').contains('json')) {
       throw LookupException(l10n.common.offBusy);
     }
-    final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-    final product = data['product'];
-    if (data['status'] != 1 || product is! Map<String, dynamic>) return null;
-    return mapOffProduct(code, product);
+    return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
   }
 
   @override

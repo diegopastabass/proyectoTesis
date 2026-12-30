@@ -15,7 +15,7 @@ class PlanTexts {
         CardioIntensity.long => '${_sport(d)} largo',
         CardioIntensity.easy => d == Discipline.trekking ? 'Caminata o trekking suave' : '${_sport(d)} suave',
       };
-  static String _sport(Discipline d) => switch (d) { Discipline.running => 'Running', Discipline.cycling => 'Ciclismo', Discipline.trekking => 'Trekking' };
+  static String _sport(Discipline d) => switch (d) { Discipline.running => 'Running', Discipline.cycling => 'Ciclismo', Discipline.trekking => 'Trekking', Discipline.other => 'Cardio' };
 
   String get withLegs => 'con pierna';
   String get noHeavyLegs => 'sin pierna pesada';
@@ -104,11 +104,11 @@ class PlanTextsEn implements PlanTexts {
   // --- Sesiones ---
   @override
   String cardioTitle(Discipline d, CardioIntensity i) => switch (i) {
-        CardioIntensity.intervals => switch (d) { Discipline.running => 'Running intervals', Discipline.cycling => 'Cycling intervals', Discipline.trekking => 'Hiking intervals' },
+        CardioIntensity.intervals => switch (d) { Discipline.running => 'Running intervals', Discipline.cycling => 'Cycling intervals', Discipline.trekking => 'Hiking intervals', Discipline.other => 'Cardio intervals' },
         CardioIntensity.long => 'Long ${_outing(d)}',
         CardioIntensity.easy => d == Discipline.trekking ? 'Walk or easy hike' : 'Easy ${_outing(d)}',
       };
-  static String _outing(Discipline d) => switch (d) { Discipline.running => 'run', Discipline.cycling => 'ride', Discipline.trekking => 'hike' };
+  static String _outing(Discipline d) => switch (d) { Discipline.running => 'run', Discipline.cycling => 'ride', Discipline.trekking => 'hike', Discipline.other => 'cardio' };
 
   @override
   String get withLegs => 'with legs';

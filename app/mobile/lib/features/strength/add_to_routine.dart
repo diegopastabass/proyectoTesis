@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
+import '../../app/strength_providers.dart';
 import '../../app/theme.dart';
+import '../../core/strength/log_mode.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/session.dart';
 import '../../core/strength/stats.dart';
@@ -50,11 +52,13 @@ Future<void> addToRoutine(BuildContext context, WidgetRef ref, Exercise exercise
   if (chosen == null || !context.mounted) return;
 
   final last = lastSetsFor(data.workouts, exercise.id);
+  final how = ref.read(setupForProvider)(exercise.id);
   final added = RoutineExercise(
     exerciseId: exercise.id,
     sets: last != null && last.isNotEmpty ? last : [for (var i = 0; i < 3; i++) const StrengthSet()],
     restSec: restForNewExercise(exercise.id, data.workouts),
-    unit: unitForExercise(exercise.id, data.workouts, fallback: ref.read(weightUnitProvider)),
+    unit: how.unit,
+    mode: how.mode == defaultLogMode(exercise) ? null : how.mode,
   );
   final actions = ref.read(strengthActionsProvider);
   if (chosen.isEmpty) {

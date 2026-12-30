@@ -35,7 +35,7 @@ class BodyTexts {
   String sinceStart(String change) => '$change cm desde el inicio  ';
   String get loggedMeasurements => 'Medidas registradas';
   String get seeRecords => 'Ver registros';
-  String get measureHowTo => 'Medidas de hoy en centímetros. Llena solo las que quieras seguir; mide siempre en el mismo punto y a la misma hora.';
+  String get measureHowTo => 'En centímetros. Llena solo las que quieras seguir, y mide siempre en el mismo punto y a la misma hora.';
   String measureRange(int min, int max) => 'Escribe al menos una medida entre $min y $max cm.';
   String get noRecords => 'Sin registros.';
   String deleteMeasurements(String date) => 'Eliminar las medidas del $date';
@@ -189,7 +189,7 @@ class BodyTextsEn implements BodyTexts {
   @override
   String get seeRecords => 'See records';
   @override
-  String get measureHowTo => "Today's measurements in centimeters. Fill in only the ones you want to follow; always measure at the same spot and at the same time of day.";
+  String get measureHowTo => "In centimeters. Fill in only the ones you want to follow, and always measure at the same spot and time of day.";
   @override
   String measureRange(int min, int max) => 'Enter at least one measurement between $min and $max cm.';
   @override

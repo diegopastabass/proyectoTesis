@@ -7,14 +7,15 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/fueling.dart';
-import '../../core/cardio/track.dart' as tr show Split;
-import '../../core/common/numbers.dart';
 import '../../core/training/load.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/rpe.dart';
 import '../../ui/widgets.dart';
 import 'cardio_widgets.dart';
+import 'gear_page.dart';
+import 'route_charts.dart';
+import 'route_photos.dart';
 
 /// Detalle de una actividad: mapa, métricas de su disciplina, parciales y perfil de altura.
 class ActivityDetailPage extends ConsumerWidget {
@@ -93,7 +94,7 @@ class ActivityDetailPage extends ConsumerWidget {
         if (a == null) return LoadingView(text: l10n.cardio.activityNotFound);
         final track = ref.watch(cardioTrackProvider(id)).value;
         final kg = ref.watch(weightsProvider).value?.lastOrNull?.kg;
-        final splits = track == null ? const <tr.Split>[] : splitsOf(track);
+        final hasRoute = !a.manual && track != null && track.points.length > 1;
         final profile = track == null ? const <(double, double)>[] : elevationProfile(track);
         final start = DateTime.fromMillisecondsSinceEpoch(a.startedAt);
         final load = cardioSessionLoad(a);
@@ -106,12 +107,16 @@ class ActivityDetailPage extends ConsumerWidget {
               subtitle: '${capitalize(weekdayDateYear(a.date))} · ${start.hour}:${start.minute.toString().padLeft(2, '0')}',
               onBack: () => context.canPop() ? context.pop() : context.go('/cardio/historial'),
               actions: [
-                IconButton(tooltip: l10n.cardio.shareImage, onPressed: () => context.push('/cardio/historial/$id/exportar'), icon: const Icon(Icons.ios_share)),
+                if (!a.manual) IconButton(tooltip: l10n.cardio.shareImage, onPressed: () => context.push('/cardio/historial/$id/exportar'), icon: const Icon(Icons.ios_share)),
                 PopupMenuButton<String>(
                   tooltip: l10n.cardio.options,
-                  onSelected: (v) => v == 'edit' ? _edit(context, ref, a) : _delete(context, ref, a),
+                  onSelected: (v) => switch (v) {
+                    'edit' when a.manual => context.push('/cardio/manual?id=${a.id}'),
+                    'edit' => _edit(context, ref, a),
+                    _ => _delete(context, ref, a),
+                  },
                   itemBuilder: (_) => [
-                    PopupMenuItem(value: 'edit', child: Text(l10n.cardio.editTitleAndDescription)),
+                    PopupMenuItem(value: 'edit', child: Text(a.manual ? l10n.route.editByHand : l10n.cardio.editTitleAndDescription)),
                     PopupMenuItem(
                       value: 'delete',
                       child: Text(l10n.common.delete, style: TextStyle(color: c.danger)),
@@ -120,21 +125,22 @@ class ActivityDetailPage extends ConsumerWidget {
                 ),
               ],
             ),
-            Center(
-              child: DisciplinePicker(
-                value: a.discipline,
-                onChanged: (d) => _changeDiscipline(context, a, d),
+            if (a.manual)
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(activityIcon(a), size: 20, color: c.primary),
+                const SizedBox(width: 8),
+                Flexible(child: Text('${a.sportLabel} · ${l10n.route.manual}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fg))),
+              ])
+            else
+              Center(
+                child: DisciplinePicker(
+                  value: a.discipline,
+                  onChanged: (d) => _changeDiscipline(context, a, d),
+                ),
               ),
-            ),
             if (a.description.isNotEmpty) Text(a.description, style: TextStyle(fontSize: 14, color: c.fg, height: 1.4)),
-            RouteMap(
-              segments: track == null
-                  ? const []
-                  : [
-                      for (final s in track.segments) [for (final p in s) p.latLng],
-                    ],
-            ),
-            MetricGrid(activityMetrics(a.discipline, a.stats, kcal: estimateKcal(a.discipline, a.stats, kg))),
+            if (hasRoute) RouteMapCard(activity: a, track: track) else if (!a.manual) const RouteMap(segments: []),
+            MetricGrid(activityMetrics(a.discipline, a.stats, kcal: activityKcal(a, kg), manual: a.manual)),
             if (kg == null) Text(l10n.cardio.weightForCalories, style: TextStyle(fontSize: 11, color: c.faint)),
             TileGrid(children: [
               StatTile(
@@ -157,6 +163,9 @@ class ActivityDetailPage extends ConsumerWidget {
                 tooltip: l10n.cardio.loadHint,
               ),
             ]),
+            if (a.efforts?.isNotEmpty ?? false) EffortsCard(activity: a),
+            if (hasRoute) RoutePhotosCard(activity: a, track: track),
+            if (GearTile.applies(ref, a)) GearTile(activity: a),
             if (a.fueling case final f?)
               CardList(
                 header: CardHeader(l10n.cardio.fueling, icon: Icons.restaurant, trailing: Text(f.plan.summary, style: TextStyle(fontSize: 11, color: c.faint))),
@@ -191,46 +200,14 @@ class ActivityDetailPage extends ConsumerWidget {
                 header: CardHeader(l10n.cardio.elevationProfile, icon: Icons.terrain),
                 children: [Padding(padding: const EdgeInsets.all(12), child: ElevationChart(profile))],
               ),
-            if (splits.isNotEmpty)
-              CardList(
-                header: CardHeader(
-                  l10n.cardio.splits,
-                  icon: Icons.flag_outlined,
-                  trailing: Text(a.discipline == Discipline.cycling ? 'km/h' : l10n.cardio.paceShort, style: TextStyle(fontSize: 11, color: c.faint)),
-                ),
-                children: [
-                  for (final s in splits)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 56,
-                            child: Text(
-                              s.distanceM < 1000 ? formatNumber(s.distanceM / 1000, maxFractionDigits: 2) : '${s.index}',
-                              style: TextStyle(fontSize: 13, color: c.muted, fontFeatures: tabular),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              a.discipline == Discipline.cycling ? formatSpeed(s.movingS > 0 ? s.distanceM / s.movingS : 0) : formatPace(s.paceSPerKm),
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: tabular),
-                            ),
-                          ),
-                          Text(
-                            '${s.gainM >= 0.5 ? '+' : ''}${formatNumber(jsRound(s.gainM))} m',
-                            style: TextStyle(fontSize: 12, color: c.muted, fontFeatures: tabular),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
+            if (a.laps.length > 1) LapsCard(activity: a),
+            if (hasRoute && a.stats.distanceM >= 100) SplitsCard(discipline: a.discipline, track: track, distanceM: a.stats.distanceM),
+            if (!a.manual)
+              FilledButton.icon(
+                onPressed: () => context.push('/cardio/historial/$id/exportar'),
+                icon: const Icon(Icons.ios_share),
+                label: Text(l10n.cardio.shareStory),
               ),
-            FilledButton.icon(
-              onPressed: () => context.push('/cardio/historial/$id/exportar'),
-              icon: const Icon(Icons.ios_share),
-              label: Text(l10n.cardio.shareStory),
-            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

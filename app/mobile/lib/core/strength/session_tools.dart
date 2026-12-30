@@ -6,9 +6,11 @@ import 'dart:math' as math;
 
 import '../common/numbers.dart';
 import '../common/units.dart';
+import 'log_mode.dart';
 import 'models.dart';
 import 'session.dart';
 import 'stats.dart';
+import 'weights.dart';
 
 // ---------------------------------------------------------------------------
 // Superseries
@@ -103,19 +105,21 @@ DraftExercise withWarmups(DraftExercise e, double work, {bool barbell = false}) 
   if (warm.isEmpty) return e;
   final keep = e.sets.where((s) => s.type != SetType.warmup || s.done).toList();
   return e.withSets([
-    for (final w in warm) DraftSet(key: newKey(), type: SetType.warmup, kg: plainNumber(w.weight), reps: '${w.reps}'),
+    // Las mancuernas de calentamiento se arman de a una; se escribe como la persona las anota.
+    for (final w in warm) DraftSet(key: newKey(), type: SetType.warmup, kg: plainNumber(w.weight * (e.sum ? 2 : 1)), reps: '${w.reps}'),
     ...keep,
   ]);
 }
 
-/// Peso de trabajo del ejercicio en su unidad: el de la primera serie efectiva
-/// escrita o, si no hay, la sugerencia de esa serie (en kg, ver [suggestion]).
+/// Peso de trabajo del ejercicio en su unidad (el de una mancuerna): el de la primera serie
+/// efectiva escrita o, si no hay, la sugerencia de esa serie (en kg, ver [suggestion]).
 double? workWeight(DraftExercise e, List<StrengthSet?> previous, {double? progressKg}) {
+  if (e.mode != LogMode.weight) return null;
   for (var i = 0; i < e.sets.length; i++) {
     final s = e.sets[i];
     if (s.type == SetType.warmup || s.type == SetType.drop) continue;
     final typed = parseAmount(s.kg);
-    if (typed != null && typed > 0) return typed;
+    if (typed != null && typed > 0) return typed / (e.sum ? 2 : 1);
     final hint = suggestion(s, i < previous.length ? previous[i] : null, progressKg: progressKg).kg;
     if (hint != null && hint > 0) return displayWeight(hint, e.unit);
   }
@@ -126,14 +130,27 @@ double? workWeight(DraftExercise e, List<StrengthSet?> previous, {double? progre
 // Récords en vivo
 // ---------------------------------------------------------------------------
 
-enum RecordKind { weight, oneRepMax }
+enum RecordKind {
+  /// Peso, lastre o placa, según cómo se anota.
+  weight,
+  oneRepMax,
+
+  /// Más repeticiones con el peso del cuerpo.
+  reps,
+
+  /// Menos ayuda.
+  assist,
+  time,
+  distance,
+  plates,
+}
 
 class LiveRecord {
   const LiveRecord(this.kind, this.kg, this.previousKg);
 
   final RecordKind kind;
 
-  /// Nuevo mejor valor y el anterior, en kg (peso de la serie o 1RM estimado).
+  /// Nuevo mejor valor y el anterior: kilos, o lo que mida el modo (segundos, metros…).
   final double kg;
   final double previousKg;
 }
@@ -158,3 +175,163 @@ LiveRecord? liveRecord({required double kg, required double reps, required List<
   if (best1rm > 0 && e1rm > best1rm + 0.5) return LiveRecord(RecordKind.oneRepMax, e1rm, best1rm);
   return null;
 }
+
+/// Lo mismo para cualquier modo: en una plancha manda el tiempo; en una máquina sin unidad,
+/// la placa; con el peso del cuerpo, el lastre y, sin lastre, las repeticiones.
+LiveRecord? liveRecordFor(LogMode mode, StrengthSet set, {required List<ExerciseSession> history, required List<StrengthSet> doneToday}) {
+  if (!isEffective(set) || set.isEmpty) return null;
+  final same = [for (final h in history) if (h.mode == mode) h];
+  if (mode == LogMode.weight) return liveRecord(kg: set.kg ?? 0, reps: set.reps ?? 0, history: history, doneToday: doneToday);
+  final today = doneToday.where(isEffective);
+  LiveRecord? higher(RecordKind kind, double value, double Function(ExerciseSession h) before, double? Function(StrengthSet s) now, {double margin = 0}) {
+    final past = same.fold(0.0, (m, h) => math.max(m, before(h)));
+    if (past <= 0) return null;
+    final best = today.fold(past, (m, s) => math.max(m, now(s) ?? 0));
+    return value > best + margin ? LiveRecord(kind, value, best) : null;
+  }
+
+  return switch (mode) {
+    LogMode.weight => null,
+    LogMode.bodyweight => (set.kg ?? 0) > 0
+        ? higher(RecordKind.weight, set.kg!, (h) => h.maxKg, (s) => s.kg, margin: 0.5)
+        // Con lastre se hacen menos: solo se comparan las sesiones hechas sin él.
+        : (same.any((h) => h.maxKg > 0) ? null : higher(RecordKind.reps, set.reps ?? 0, (h) => h.maxReps, (s) => s.reps)),
+    LogMode.assisted => () {
+        final past = [for (final h in same) ?h.assistKg, for (final s in today) ?s.assistKg];
+        final help = set.assistKg;
+        if (help == null || past.isEmpty) return null;
+        final best = past.reduce(math.min);
+        return help < best - 0.5 ? LiveRecord(RecordKind.assist, help, best) : null;
+      }(),
+    LogMode.time => higher(RecordKind.time, set.seconds ?? 0, (h) => h.seconds, (s) => s.seconds),
+    LogMode.distance => higher(RecordKind.distance, set.meters ?? 0, (h) => h.meters, (s) => s.meters),
+    LogMode.plates => higher(RecordKind.plates, set.plates ?? 0, (h) => h.plates, (s) => s.plates),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// La serie que sigue (R22.10)
+// ---------------------------------------------------------------------------
+
+enum AdviceKind {
+  /// Faltaron dos repeticiones o más: conviene bajar.
+  lower,
+
+  /// Sobraron: conviene subir.
+  raise,
+
+  /// Se cambió el peso a mano: la que sigue parte de ahí.
+  follow,
+}
+
+/// Peso que conviene probar en la serie que sigue y por qué.
+class SetAdvice {
+  const SetAdvice({required this.kind, required this.kg, required this.reps, this.goal, this.reserve});
+
+  final AdviceKind kind;
+
+  /// En kilos (los de una mancuerna).
+  final double kg;
+
+  /// Lo que se hizo en la serie anterior y lo que se buscaba (mínimo o tope del rango).
+  final double reps;
+  final double? goal;
+  final int? reserve;
+}
+
+/// Ajuste del peso de la serie `index`, todavía sin hacer, según cómo salió la anterior.
+///
+/// - Con dos repeticiones o más bajo el mínimo, el peso que permite llegar a ese mínimo
+///   con el mismo esfuerzo (la fórmula de Epley al revés), hacia abajo al disco más cercano.
+/// - Con dos o más sobre el tope, o con cuatro o más en reserva, un salto más.
+/// - Si cambió el peso a mano y las dos series iban con el mismo, sigue con el nuevo.
+///
+/// null si no hay nada que ajustar o si la persona ya escribió el peso.
+SetAdvice? setAdvice(DraftExercise e, int index, List<StrengthSet?> previous, {double? progressKg, Exercise? exercise}) {
+  if (e.mode != LogMode.weight && e.mode != LogMode.bodyweight) return null;
+  bool effective(DraftSet s) => s.type != SetType.warmup && s.type != SetType.drop;
+  final set = e.sets[index];
+  if (set.done || !effective(set) || set.kg.trim().isNotEmpty) return null;
+  final from = [for (var i = index - 1; i >= 0; i--) if (effective(e.sets[i])) i].firstOrNull;
+  if (from == null || !e.sets[from].done) return null;
+  final before = e.sets[from];
+  final kg = e.readFirst(before.kg), reps = e.readSecond(before.reps);
+  if (kg == null || kg <= 0 || reps == null || reps <= 0) return null;
+
+  StrengthSet? last(int i) => i < previous.length ? previous[i] : null;
+  final min = before.targetReps ?? last(from)?.reps;
+  final max = before.targetRepsMax ?? min;
+  final step = progressionStepIn(exercise, e.unit);
+  final now = displayWeight(kg, e.unit);
+  if (min != null && reps <= min - 2 && before.type != SetType.failure) {
+    final fits = now * (1 + reps / 30) / (1 + min / 30);
+    final grid = weightStep(e.unit, value: now);
+    // Nunca más de un 15 % de una vez: si hace falta más, se verá en la que sigue.
+    final lower = math.max((fits / grid).floorToDouble() * grid, roundToStep(now * 0.85, grid));
+    if (lower > 0 && lower < now) return SetAdvice(kind: AdviceKind.lower, kg: toKg(lower, e.unit), reps: reps, goal: min);
+  }
+  final spare = before.reserve ?? 0;
+  if ((max != null && reps >= max + 2) || (spare >= maxReserve && (min == null || reps >= min))) {
+    return SetAdvice(kind: AdviceKind.raise, kg: toKg(now + step, e.unit), reps: reps, goal: max, reserve: before.reserve);
+  }
+  final hintHere = suggestion(set, last(index), progressKg: progressKg, mode: e.mode).kg;
+  final hintBefore = suggestion(before, last(from), progressKg: progressKg, mode: e.mode).kg;
+  final straight = hintHere == null || (hintBefore != null && (hintHere - hintBefore).abs() < 0.1);
+  if (straight && (hintHere == null || (hintHere - kg).abs() > 0.1)) return SetAdvice(kind: AdviceKind.follow, kg: kg, reps: reps);
+  return null;
+}
+
+/// Última serie efectiva del ejercicio, donde se pregunta la reserva (R22.8). Solo cuando ya
+/// están todas hechas y no terminó en el fallo (ahí no queda ninguna).
+int? reserveQuestionAt(DraftExercise e) {
+  if (!e.mode.countsReps || e.sets.isEmpty || e.sets.any((s) => !s.done && s.type != SetType.drop)) return null;
+  final i = e.sets.lastIndexWhere((s) => s.type != SetType.warmup && s.type != SetType.drop);
+  return i < 0 || !e.sets[i].done || e.sets[i].type == SetType.failure || e.sets[i].reserve != null ? null : i;
+}
+
+/// Marca lo que quedó sin marcar, completando lo vacío con la sugerencia de cada serie
+/// (R22.11). Las que no tienen con qué completarse quedan sin hacer.
+ActiveWorkout markPendingSets(ActiveWorkout w, List<Workout> history, {required int now, Exercise? Function(String id)? exerciseOf}) => w.copyWith(exercises: [
+      for (final (i, e) in w.exercises.indexed)
+        () {
+          final prev = previousFor(e, history, w.startedAt, earlier: earlierSetsOf(w, i));
+          final progress = progressionKg(e, prev, step: progressionStepIn(exerciseOf?.call(e.exerciseId), e.unit));
+          return e.withSets([for (final (j, s) in e.sets.indexed) s.done ? s : toggleDone(s, prev[j], progressKg: progress, now: now, exercise: e) ?? s]);
+        }(),
+    ]);
+
+// ---------------------------------------------------------------------------
+// Cambiar y ordenar ejercicios
+// ---------------------------------------------------------------------------
+
+/// Reemplaza un ejercicio sin perder su lugar (R22.4). Las series ya hechas se quedan con el
+/// original; el nuevo recibe las que faltaban, sin los pesos (son de otro ejercicio).
+List<DraftExercise> replaceExercise(List<DraftExercise> list, int index, DraftExercise Function(List<DraftSet> pending) replacement) {
+  final old = list[index];
+  final done = [for (final s in old.sets) if (s.done) s];
+  final pending = [for (final s in old.sets) if (!s.done && s.type != SetType.drop) s.cleared()];
+  final next = replacement(pending.isEmpty ? [DraftSet(key: newKey())] : pending).withGroup(old.group);
+  return [
+    for (var i = 0; i < list.length; i++)
+      if (i != index) list[i] else ...[if (done.isNotEmpty) old.withSets(done), next],
+  ];
+}
+
+/// Mueve un ejercicio de lugar. Una superserie se mantiene junta: si el que se mueve queda
+/// lejos de su grupo, sale de él.
+List<DraftExercise> moveExercise(List<DraftExercise> list, int from, int to) {
+  if (from == to || from < 0 || from >= list.length) return list;
+  final out = [...list];
+  final item = out.removeAt(from);
+  out.insert(to.clamp(0, out.length), item);
+  return tidyGroups(out);
+}
+
+/// Deja sueltos los ejercicios que ya no están junto a otro de su superserie.
+List<DraftExercise> tidyGroups(List<DraftExercise> list) => [
+      for (var i = 0; i < list.length; i++)
+        if (list[i].group == null || (i > 0 && list[i - 1].group == list[i].group) || (i + 1 < list.length && list[i + 1].group == list[i].group))
+          list[i]
+        else
+          list[i].withGroup(null),
+    ];

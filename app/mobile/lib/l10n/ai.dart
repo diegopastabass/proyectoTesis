@@ -9,7 +9,8 @@ class AiTexts {
   String get mealExample => '1 taza de arroz\nUn plato de porotos con riendas y una ensalada';
   String foodsToReview(int n) => n == 1 ? 'Revisa 1 alimento para guardar' : 'Revisa $n alimentos para guardar';
   String exercisesToPick(int n) => n == 1 ? 'Elige el ejercicio que falta' : 'Elige los $n ejercicios que faltan';
-  String estimate(int kcal, int protein, int carbs, int fat, String origin) => '$kcal kcal · P $protein · C $carbs · G $fat · $origin';
+  /// Sin `kcal` cuando la persona las ocultó.
+  String estimate(int? kcal, int protein, int carbs, int fat, String origin) => '${kcal == null ? '' : '$kcal kcal · '}P $protein · C $carbs · G $fat · $origin';
   String confidence(int percent) => ' · confianza $percent %';
   String reps(String reps) => '$reps reps';
   String get aiOff => 'El asistente no está disponible en esta versión de la app. Puedes registrar a mano.';
@@ -123,7 +124,7 @@ class AiTextsEn implements AiTexts {
   @override
   String exercisesToPick(int n) => n == 1 ? 'Choose the missing exercise' : 'Choose the $n missing exercises';
   @override
-  String estimate(int kcal, int protein, int carbs, int fat, String origin) => '$kcal kcal · P $protein · C $carbs · F $fat · $origin';
+  String estimate(int? kcal, int protein, int carbs, int fat, String origin) => '${kcal == null ? '' : '$kcal kcal · '}P $protein · C $carbs · F $fat · $origin';
   @override
   String confidence(int percent) => ' · $percent% confidence';
 

@@ -147,6 +147,9 @@ void main() {
       expect(container.read(activeWorkoutProvider), isNull);
       await openMenu(tester);
       await press(tester, find.text('Sesión de fuerza'));
+      expect(at(container), '/fuerza/previa/demo-pecho');
+      expect(container.read(activeWorkoutProvider), isNull, reason: 'el tiempo corre desde «Empezar»');
+      await press(tester, find.text('Empezar').last);
       expect(container.read(activeWorkoutProvider)?.name, 'Rutina de pecho');
       expect(at(container), '/fuerza/entrenar');
     });

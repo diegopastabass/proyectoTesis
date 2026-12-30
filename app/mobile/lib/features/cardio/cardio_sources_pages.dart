@@ -1,6 +1,6 @@
-/// Otras formas de registrar cardio: a mano (CU-17), desde el reloj (CU-03) y desde
-/// un archivo `.fit` (CU-04). La lectura de Salud y de archivos aún no está conectada:
-/// estas pantallas muestran datos de ejemplo (`sim_data.dart`).
+/// Registrar cardio desde el reloj (CU-03) y desde un archivo `.fit` (CU-04). Aún no están
+/// conectados (hace falta un reloj para probarlos): muestran datos de ejemplo (`sim_data.dart`).
+/// Anotar a mano está en `manual_page.dart`.
 library;
 
 import 'package:flutter/material.dart';
@@ -11,89 +11,10 @@ import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/common/numbers.dart';
-import '../../core/training/load.dart';
 import '../../data/simulated/sim_data.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
-import 'cardio_widgets.dart';
-
-/// CU-17: anotar una sesión de cardio a mano.
-class ManualCardioPage extends StatefulWidget {
-  const ManualCardioPage({super.key, this.example = false});
-
-  /// Rellena el formulario con un ejemplo (lo usa el modo de capturas).
-  final bool example;
-
-  @override
-  State<ManualCardioPage> createState() => _ManualCardioPageState();
-}
-
-class _ManualCardioPageState extends State<ManualCardioPage> {
-  Discipline _discipline = Discipline.cycling;
-  late final _minutes = TextEditingController(text: widget.example ? '75' : '');
-  late final _km = TextEditingController(text: widget.example ? '32,5' : '');
-  late int? _rpe = widget.example ? 6 : null;
-  bool _tried = false;
-
-  @override
-  void dispose() {
-    _minutes.dispose();
-    _km.dispose();
-    super.dispose();
-  }
-
-  bool get _valid => (int.tryParse(_minutes.text) ?? 0) > 0 && _rpe != null;
-
-  void _save() {
-    setState(() => _tried = true);
-    if (!_valid) return;
-    showToast(context, l10n.cardio.sessionSaved);
-    context.go('/cardio/historial');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Scaffold(
-      appBar: AppBar(title: BarTitle(l10n.cardio.logByHand)),
-      bottomNavigationBar: BottomActions(children: [FilledButton(onPressed: _save, child: Text(l10n.cardio.saveSession))]),
-      body: PageBody(children: [
-        Center(child: DisciplinePicker(value: _discipline, onChanged: (d) => setState(() => _discipline = d))),
-        AppCard(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(l10n.cardio.sessionData, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: NumberField(controller: _minutes, label: l10n.cardio.durationMin, decimal: false, error: _tried && (int.tryParse(_minutes.text) ?? 0) <= 0, onChanged: (_) => setState(() {}))),
-              const SizedBox(width: 10),
-              Expanded(child: NumberField(controller: _km, label: l10n.cardio.distanceKm)),
-            ]),
-            if (_tried && (int.tryParse(_minutes.text) ?? 0) <= 0) ...[
-              const SizedBox(height: 6),
-              Text(l10n.cardio.enterMinutes, style: TextStyle(fontSize: 12, color: c.danger)),
-            ],
-          ]),
-        ),
-        AppCard(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(l10n.cardio.howHardDidItFeel, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
-            const SizedBox(height: 2),
-            Text(_rpe == null ? l10n.cardio.effortScale : rpeLabel(_rpe!), style: TextStyle(fontSize: 13, color: _rpe == null ? c.muted : c.primary)),
-            const SizedBox(height: 12),
-            RpePicker(value: _rpe, onChanged: (v) => setState(() => _rpe = v)),
-            if (_tried && _rpe == null) ...[
-              const SizedBox(height: 8),
-              Text(l10n.cardio.pickEffort, style: TextStyle(fontSize: 12, color: c.danger)),
-            ],
-          ]),
-        ),
-      ]),
-    );
-  }
-}
 
 /// CU-03: traer las sesiones desde la app de salud del teléfono.
 class WatchImportPage extends ConsumerStatefulWidget {

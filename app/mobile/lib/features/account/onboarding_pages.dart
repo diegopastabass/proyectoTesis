@@ -194,7 +194,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           _options(Equipment.values, _equipment, (e) => e.label, (v) => setState(() => _equipment = v)),
           _question(t.sports, t.sportsHelp),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final d in Discipline.values)
+            for (final d in Discipline.routes)
               FilterChip(
                 label: Text(d.label, style: TextStyle(color: _disciplines.contains(d) ? c.onPrimary : c.fg)),
                 selected: _disciplines.contains(d),

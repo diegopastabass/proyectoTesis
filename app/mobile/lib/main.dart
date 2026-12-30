@@ -16,6 +16,7 @@ import 'data/backend_factory.dart';
 import 'data/local/cardio_store.dart';
 import 'data/local/local_store.dart';
 import 'data/local/photo_store.dart';
+import 'data/local/route_photos.dart';
 import 'data/repositories.dart';
 import 'ui/widgets.dart';
 
@@ -44,6 +45,7 @@ Future<void> main() async {
         cardioStoreFactoryProvider.overrideWithValue((uid) => FileCardioLocalStore(Directory('${support.path}/cardio/$uid'))),
         // Fotos de progreso: privadas, solo en el teléfono.
         photoStoreFactoryProvider.overrideWithValue((uid) => FileProgressPhotoStore(Directory('${support.path}/fotos-progreso/$uid'))),
+        routePhotoStoreFactoryProvider.overrideWithValue((uid) => FileRoutePhotoStore(Directory('${support.path}/fotos-ruta/$uid'))),
       ],
     ],
     child: const AsistenteApp(),

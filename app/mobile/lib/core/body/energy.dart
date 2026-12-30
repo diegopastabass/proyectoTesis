@@ -192,8 +192,8 @@ ObservedProgress observedProgress(Iterable<LoggedDay> days, List<WeightEntry> we
 ///
 /// `routeKcal`: gasto neto de las rutas registradas en la ventana. Se descuenta
 /// porque ese gasto se suma aparte a la meta del día en que se hizo la ruta (si no,
-/// se contaría dos veces).
-ObservedEnergy? observedEnergy(Iterable<LoggedDay> days, List<WeightEntry> weights, String today, {double routeKcal = 0}) {
+/// se contaría dos veces). `restingKcal`: gasto en reposo, si se conoce.
+ObservedEnergy? observedEnergy(Iterable<LoggedDay> days, List<WeightEntry> weights, String today, {double routeKcal = 0, int? restingKcal}) {
   final logged = _windowDays(days, today);
   final w = _windowWeights(weights, today);
   if (logged.length < minObservedDays || w.length < 3 || daysBetween(w.first.date, w.last.date) < minWeightSpanDays) return null;
@@ -201,10 +201,14 @@ ObservedEnergy? observedEnergy(Iterable<LoggedDay> days, List<WeightEntry> weigh
   if (slope == null) return null;
   final avg = logged.fold<double>(0, (s, d) => s + d.kcal) / logged.length;
   final tdee = avg - slope * kcalPerKg - routeKcal / observedWindowDays;
-  // Un resultado fuera de rango indica registros incompletos, no un gasto real.
-  if (tdee < 1200 || tdee > 6000) return null;
+  // Un resultado fuera de rango indica registros incompletos, no un gasto real. Nadie gasta
+  // menos que en reposo: usarlo daría metas peligrosamente bajas.
+  if (tdee < math.max(minDailyKcal, restingKcal ?? 0) || tdee > 6000) return null;
   return ObservedEnergy(tdee: _round10(tdee), avgIntake: jsRound(avg), days: logged.length, ratePerWeek: round2(slope * 7));
 }
+
+/// Lo mínimo que la app propone comer cuando no se conoce el gasto en reposo.
+const minDailyKcal = 1200;
 
 /// Ajuste sobre el gasto según la meta corporal.
 const goalFactor = {GoalType.lose: 0.85, GoalType.maintain: 1.0, GoalType.gain: 1.10};
@@ -220,8 +224,9 @@ const fatShare = Range(0.20, 0.30);
 const fiberPer1000Kcal = 14.0;
 
 /// Objetivos diarios sugeridos. Lo que no se calcula se conserva de `current`.
-Goals suggestGoals({required int tdee, required double kg, required GoalType goal, required Goals current}) {
-  final target = tdee * goalFactor[goal]!;
+/// Nunca quedan bajo el gasto en reposo (`restingKcal`).
+Goals suggestGoals({required int tdee, required double kg, required GoalType goal, required Goals current, int? restingKcal}) {
+  final target = math.max(tdee * goalFactor[goal]!, (restingKcal ?? minDailyKcal).toDouble());
   final protein = proteinPerKg(goal);
   final pMid = kg * (protein.min + protein.max) / 2;
   final fMid = target * (fatShare.min + fatShare.max) / 2 / 9;

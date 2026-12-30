@@ -41,11 +41,22 @@ class ExerciseRecords {
   /// Más repeticiones en una serie, para los ejercicios sin peso.
   RecordMark? reps;
 
+  /// Serie más larga (segundos), de más distancia (metros) y placa más alta.
+  RecordMark? time;
+  RecordMark? distance;
+  RecordMark? plates;
+
+  /// Serie con menos ayuda (kilos).
+  RecordMark? assist;
+
+  /// Cómo se anotó la última vez.
+  LogMode mode = LogMode.weight;
+
   /// Mejor peso levantado al menos esa cantidad de veces.
   final byReps = <int, RecordMark>{};
 
   /// La marca más reciente de las principales.
-  String get latest => [weight, oneRepMax, volume, reps].whereType<RecordMark>().fold('', (a, m) => m.date.compareTo(a) > 0 ? m.date : a);
+  String get latest => [weight, oneRepMax, volume, reps, time, distance, plates, assist].whereType<RecordMark>().fold('', (a, m) => m.date.compareTo(a) > 0 ? m.date : a);
 }
 
 /// Marcas de todos los ejercicios con series hechas, del que más se repite al que menos.
@@ -59,17 +70,22 @@ List<ExerciseRecords> strengthRecords(Iterable<Workout> workouts) {
       if (sets.isEmpty) continue;
       final r = out.putIfAbsent(we.exerciseId, () => ExerciseRecords(exerciseId: we.exerciseId, name: we.name, unit: we.unit))
         ..unit = we.unit
+        ..mode = we.mode
         ..sessions += 1
         ..lastDate = w.date;
       var volume = 0.0;
       for (final s in sets) {
         final kg = s.kg ?? 0, reps = s.reps ?? 0;
-        volume += kg * reps;
+        volume += setVolume(s, we);
         RecordMark mark(double v) => RecordMark(value: v, kg: kg, reps: reps, date: w.date, sourceId: w.id);
         r
           ..weight = better(r.weight, mark(kg))
-          ..oneRepMax = better(r.oneRepMax, mark(estimate1RM(kg, reps)))
-          ..reps = better(r.reps, mark(reps));
+          ..oneRepMax = better(r.oneRepMax, mark(setOneRepMax(s, we)))
+          ..reps = better(r.reps, mark(reps))
+          ..time = better(r.time, mark(s.seconds ?? 0))
+          ..distance = better(r.distance, mark(s.meters ?? 0))
+          ..plates = better(r.plates, mark(s.plates ?? 0));
+        if (s.assistKg case final help? when help < (r.assist?.value ?? double.infinity)) r.assist = mark(help);
         for (final n in recordReps) {
           if (reps >= n && kg > (r.byReps[n]?.value ?? 0)) r.byReps[n] = mark(kg);
         }
@@ -98,7 +114,7 @@ class CardioRecords {
 double _minSpeedDistance(Discipline d) => d == Discipline.cycling ? 10000 : 3000;
 
 List<CardioRecords> cardioRecords(Iterable<CardioActivity> activities) => [
-      for (final d in Discipline.values)
+      for (final d in Discipline.routes)
         if ([for (final a in activities) if (a.discipline == d) a] case final list when list.isNotEmpty)
           () {
             RecordMark? best(double Function(CardioActivity a) of) {

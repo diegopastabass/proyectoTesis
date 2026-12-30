@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/navigation.dart';
-import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/strength/catalog.dart';
 import '../../core/strength/models.dart';
@@ -164,21 +162,28 @@ class MuscleChips extends StatelessWidget {
           ),
           child: Text(text, style: TextStyle(fontSize: 12, fontWeight: primary ? FontWeight.w500 : null, color: primary ? c.primary : c.muted)),
         );
-    return Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      for (final m in exercise.primary) chip(muscleLabel(m), true),
-      for (final m in exercise.secondary) chip(muscleLabel(m), false),
-      Text('· ${equipmentLabel(exercise.equipment)}', style: TextStyle(fontSize: 12, color: c.faint)),
-      if (exercise.nameEn.isNotEmpty && exercise.nameEn != exercise.name)
-        Text('· ${exercise.nameEn}', style: TextStyle(fontSize: 12, color: c.faint)),
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final m in exercise.primary) chip(muscleLabel(m), true),
+        for (final m in exercise.secondary) chip(muscleLabel(m), false),
+      ]),
+      const SizedBox(height: 6),
+      Text(
+        [equipmentLabel(exercise.equipment), if (exercise.nameEn.isNotEmpty && exercise.nameEn != exercise.name) exercise.nameEn].join(' · '),
+        style: TextStyle(fontSize: 12, height: 1.35, color: c.muted),
+      ),
     ]);
   }
 }
 
 /// Nombre y detalle de un ejercicio en una fila de lista.
 class ExerciseRowInfo extends StatelessWidget {
-  const ExerciseRowInfo(this.exercise, {super.key});
+  const ExerciseRowInfo(this.exercise, {super.key, this.already = false});
 
   final Exercise exercise;
+
+  /// Ya está en la rutina o en la sesión.
+  final bool already;
 
   @override
   Widget build(BuildContext context) {
@@ -190,203 +195,7 @@ class ExerciseRowInfo extends StatelessWidget {
         [muscles, equipmentLabel(exercise.equipment), if (exercise.custom) l10n.strength.own].where((s) => s.isNotEmpty).join(' · '),
         style: TextStyle(fontSize: 11, color: c.faint),
       ),
-    ]);
-  }
-}
-
-/// Buscador con filtro por grupo muscular.
-class ExerciseFilters extends StatelessWidget {
-  const ExerciseFilters({super.key, required this.controller, required this.group, required this.onChanged, required this.onGroup, this.autofocus = false});
-
-  final TextEditingController controller;
-  final String? group;
-  final VoidCallback onChanged;
-  final ValueChanged<String?> onGroup;
-  final bool autofocus;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TextField(
-        controller: controller,
-        autofocus: autofocus,
-        onChanged: (_) => onChanged(),
-        decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: l10n.strength.searchExercise),
-      ),
-      const SizedBox(height: 8),
-      ChoicePills<String?>(
-        scrollable: true,
-        options: [null, ...muscleGroups.map((g) => g.id)],
-        selected: group,
-        onSelected: onGroup,
-        label: (id) => id == null ? l10n.common.all : muscleGroups.firstWhere((g) => g.id == id).label,
-      ),
-    ]);
-  }
-}
-
-/// Hoja para elegir un ejercicio del catálogo o crear uno propio.
-Future<Exercise?> pickExercise(BuildContext context, {List<String> selected = const []}) {
-  return showSheet<Exercise>(context, title: l10n.strength.addExercise, builder: (_) => _ExercisePicker(selected: selected));
-}
-
-class _ExercisePicker extends ConsumerStatefulWidget {
-  const _ExercisePicker({required this.selected});
-
-  final List<String> selected;
-
-  @override
-  ConsumerState<_ExercisePicker> createState() => _ExercisePickerState();
-}
-
-class _ExercisePickerState extends ConsumerState<_ExercisePicker> {
-  final _query = TextEditingController();
-  String? _group;
-  bool _creating = false;
-
-  @override
-  void dispose() {
-    _query.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    if (_creating) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: CustomExerciseForm(
-          initialName: _query.text.trim(),
-          onCancel: () => setState(() => _creating = false),
-          onCreated: (e) => Navigator.pop(context, e),
-        ),
-      );
-    }
-    return AsyncView(ref.watch(exercisesProvider), loadingText: l10n.strength.loadingCatalog, builder: (catalog) {
-      final results = catalog.index.search(query: _query.text, group: _group);
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: ExerciseFilters(
-            controller: _query,
-            group: _group,
-            autofocus: true,
-            onChanged: () => setState(() {}),
-            onGroup: (g) => setState(() => _group = g),
-          ),
-        ),
-        Expanded(
-          child: results.isEmpty
-              ? Center(child: Text(l10n.common.noResults, style: TextStyle(fontSize: 12, color: c.muted)))
-              : ListView.builder(
-                  itemCount: results.length,
-                  itemBuilder: (context, i) {
-                    final e = results[i];
-                    return ListTile(
-                      onTap: () => Navigator.pop(context, e),
-                      leading: ExerciseThumb(e),
-                      title: ExerciseRowInfo(e),
-                      trailing: widget.selected.contains(e.id) ? Tooltip(message: l10n.strength.alreadyAdded, child: Icon(Icons.check, color: c.primary)) : null,
-                    );
-                  },
-                ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: OutlinedButton.icon(onPressed: () => setState(() => _creating = true), icon: const Icon(Icons.add), label: Text(l10n.strength.createExerciseTitle)),
-          ),
-        ),
-      ]);
-    });
-  }
-}
-
-/// Formulario de ejercicio propio (privado y sin imagen).
-class CustomExerciseForm extends ConsumerStatefulWidget {
-  const CustomExerciseForm({super.key, this.initialName = '', required this.onCancel, required this.onCreated});
-
-  final String initialName;
-  final VoidCallback onCancel;
-  final ValueChanged<Exercise> onCreated;
-
-  @override
-  ConsumerState<CustomExerciseForm> createState() => _CustomExerciseFormState();
-}
-
-class _CustomExerciseFormState extends ConsumerState<CustomExerciseForm> {
-  late final _name = TextEditingController(text: widget.initialName);
-  String _muscle = 'chest';
-  String? _equipment = 'barbell';
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final name = _name.text.trim();
-    if (name.isEmpty) return;
-    setState(() => _saving = true);
-    try {
-      final e = await ref.read(strengthActionsProvider).createCustomExercise(name: name, equipment: _equipment, primary: [_muscle]);
-      if (!mounted) return;
-      showToast(context, l10n.strength.exerciseCreated);
-      widget.onCreated(e);
-    } on Object catch (e) {
-      if (!mounted) return;
-      showToast(context, errorMessage(e), error: true);
-      setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final muscles = l10n.terms.muscles.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
-    return ListView(children: [
-      TextField(
-        controller: _name,
-        autofocus: true,
-        maxLength: 80,
-        onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(labelText: l10n.common.name, hintText: l10n.strength.exerciseNameExample, counterText: ''),
-      ),
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(
-          child: DropdownButtonFormField<String>(
-            initialValue: _muscle,
-            decoration: InputDecoration(labelText: l10n.strength.mainMuscle),
-            items: [for (final m in muscles) DropdownMenuItem(value: m.key, child: Text(m.value))],
-            onChanged: (v) => setState(() => _muscle = v ?? _muscle),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: DropdownButtonFormField<String?>(
-            initialValue: _equipment,
-            decoration: InputDecoration(labelText: l10n.strength.equipment),
-            items: [
-              DropdownMenuItem(value: null, child: Text(l10n.terms.noEquipment)),
-              for (final e in l10n.terms.equipment.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
-            ],
-            onChanged: (v) => setState(() => _equipment = v),
-          ),
-        ),
-      ]),
-      const SizedBox(height: 8),
-      Text(l10n.strength.ownExerciseHint, style: TextStyle(fontSize: 11, color: c.faint)),
-      const SizedBox(height: 12),
-      Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-        TextButton.icon(onPressed: widget.onCancel, icon: const Icon(Icons.search), label: Text(l10n.strength.catalog)),
-        const SizedBox(width: 6),
-        FilledButton(onPressed: _saving || _name.text.trim().isEmpty ? null : _submit, child: Text(l10n.common.save)),
-      ]),
+      if (already) Text(l10n.strength.alreadyAdded, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.primary)),
     ]);
   }
 }

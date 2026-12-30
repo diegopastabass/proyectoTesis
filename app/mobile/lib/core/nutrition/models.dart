@@ -351,6 +351,22 @@ class NewDiaryEntry {
 
   bool get fromRoute => source == EntrySource.route;
 
+  /// Calorías y macros anotados sin elegir un alimento (R24.8).
+  bool get isFree => refId.isEmpty;
+
+  NewDiaryEntry copyWith({String? name, MealSlot? meal}) => NewDiaryEntry(
+        kind: kind,
+        refId: refId,
+        name: name ?? this.name,
+        grams: grams,
+        servings: servings,
+        macros: macros,
+        meal: meal ?? this.meal,
+        rawInput: rawInput,
+        source: source,
+        activityId: activityId,
+      );
+
   Map<String, dynamic> toMap() => {
         'kind': kind.name,
         'refId': refId,
@@ -366,6 +382,22 @@ class NewDiaryEntry {
 }
 
 class DiaryEntry extends NewDiaryEntry {
+  /// El registro ya guardado con ese id y esa hora.
+  factory DiaryEntry.of(NewDiaryEntry e, {required String id, required int createdAt}) => DiaryEntry(
+        id: id,
+        createdAt: createdAt,
+        kind: e.kind,
+        refId: e.refId,
+        name: e.name,
+        grams: e.grams,
+        servings: e.servings,
+        macros: e.macros,
+        meal: e.meal,
+        rawInput: e.rawInput,
+        source: e.source,
+        activityId: e.activityId,
+      );
+
   const DiaryEntry({
     required this.id,
     required this.createdAt,
@@ -387,20 +419,5 @@ class DiaryEntry extends NewDiaryEntry {
   final int createdAt;
 
   /// El mismo registro con otro nombre a la vista.
-  DiaryEntry named(String name) => name == this.name
-      ? this
-      : DiaryEntry(
-          id: id,
-          createdAt: createdAt,
-          kind: kind,
-          refId: refId,
-          name: name,
-          grams: grams,
-          servings: servings,
-          macros: macros,
-          meal: meal,
-          rawInput: rawInput,
-          source: source,
-          activityId: activityId,
-        );
+  DiaryEntry named(String name) => name == this.name ? this : DiaryEntry.of(copyWith(name: name), id: id, createdAt: createdAt);
 }

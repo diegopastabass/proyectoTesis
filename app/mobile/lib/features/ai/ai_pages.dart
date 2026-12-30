@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/navigation.dart';
+import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/ai/ai_models.dart';
@@ -22,6 +23,7 @@ import '../../core/ai/estimate.dart';
 import '../../core/ai/strength_import.dart';
 import '../../core/common/date.dart';
 import '../../core/common/numbers.dart';
+import '../../core/nutrition/matcher.dart';
 import '../../core/nutrition/models.dart';
 import '../../core/nutrition/resolve.dart';
 import '../../data/ai/ai_service.dart';
@@ -31,7 +33,9 @@ import '../../ui/format.dart';
 import '../../ui/macros.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
-import '../strength/exercise_widgets.dart';
+import '../nutrition/food_form_page.dart';
+import '../nutrition/food_picker.dart';
+import '../strength/exercise_picker.dart';
 import 'photo_picker.dart';
 
 /// Etapas de los flujos: escribir o sacar la foto, esperar al asistente y revisar.
@@ -197,6 +201,28 @@ class _MealReviewState extends ConsumerState<_MealReview> {
     setState(() => _items[i] = _items[i].withGrams(g, ctx));
   }
 
+  /// Cambia un alimento por otro del catálogo, con los mismos gramos, o agrega uno (R24.5).
+  Future<void> _pick([int? at]) async {
+    final ctx = _ctx;
+    if (ctx == null) return;
+    final old = at == null ? null : _items[at];
+    final picked = await showFoodPicker(context, ctx: ctx, title: old == null ? l10n.meals.addFood : l10n.meals.replace(old.name), initialQuery: old?.name ?? '');
+    if (!mounted) return;
+    EstimatedItem? item;
+    switch (picked) {
+      case Picked(:final candidate):
+        item = estimateFromPick(candidate, ctx, grams: old?.grams);
+      case CreateRequested(:final name):
+        final food = await openFoodForm(context, initialName: name);
+        if (food == null || !mounted) return;
+        item = estimateFromPick(Candidate(kind: EntryKind.food, id: food.id, name: food.name, confidence: 1), ctx.withFood(food), grams: old?.grams);
+      case null:
+        return;
+    }
+    if (item == null) return;
+    setState(() => _items = at == null ? [..._items, item!] : [for (final (i, e) in _items.indexed) i == at ? item! : e]);
+  }
+
   Future<void> _save() async {
     setState(() => _saving = true);
     final date = _date;
@@ -237,7 +263,7 @@ class _MealReviewState extends ConsumerState<_MealReview> {
                 ),
                 const SizedBox(height: 8),
                 StatRow([
-                  SimStat(l10n.common.calories, '${total.kcal.round()} kcal'),
+                  if (shown.kcal) SimStat(l10n.common.calories, '${total.kcal.round()} kcal'),
                   SimStat(l10n.common.protein, '${total.protein.round()} g'),
                   SimStat(l10n.common.carbs, '${total.carbs.round()} g'),
                   SimStat(l10n.common.fat, '${total.fat.round()} g'),
@@ -260,11 +286,18 @@ class _MealReviewState extends ConsumerState<_MealReview> {
                 message: l10n.ai.noFoodsHint,
               ),
             ),
-          if (_items.isNotEmpty)
-            CardList(
-              header: CardHeader(l10n.ai.detectedFoods, icon: Icons.restaurant),
-              children: [for (var i = 0; i < _items.length; i++) _itemTile(i, c)],
-            ),
+          CardList(
+            header: _items.isEmpty ? null : CardHeader(l10n.ai.detectedFoods, icon: Icons.restaurant),
+            children: [
+              for (var i = 0; i < _items.length; i++) _itemTile(i, c),
+              TextButton.icon(
+                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: _pick,
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(l10n.meals.addFood),
+              ),
+            ],
+          ),
           Text(
             l10n.ai.whenEaten,
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong),
@@ -310,9 +343,17 @@ class _MealReviewState extends ConsumerState<_MealReview> {
               icon: Icon(Icons.help_outline, color: c.warning),
             )
           : Icon(Icons.check_circle_outline, size: 20, color: c.success),
-      title: Text(e.name, style: TextStyle(fontSize: 14, color: c.fgStrong)),
+      // Tocar el nombre lo cambia por otro del catálogo.
+      onTap: () => _pick(i),
+      title: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: e.name),
+          WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(left: 6), child: Icon(Icons.swap_horiz, size: 16, color: c.muted, semanticLabel: l10n.meals.changeFood))),
+        ]),
+        style: TextStyle(fontSize: 14, color: c.fgStrong),
+      ),
       subtitle: Text(
-        l10n.ai.estimate(e.macros.kcal.round(), e.macros.protein.round(), e.macros.carbs.round(), e.macros.fat.round(), origin) +
+        l10n.ai.estimate(shown.kcal ? e.macros.kcal.round() : null, e.macros.protein.round(), e.macros.carbs.round(), e.macros.fat.round(), origin) +
             (review ? l10n.ai.confidence(e.confidence.round()) : ''),
         style: TextStyle(fontSize: 12, color: review ? c.warning : c.muted),
       ),

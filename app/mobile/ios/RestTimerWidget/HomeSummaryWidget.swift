@@ -146,16 +146,22 @@ struct HomeSummaryView: View {
     }
   }
 
-  private func kcalRing(_ s: HomeSummary, size: CGFloat) -> some View {
-    ZStack {
+  /// Lo que va en el anillo: las calorías o, si la persona las ocultó (la app manda -1), la proteína.
+  private func main(_ s: HomeSummary) -> (value: Int, goal: Int, unit: String) {
+    s.kcal >= 0 ? (s.kcal, s.kcalMin, "kcal") : (s.protein, s.proteinMin, "g")
+  }
+
+  private func mainRing(_ s: HomeSummary, size: CGFloat) -> some View {
+    let m = main(s)
+    return ZStack {
       Circle().stroke(summaryTint.opacity(0.2), lineWidth: size * 0.11)
       Circle()
-        .trim(from: 0, to: progress(s.kcal, s.kcalMin))
+        .trim(from: 0, to: progress(m.value, m.goal))
         .stroke(summaryTint, style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round))
         .rotationEffect(.degrees(-90))
       VStack(spacing: 0) {
-        Text(appNumber(s.kcal)).font(.system(size: size * 0.24, weight: .bold, design: .rounded)).minimumScaleFactor(0.6)
-        Text(appText("de %@", appNumber(s.kcalMin))).font(.system(size: size * 0.11)).foregroundStyle(.secondary)
+        Text(appNumber(m.value)).font(.system(size: size * 0.24, weight: .bold, design: .rounded)).minimumScaleFactor(0.6)
+        Text(appText("de %@", appNumber(m.goal))).font(.system(size: size * 0.11)).foregroundStyle(.secondary)
       }
     }
     .frame(width: size, height: size)
@@ -179,20 +185,20 @@ struct HomeSummaryView: View {
     VStack(alignment: .leading, spacing: 6) {
       streakLabel(s)
       Spacer(minLength: 0)
-      HStack { Spacer(); kcalRing(s, size: 78); Spacer() }
+      HStack { Spacer(); mainRing(s, size: 78); Spacer() }
       Spacer(minLength: 0)
-      Text(appText("kcal de hoy")).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+      Text(s.kcal >= 0 ? appText("kcal de hoy") : appText("Proteína")).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
     }
   }
 
   private func medium(_ s: HomeSummary) -> some View {
     HStack(spacing: 14) {
       VStack(spacing: 6) {
-        kcalRing(s, size: 84)
+        mainRing(s, size: 84)
         if let bonus = s.routeBonusKcal, bonus > 0 {
           Label(appText("+%@ ruta", appNumber(bonus)), systemImage: "bolt.fill").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
         } else {
-          Text("kcal").font(.caption2).foregroundStyle(.secondary)
+          Text(s.kcal >= 0 ? "kcal" : appText("Proteína")).font(.caption2).foregroundStyle(.secondary)
         }
       }
       VStack(alignment: .leading, spacing: 7) {
@@ -210,16 +216,16 @@ struct HomeSummaryView: View {
     let m = MetricValue.of(entry.config.first, s, now: entry.date)
     return VStack(alignment: .leading, spacing: 2) {
       if s.streak >= 0 { Label(appText("%d días de racha", s.streak), systemImage: "flame.fill").font(.caption.weight(.semibold)) }
-      Text(verbatim: "\(appText("%@ de %@ kcal", appNumber(s.kcal), appNumber(s.kcalMin))) · \(appNumber(m.value))\(m.unit.isEmpty ? "" : " \(m.unit)") \(m.title.lowercased())").font(.caption2)
+      Text(verbatim: "\(s.kcal >= 0 ? "\(appText("%@ de %@ kcal", appNumber(s.kcal), appNumber(s.kcalMin))) · " : "")\(appNumber(m.value))\(m.unit.isEmpty ? "" : " \(m.unit)") \(m.title.lowercased())").font(.caption2)
       if let routine = s.nextRoutine { Text(appText("Hoy: %@", routine)).font(.caption2).lineLimit(1) }
     }
   }
 
   private func circular(_ s: HomeSummary) -> some View {
-    Gauge(value: progress(s.kcal, s.kcalMin)) {
+    Gauge(value: progress(main(s).value, main(s).goal)) {
       Image(systemName: "flame.fill")
     } currentValueLabel: {
-      Text(s.streak >= 0 ? "\(s.streak)" : appNumber(s.kcal)).minimumScaleFactor(0.5)
+      Text(s.streak >= 0 ? "\(s.streak)" : appNumber(main(s).value)).minimumScaleFactor(0.5)
     }
     .gaugeStyle(.accessoryCircularCapacity)
   }

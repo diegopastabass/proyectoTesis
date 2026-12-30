@@ -67,14 +67,14 @@ bool acceptPoint(TrackPoint? last, TrackPoint p) {
   return haversine(last.lat, last.lng, p.lat, p.lng) / dt <= maxPlausibleSpeedMs;
 }
 
-/// Parcial (por kilómetro).
+/// Parcial: un kilómetro o la distancia elegida.
 class Split {
   const Split({required this.index, required this.distanceM, required this.movingS, required this.gainM});
 
   /// 1 = primer kilómetro.
   final int index;
 
-  /// 1000, salvo el último (parcial).
+  /// Lo que mide cada parcial (1000 si no se eligió otra cosa), salvo el último.
   final double distanceM;
   final double movingS;
   final double gainM;
@@ -86,6 +86,11 @@ class Split {
 /// Acumula métricas punto a punto. Al reanudar tras una pausa se llama a
 /// [startSegment] para que el tramo pausado no sume distancia.
 class TrackAccumulator {
+  TrackAccumulator({this.splitM = 1000});
+
+  /// Metros de cada parcial.
+  final double splitM;
+
   double distanceM = 0;
   double movingS = 0;
   double gainM = 0;
@@ -152,12 +157,12 @@ class TrackAccumulator {
 
   /// Cierra los kilómetros completados en este tramo, interpolando el tiempo del cruce.
   void _closeSplits(double distBefore, double movingBefore, double gainBefore) {
-    while (distanceM >= (splits.length + 1) * 1000) {
-      final boundary = (splits.length + 1) * 1000.0;
+    while (distanceM >= (splits.length + 1) * splitM) {
+      final boundary = (splits.length + 1) * splitM;
       final f = distanceM == distBefore ? 1.0 : (boundary - distBefore) / (distanceM - distBefore);
       final movingAt = movingBefore + (movingS - movingBefore) * f;
       final gainAt = gainBefore + (gainM - gainBefore) * f;
-      splits.add(Split(index: splits.length + 1, distanceM: 1000, movingS: movingAt - _splitStartMoving, gainM: gainAt - _splitStartGain));
+      splits.add(Split(index: splits.length + 1, distanceM: splitM, movingS: movingAt - _splitStartMoving, gainM: gainAt - _splitStartGain));
       _splitStartMoving = movingAt;
       _splitStartGain = gainAt;
     }
@@ -165,14 +170,14 @@ class TrackAccumulator {
 
   /// Parciales con el tramo final incompleto (si recorrió al menos 100 m).
   List<Split> splitsWithRemainder() {
-    final rest = distanceM - splits.length * 1000;
-    if (rest < 100) return [...splits];
+    final rest = distanceM - splits.length * splitM;
+    if (rest < math.min(100, splitM / 5)) return [...splits];
     return [...splits, Split(index: splits.length + 1, distanceM: rest, movingS: movingS - _splitStartMoving, gainM: gainM - _splitStartGain)];
   }
 
   /// Recorre una ruta completa (lista de tramos separados por pausas).
-  static TrackAccumulator replay(List<List<TrackPoint>> segments) {
-    final acc = TrackAccumulator();
+  static TrackAccumulator replay(List<List<TrackPoint>> segments, {double splitM = 1000}) {
+    final acc = TrackAccumulator(splitM: splitM);
     for (final seg in segments) {
       acc.startSegment();
       for (final p in seg) {

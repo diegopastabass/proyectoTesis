@@ -18,10 +18,10 @@ import '../../l10n/l10n.dart';
 import '../ai/photo_picker.dart';
 
 /// Abre el formulario de alimento a pantalla completa. Devuelve el alimento guardado.
-Future<Food?> openFoodForm(BuildContext context, {Food? food, String initialName = '', String initialBarcode = '', bool autoLookup = false}) {
+Future<Food?> openFoodForm(BuildContext context, {Food? food, String initialName = '', String initialBarcode = '', bool autoLookup = false, OffDraft? draft}) {
   return Navigator.of(context, rootNavigator: true).push<Food>(MaterialPageRoute(
     fullscreenDialog: true,
-    builder: (_) => FoodFormPage(food: food, initialName: initialName, initialBarcode: initialBarcode, autoLookup: autoLookup),
+    builder: (_) => FoodFormPage(food: food, initialName: initialName, initialBarcode: draft?.barcode ?? initialBarcode, autoLookup: autoLookup, draft: draft),
   ));
 }
 
@@ -70,7 +70,7 @@ class _Row {
 bool _sameName(String a, String b) => normalize(a) == normalize(b);
 
 class FoodFormPage extends ConsumerStatefulWidget {
-  const FoodFormPage({super.key, this.food, this.initialName = '', this.initialBarcode = '', this.autoLookup = false});
+  const FoodFormPage({super.key, this.food, this.initialName = '', this.initialBarcode = '', this.autoLookup = false, this.draft});
 
   final Food? food;
   final String initialName;
@@ -78,6 +78,9 @@ class FoodFormPage extends ConsumerStatefulWidget {
 
   /// Busca el código inicial en Open Food Facts al abrir.
   final bool autoLookup;
+
+  /// Producto elegido en la búsqueda de Open Food Facts: llega con sus datos.
+  final OffDraft? draft;
 
   @override
   ConsumerState<FoodFormPage> createState() => _FoodFormPageState();
@@ -108,7 +111,12 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.autoLookup && widget.initialBarcode.isNotEmpty) _searchOff(normalizeBarcode(widget.initialBarcode));
+    if (widget.draft case final draft?) {
+      _applyDraft(draft);
+      _lookup = _Found(draft.url);
+    } else if (widget.autoLookup && widget.initialBarcode.isNotEmpty) {
+      _searchOff(normalizeBarcode(widget.initialBarcode));
+    }
   }
 
   @override

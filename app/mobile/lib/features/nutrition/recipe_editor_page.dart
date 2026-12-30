@@ -14,6 +14,7 @@ import '../../core/nutrition/recipe.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/macros.dart';
 import '../../ui/widgets.dart';
+import 'entry_sheet.dart';
 import 'food_form_page.dart';
 import 'food_picker.dart';
 
@@ -92,7 +93,7 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
 
   Future<void> _pick() async {
     final data = widget.data;
-    final result = await showFoodPicker(context, matcher: data.foodMatcher, ctx: data.ctx, title: l10n.nutrition.addIngredient);
+    final result = await showFoodPicker(context, ctx: data.ctx, title: l10n.nutrition.addIngredient, onlyFoods: true);
     if (!mounted) return;
     switch (result) {
       case Picked(:final candidate):
@@ -177,6 +178,13 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
           FilledButton(onPressed: valid && !_saving ? () => _save(totals, ingredients, servings) : null, child: Text(l10n.common.save)),
         ],
       ),
+      if (widget.recipe case final recipe? when _snapshot() == _initial)
+        FilledButton.tonalIcon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: () => logRecipe(context, ref, recipe),
+          icon: const Icon(Icons.playlist_add, size: 20),
+          label: Text(l10n.meals.logRecipe),
+        ),
       AppCard(
         padding: const EdgeInsets.all(12),
         child: Column(children: [

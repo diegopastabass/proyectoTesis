@@ -320,7 +320,7 @@ NewDiaryEntry? fuelDiaryEntry(FuelRecord r, {required String activityId, require
 /// Lo que se recomienda sin historial (g/h según disciplina y duración).
 int baseCarbsPerHour(Discipline d, PlannedDuration p) => switch (d) {
       Discipline.cycling => const {PlannedDuration.under1h: 30, PlannedDuration.h1to2: 40, PlannedDuration.h2to3: 60, PlannedDuration.over3h: 75}[p]!,
-      Discipline.running => const {PlannedDuration.under1h: 30, PlannedDuration.h1to2: 30, PlannedDuration.h2to3: 45, PlannedDuration.over3h: 60}[p]!,
+      Discipline.running || Discipline.other => const {PlannedDuration.under1h: 30, PlannedDuration.h1to2: 30, PlannedDuration.h2to3: 45, PlannedDuration.over3h: 60}[p]!,
       Discipline.trekking => const {PlannedDuration.under1h: 30, PlannedDuration.h1to2: 30, PlannedDuration.h2to3: 40, PlannedDuration.over3h: 50}[p]!,
     };
 
@@ -328,13 +328,13 @@ int baseCarbsPerHour(Discipline d, PlannedDuration p) => switch (d) {
 /// media hora; caminando, cada 45 min.
 int baseIntervalMin(Discipline d) => switch (d) {
       Discipline.cycling => 20,
-      Discipline.running => 30,
+      Discipline.running || Discipline.other => 30,
       Discipline.trekking => 45,
     };
 
 int baseFirstAtMin(Discipline d) => switch (d) {
       Discipline.cycling => 30,
-      Discipline.running => 40,
+      Discipline.running || Discipline.other => 40,
       Discipline.trekking => 45,
     };
 

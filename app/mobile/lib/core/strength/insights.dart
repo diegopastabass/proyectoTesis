@@ -8,6 +8,7 @@ import '../common/date.dart';
 import '../common/numbers.dart';
 import '../common/units.dart';
 import 'calendar.dart';
+import 'log_mode.dart';
 import 'models.dart';
 import 'stats.dart';
 
@@ -43,10 +44,37 @@ String _reps(double r) => plainNumber(r);
 String _w(double kg, WeightUnit unit) =>
     unit == WeightUnit.kg ? '${formatKg(kg)} kg' : '${formatNumber(fromKg(kg, unit), maxFractionDigits: 1)} ${unit.symbol}';
 
+/// Lo que avanza en los ejercicios que no se anotan por peso: tiempo, distancia, placa o
+/// menos ayuda. Solo se compara con las sesiones anotadas igual.
+Insight? _otherModeInsight(String name, String id, ExerciseSession cur, List<ExerciseSession> all, WeightUnit unit) {
+  final history = [for (final h in all) if (h.mode == cur.mode) h];
+  final prev = history.lastOrNull;
+  if (prev == null) return null;
+  final t = l10n.strength;
+  Insight? of(double Function(ExerciseSession s) value, String Function(double v) text, {bool lower = false}) {
+    final now = value(cur), before = value(prev);
+    if (now <= 0 && !lower) return null;
+    final best = history.map(value).reduce(lower ? math.min : math.max);
+    bool beats(double a, double b) => lower ? a < b - 0.05 : a > b + 0.05;
+    if (beats(now, best)) return Insight(kind: InsightKind.record, priority: 100, exerciseId: id, text: t.newMark(name, text(now), text(best)));
+    if (beats(now, before)) return Insight(kind: InsightKind.weight, priority: 80, exerciseId: id, text: t.betterMark(name, text(now), text(before)));
+    return null;
+  }
+
+  return switch (cur.mode) {
+    LogMode.time => of((s) => s.seconds, secondsText),
+    LogMode.distance => of((s) => s.meters, (v) => '${plainNumber(v)} m'),
+    LogMode.plates => of((s) => s.plates, (v) => l10n.gym.plateN(plainNumber(v)).toLowerCase()),
+    LogMode.assisted when cur.assistKg != null && history.every((h) => h.assistKg != null) => of((s) => s.assistKg!, (v) => t.helpOf(_w(v, unit)), lower: true),
+    _ => null,
+  };
+}
+
 /// Mejor mensaje para un ejercicio comparado con su historial previo.
 Insight? _exerciseInsight(String name, String id, ExerciseSession cur, List<ExerciseSession> history, {WeightUnit unit = WeightUnit.kg}) {
   final prev = history.lastOrNull;
   if (prev == null) return null;
+  if (_otherModeInsight(name, id, cur, history, unit) case final better?) return better;
   final bestKg = history.map((h) => h.maxKg).reduce(math.max);
   final best1RM = history.map((h) => h.best1RM).reduce(math.max);
   final since = sinceText(prev.date, cur.date);

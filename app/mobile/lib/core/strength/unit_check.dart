@@ -58,9 +58,12 @@ double? _median(Iterable<double> values) {
 
 /// Revisa un ejercicio: null si lo anotado calza con su unidad o no hay con qué comparar.
 UnitSuspicion? checkExerciseUnit(DraftExercise e, List<StrengthSet>? previous) {
+  // El número de una placa no tiene unidad, y la ayuda de una banda no es comparable.
+  if (e.mode == LogMode.plates || e.mode == LogMode.assisted) return null;
   final typed = _median([
     for (final s in e.sets)
-      if (s.done && s.type != SetType.warmup) parseAmount(s.kg) ?? 0,
+      // Con las dos mancuernas sumadas se compara el peso de una.
+      if (s.done && s.type != SetType.warmup) (parseAmount(s.kg) ?? 0) / (e.sum ? 2 : 1),
   ]);
   if (typed == null) return null;
   final reference = _median([for (final s in previous ?? const <StrengthSet>[]) if (isEffective(s)) s.kg ?? 0]) ??

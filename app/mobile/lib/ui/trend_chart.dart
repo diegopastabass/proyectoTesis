@@ -54,6 +54,7 @@ class TrendChart<T> extends StatefulWidget {
     this.detail,
     this.onSelect,
     this.showTrend = true,
+    this.smooth,
   });
 
   final List<TrendPoint<T>> points;
@@ -73,15 +74,22 @@ class TrendChart<T> extends StatefulWidget {
   /// Se muestra desde 3 registros en días distintos.
   final bool showTrend;
 
+  /// Tendencia suavizada, un valor por punto. Con ella, los registros pasan a segundo plano
+  /// y la línea principal es la tendencia.
+  final List<double>? smooth;
+
   @override
   State<TrendChart<T>> createState() => _TrendChartState<T>();
 }
 
 class _Geometry {
-  _Geometry({required this.xs, required this.ys, required this.ticks, required this.sy, required this.xTicks, required this.left, this.trend});
+  _Geometry({required this.xs, required this.ys, required this.ticks, required this.sy, required this.xTicks, required this.left, this.trend, this.smooth});
 
   /// Extremos de la línea de tendencia, ya en pantalla (null = sin tendencia).
   final (Offset, Offset)? trend;
+
+  /// Tendencia suavizada, en pantalla.
+  final List<Offset>? smooth;
   final List<double> xs;
   final List<double> ys;
   final List<double> ticks;
@@ -123,7 +131,8 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
       ...data.map((p) => p.value),
       if (widget.reference != null) widget.reference!.value,
       // La recta puede salir un poco del rango de los puntos en los extremos.
-      if (trend != null) ...[trend.at(trend.fromDay), trend.at(trend.toDay)],
+      if (trend != null && widget.smooth == null) ...[trend.at(trend.fromDay), trend.at(trend.toDay)],
+      ...?widget.smooth,
     ];
     final lo = values.reduce(math.min);
     final hi = values.reduce(math.max);
@@ -159,7 +168,11 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
       sy: sy,
       xTicks: xTicks,
       left: left,
-      trend: trend == null ? null : (Offset(sx(trend.fromDay), sy(trend.at(trend.fromDay))), Offset(sx(trend.toDay), sy(trend.at(trend.toDay)))),
+      smooth: switch (widget.smooth) {
+        final s? when s.length == data.length && s.length > 1 => [for (var i = 0; i < s.length; i++) Offset(sx(days[i]), sy(s[i]))],
+        _ => null,
+      },
+      trend: trend == null || widget.smooth != null ? null : (Offset(sx(trend.fromDay), sy(trend.at(trend.fromDay))), Offset(sx(trend.toDay), sy(trend.at(trend.toDay)))),
     );
   }
 
@@ -240,7 +253,10 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
         const SizedBox(height: 4),
         ExcludeSemantics(
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            CustomPaint(size: const Size(18, 8), painter: _DashPainter(c.chartLine.withValues(alpha: 0.7))),
+            if (widget.smooth == null)
+              CustomPaint(size: const Size(18, 8), painter: _DashPainter(c.chartLine.withValues(alpha: 0.7)))
+            else
+              Container(width: 18, height: 3, decoration: BoxDecoration(color: c.chartLine, borderRadius: BorderRadius.circular(2))),
             const SizedBox(width: 6),
             Text(trendText, style: TextStyle(fontSize: 11, color: c.muted, fontFeatures: const [FontFeature.tabularFigures()])),
           ]),
@@ -357,6 +373,8 @@ class _ChartPainter extends CustomPainter {
     }
 
     final n = g.xs.length;
+    final smooth = g.smooth;
+    final raw = smooth == null ? colors.chartLine : colors.chartLine.withValues(alpha: 0.3);
     if (n > 1) {
       final path = Path()..moveTo(g.xs[0], g.ys[0]);
       for (var i = 1; i < n; i++) {
@@ -375,9 +393,24 @@ class _ChartPainter extends CustomPainter {
       canvas.drawPath(
         visible,
         Paint()
-          ..color = colors.chartLine
+          ..color = raw
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
+          ..strokeWidth = smooth == null ? 2 : 1.2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+    if (smooth != null && progress > 0.2) {
+      final line = Path()..moveTo(smooth.first.dx, smooth.first.dy);
+      for (final p in smooth.skip(1)) {
+        line.lineTo(p.dx, p.dy);
+      }
+      canvas.drawPath(
+        line,
+        Paint()
+          ..color = colors.chartLine.withValues(alpha: ((progress - 0.2) / 0.6).clamp(0.0, 1.0))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
       );
@@ -398,9 +431,9 @@ class _ChartPainter extends CustomPainter {
       if (!marked && !isLast && i != active) continue;
       if (progress < (n == 1 ? 0 : i / (n - 1)) * 0.9) continue;
       final center = Offset(g.xs[i], g.ys[i]);
-      final r = i == active ? 6.0 : 4.5;
-      canvas.drawCircle(center, r + 2, Paint()..color = colors.surface);
-      canvas.drawCircle(center, r, Paint()..color = colors.chartLine);
+      final r = i == active ? 6.0 : (smooth == null ? 4.5 : 2.5);
+      if (smooth == null || i == active) canvas.drawCircle(center, r + 2, Paint()..color = colors.surface);
+      canvas.drawCircle(center, r, Paint()..color = i == active ? colors.chartLine : (smooth == null ? colors.chartLine : colors.chartLine.withValues(alpha: 0.55)));
     }
 
     if (active == null && progress >= 1) {

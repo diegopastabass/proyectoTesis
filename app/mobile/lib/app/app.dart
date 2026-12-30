@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config.dart';
 import 'language.dart';
 import 'notification_host.dart';
+import 'privacy.dart';
 import 'providers.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -23,6 +24,9 @@ class AsistenteApp extends ConsumerWidget {
     // Se observa primero: deja puestos los textos con que se arma todo lo de abajo.
     final language = ref.watch(languageProvider);
     ref.listen(languageProvider, (_, _) => redrawEverything(context));
+    // Igual con los números que la persona prefiere no ver.
+    ref.watch(shownProvider);
+    ref.listen(shownProvider, (_, _) => redrawEverything(context));
     final locale = materialLocale(language, ref.watch(systemLanguageProvider).locales);
     return MaterialApp.router(
       title: 'NutriApp',

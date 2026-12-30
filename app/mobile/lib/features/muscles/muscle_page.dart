@@ -10,11 +10,13 @@ import 'package:go_router/go_router.dart';
 import '../../app/awards_providers.dart';
 import '../../app/navigation.dart';
 import '../../app/providers.dart';
+import '../../app/strength_providers.dart';
 import '../../app/theme.dart';
 import '../../app/today_providers.dart';
 import '../../core/common/numbers.dart';
 import '../../core/strength/catalog.dart';
 import '../../core/strength/muscle_detail.dart';
+import '../../core/strength/models.dart';
 import '../../core/strength/muscles.dart';
 import '../../core/training/recovery.dart';
 import '../../l10n/l10n.dart';
@@ -87,7 +89,7 @@ class MusclePage extends ConsumerWidget {
               ListTile(
                 title: ShortText(data.nameOf(best.exerciseId, best.name)),
                 subtitle: Text('${t.e1rm(formatWeight(round1(best.e1rm), best.unit))} · ${relativeDay(best.date)}'),
-                trailing: largeText(context) ? null : Text(formatSet(kg: best.kg, reps: best.reps, unit: best.unit), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.fgStrong)),
+                trailing: largeText(context) ? null : Text(formatStrengthSet(StrengthSet(kg: best.kg, reps: best.reps), unit: best.unit, factor: ref.watch(loadFactorProvider(best.exerciseId))), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.fgStrong)),
                 onTap: () => context.openDetail('/fuerza/historial/${best.workoutId}'),
               ),
             ]),

@@ -6,8 +6,9 @@ import '../app/theme.dart';
 
 /// Una barra por semana (o por día, o por mes), de la más antigua a la actual, que se
 /// destaca. Las líneas de referencia son opcionales. El texto equivalente va en `label`.
+/// Con `onSelect`, tocar una barra la elige; con VoiceOver se recorren deslizando arriba y abajo.
 class WeekBars extends StatelessWidget {
-  const WeekBars({super.key, required this.values, required this.label, this.references = const [], this.names = const [], this.height = 120, this.color, this.highlightLast = true});
+  const WeekBars({super.key, required this.values, required this.label, this.references = const [], this.names = const [], this.height = 120, this.color, this.highlightLast = true, this.selected, this.onSelect});
 
   final List<double> values;
 
@@ -21,23 +22,45 @@ class WeekBars extends StatelessWidget {
   final Color? color;
   final bool highlightLast;
 
+  /// Barra elegida; null = la última.
+  final int? selected;
+  final ValueChanged<int>? onSelect;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final select = onSelect;
+    final chart = _chart(context, c);
+    if (select == null) return chart;
+    final at = selected ?? values.length - 1;
+    return Semantics(
+      onIncrease: at < values.length - 1 ? () => select(at + 1) : null,
+      onDecrease: at > 0 ? () => select(at - 1) : null,
+      child: LayoutBuilder(
+        builder: (context, box) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (d) => select((d.localPosition.dx / box.maxWidth * values.length).floor().clamp(0, values.length - 1)),
+          child: chart,
+        ),
+      ),
+    );
+  }
+
+  Widget _chart(BuildContext context, AppColors c) {
     return Semantics(
       label: label,
       excludeSemantics: true,
       child: SizedBox(
         height: height + (names.isEmpty ? 0 : MediaQuery.textScalerOf(context).scale(16)),
         width: double.infinity,
-        child: CustomPaint(painter: _BarsPainter(values, references, names, c, color ?? c.primary, highlightLast, height, MediaQuery.textScalerOf(context), DefaultTextStyle.of(context).style)),
+        child: CustomPaint(painter: _BarsPainter(values, references, names, c, color ?? c.primary, highlightLast, selected, height, MediaQuery.textScalerOf(context), DefaultTextStyle.of(context).style)),
       ),
     );
   }
 }
 
 class _BarsPainter extends CustomPainter {
-  _BarsPainter(this.values, this.references, this.names, this.colors, this.color, this.highlightLast, this.height, this.scaler, this.base);
+  _BarsPainter(this.values, this.references, this.names, this.colors, this.color, this.highlightLast, this.selected, this.height, this.scaler, this.base);
 
   final List<double> values;
   final List<double> references;
@@ -45,6 +68,7 @@ class _BarsPainter extends CustomPainter {
   final AppColors colors;
   final Color color;
   final bool highlightLast;
+  final int? selected;
   final double height;
   final TextScaler scaler;
   final TextStyle base;
@@ -79,7 +103,7 @@ class _BarsPainter extends CustomPainter {
     }
     for (final (i, v) in values.indexed) {
       final x = step * i + (step - bar) / 2;
-      final current = highlightLast && i == values.length - 1;
+      final current = highlightLast && i == (selected ?? values.length - 1);
       if (v > 0) {
         canvas.drawRRect(
           RRect.fromRectAndCorners(Rect.fromLTRB(x, y(v), x + bar, height), topLeft: const Radius.circular(5), topRight: const Radius.circular(5)),
@@ -94,5 +118,5 @@ class _BarsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BarsPainter old) => old.values != values || old.colors != colors || old.names != names || old.scaler != scaler;
+  bool shouldRepaint(_BarsPainter old) => old.values != values || old.colors != colors || old.names != names || old.scaler != scaler || old.selected != selected;
 }

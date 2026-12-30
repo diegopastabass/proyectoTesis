@@ -27,5 +27,9 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HomeWidgetPlugin") {
       HomeWidgetPlugin.register(with: registrar)
     }
+    // Archivos, Face ID y avisos por voz.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "DevicePlugin") {
+      DevicePlugin.register(with: registrar)
+    }
   }
 }

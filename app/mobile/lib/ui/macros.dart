@@ -2,12 +2,20 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../app/privacy.dart';
 import '../app/theme.dart';
 import '../core/common/date.dart';
 import '../core/nutrition/models.dart';
 import '../l10n/l10n.dart';
 import 'format.dart';
 import 'widgets.dart';
+
+/// Los nutrientes que se muestran: sin las calorías si la persona las ocultó.
+List<MacroKey> get shownMacros => [for (final k in MacroKey.values) if (shown.kcal || k != MacroKey.kcal) k];
+
+/// La cifra que resume una comida: sus calorías o, si están ocultas, su proteína.
+String mealFigure(Macros m) =>
+    shown.kcal ? '${formatMacro(MacroKey.kcal, m.kcal)} kcal' : l10n.tracking.proteinFigure(formatMacro(MacroKey.protein, m.protein));
 
 /// "520 kcal · P 30 · C 60 · G 12 · Fib 4" con el color de cada macro.
 class MacroInline extends StatelessWidget {
@@ -24,7 +32,7 @@ class MacroInline extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final spans = <InlineSpan>[];
-    for (final k in MacroKey.values) {
+    for (final k in shownMacros) {
       if (spans.isNotEmpty) spans.add(TextSpan(text: '  ', style: TextStyle(color: c.faint)));
       if (k == MacroKey.fiber && fiberMissing) {
         spans.add(TextSpan(text: '${k.short} –', semanticsLabel: l10n.common.noFiberData, style: TextStyle(color: c.macro(k))));
@@ -123,10 +131,13 @@ class MacroBar extends StatelessWidget {
 
 /// Selector de día: ‹ Hoy · lun, 27 oct › [ir a hoy]
 class DateNav extends StatelessWidget {
-  const DateNav({super.key, required this.date, required this.onChanged});
+  const DateNav({super.key, required this.date, required this.onChanged, this.past = false});
 
   final String date;
   final ValueChanged<String> onChanged;
+
+  /// Solo días pasados u hoy: una medida o una foto no se anotan en el futuro.
+  final bool past;
 
   @override
   Widget build(BuildContext context) {
@@ -147,7 +158,7 @@ class DateNav extends StatelessWidget {
       ),
       IconButton(
         visualDensity: VisualDensity.compact,
-        onPressed: () => onChanged(addDays(date, 1)),
+        onPressed: past && date.compareTo(today) >= 0 ? null : () => onChanged(addDays(date, 1)),
         icon: const Icon(Icons.chevron_right),
         tooltip: l10n.common.nextDay,
       ),

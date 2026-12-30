@@ -10,6 +10,9 @@ import 'package:flutter/services.dart';
 class HomeWidgetData {
   static const hiddenStreak = -1;
 
+  /// Calorías que la persona no quiere ver: el widget muestra la proteína en su lugar.
+  static const hiddenKcal = -1.0;
+
   const HomeWidgetData({
     required this.date,
     required this.streak,

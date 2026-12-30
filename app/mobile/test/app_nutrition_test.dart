@@ -16,7 +16,7 @@ void main() {
   testWidgets('registra una lista y la ve en el diario', (tester) async {
     final container = await bootApp(tester);
     await go(tester, container, '/diario');
-    expect(find.text('Sin registros este día'), findsOneWidget);
+    expect(find.byTooltip('Agregar a almuerzo'), findsOneWidget, reason: 'cada comida tiene su «+», también vacía');
 
     await go(tester, container, '/registrar');
     await analyze(tester);
@@ -26,17 +26,17 @@ void main() {
     await tap(tester, find.text('Guardar'));
     expect(find.textContaining('Tu rango'), findsOneWidget, reason: 'vuelve al diario');
     expect(find.text('Arroz blanco cocido'), findsOneWidget);
-    expect(find.text('Sin registros este día'), findsNothing);
   });
 
   testWidgets('cambiar de pestaña conserva lo escrito, el día y la comida; guardar deja todo limpio', (tester) async {
     final container = await bootApp(tester);
     await go(tester, container, '/registrar');
+    await tap(tester, find.widgetWithText(ActionChip, 'Lista'));
     final field = find.byType(TextField).first;
     String text() => tester.widget<TextField>(field).controller!.text;
     await tester.enterText(field, 'Arroz 100g');
     await tap(tester, find.byTooltip('Día anterior'));
-    await tap(tester, find.text('Cena'));
+    await pickMeal(tester, 'Cena');
     await tap(tester, find.bySemanticsLabel('Diario'));
     expect(find.textContaining('Tu rango'), findsOneWidget);
     await tap(tester, find.bySemanticsLabel('Registrar'));
@@ -89,8 +89,8 @@ void main() {
     final container = await bootApp(tester, photo: Uint8List.fromList([1]));
     await go(tester, container, '/registrar');
     await tap(tester, find.byTooltip('Día anterior'));
-    await tap(tester, find.text('Cena'));
-    await tap(tester, find.text('Con foto'));
+    await pickMeal(tester, 'Cena');
+    await tap(tester, find.widgetWithText(ActionChip, 'Foto'));
     await tap(tester, find.text('Sacar o elegir una foto'));
     await tap(tester, find.byTooltip(RegExp('^Confirmar')));
     await tap(tester, find.text('Guardar en mi diario'));
@@ -234,10 +234,9 @@ void main() {
   testWidgets('repite el desayuno de ayer con un toque', (tester) async {
     final container = await bootApp(tester);
     await go(tester, container, '/diario');
-    expect(find.text('Repetir de ayer'), findsOneWidget);
-    await tap(tester, find.bySemanticsLabel('Copiar desayuno'));
+    await tap(tester, find.bySemanticsLabel('Repetir en desayuno'));
     expect(find.text('Avena en hojuelas'), findsOneWidget);
-    expect(find.bySemanticsLabel('Copiar desayuno'), findsNothing);
+    expect(find.bySemanticsLabel('Repetir en desayuno'), findsNothing);
     final today = await tester.runAsync(() => container.read(dayEntriesProvider(todayKey()).future));
     expect(today!.map((e) => e.name), ['Avena en hojuelas', 'Leche semidescremada']);
   });

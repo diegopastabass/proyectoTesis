@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/cardio_providers.dart';
 import '../../app/navigation.dart';
+import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/activity/calendar.dart';
@@ -168,7 +169,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             ListTile(
               leading: Icon(Icons.restaurant, color: kindColor(c, ActivityKind.nutrition)),
               title: Text(day?.has(ActivityKind.nutrition) ?? false ? l10n.activity.entries(day!.entries, day.entries) : l10n.activity.noMeals),
-              subtitle: day?.has(ActivityKind.nutrition) ?? false ? Text('${formatMacro(MacroKey.kcal, day!.kcal)} kcal') : null,
+              subtitle: shown.kcal && (day?.has(ActivityKind.nutrition) ?? false) ? Text('${formatMacro(MacroKey.kcal, day!.kcal)} kcal') : null,
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 Navigator.pop(sheet);

@@ -79,9 +79,14 @@ abstract interface class RecipeRepository {
 abstract interface class DiaryRepository {
   Stream<List<DiaryEntry>> watchDay(String uid, String date);
 
-  /// Agrega los registros y actualiza el resumen del día en la misma escritura.
-  Future<void> addEntries(String uid, String date, List<NewDiaryEntry> entries);
+  /// Agrega los registros y actualiza el resumen del día en la misma escritura. Devuelve
+  /// sus ids, en el mismo orden.
+  Future<List<String>> addEntries(String uid, String date, List<NewDiaryEntry> entries);
   Future<void> deleteEntry(String uid, String date, DiaryEntry entry);
+
+  /// Reemplaza un registro por `after` (con el mismo id). Si `to` es otro día, lo mueve y
+  /// corrige el resumen de los dos días en la misma escritura.
+  Future<void> updateEntry(String uid, String date, DiaryEntry before, DiaryEntry after, {required String to});
 
   /// Agua tomada en el día (ml).
   Stream<double> watchWater(String uid, String date);
@@ -156,7 +161,10 @@ abstract interface class ProfileRepository {
 abstract interface class StrengthRepository {
   /// Rutinas ordenadas por nombre.
   Stream<List<Routine>> watchRoutines(String uid);
-  Future<String> saveRoutine(String uid, {required String name, required List<RoutineExercise> exercises, String? id});
+
+
+  /// `note` y `folder` en null dejan lo que había; vacíos lo borran.
+  Future<String> saveRoutine(String uid, {required String name, required List<RoutineExercise> exercises, String? id, String? note, String? folder});
   Future<void> deleteRoutine(String uid, String id);
 
   /// De la más reciente a la más antigua.
@@ -164,7 +172,8 @@ abstract interface class StrengthRepository {
   Future<String> saveWorkout(String uid, NewWorkout workout);
   Future<void> deleteWorkout(String uid, String id);
 
-  /// Vuelve a guardar una sesión borrada con su mismo id (para "Deshacer").
+  /// Guarda la sesión completa con su mismo id: para "Deshacer" al borrarla y para
+  /// corregir una ya guardada.
   Future<void> restoreWorkout(String uid, Workout workout);
 
   /// Cambia el esfuerzo percibido de una sesión ya guardada.
@@ -181,7 +190,11 @@ abstract interface class StrengthRepository {
   Future<void> saveExerciseNote(String uid, String exerciseId, String note);
 
   Stream<List<Exercise>> watchCustomExercises(String uid);
-  Future<Exercise> createCustomExercise(String uid, {required String name, String? equipment, required List<String> primary});
+  Future<Exercise> createCustomExercise(String uid, {required String name, String? equipment, required List<String> primary, List<String> secondary = const []});
+
+  /// Corrige un ejercicio propio (o lo vuelve a crear con su mismo id, para "Deshacer").
+  Future<void> saveCustomExercise(String uid, Exercise exercise);
+  Future<void> deleteCustomExercise(String uid, String id);
 }
 
 /// Respaldo en la nube de las actividades de cardio. La fuente de verdad está en
@@ -209,6 +222,24 @@ enum SettingsDoc {
 
   /// Desafío del mes.
   challenge,
+
+  /// Ejercicios favoritos y cómo se anota cada uno.
+  exercises,
+
+  /// Gimnasios, con sus barras, discos y máquinas.
+  gyms,
+
+  /// Zapatillas y bicicletas, y la que se usa siempre.
+  gear,
+
+  /// Últimas importaciones, para poder deshacerlas.
+  imports,
+
+  /// Comidas guardadas como plantilla y aguas propias.
+  meals,
+
+  /// Revisión semanal: lo ya respondido.
+  review,
 }
 
 abstract interface class SettingsRepository {
@@ -223,6 +254,10 @@ abstract interface class SettingsRepository {
 abstract interface class LookupRepository {
   /// Producto de Open Food Facts por código; null si no existe.
   Future<OffDraft?> lookupBarcode(String code);
+
+  /// Productos de Open Food Facts cuyo nombre calza con el texto. Admiten pocas búsquedas
+  /// por minuto y piden no usarla a cada letra: solo se llama cuando la persona lo pide.
+  Future<List<OffDraft>> searchProducts(String query);
 
   /// Instrucciones (en inglés) del catálogo de ejercicios.
   Future<List<String>> exerciseInstructions(String exerciseId);

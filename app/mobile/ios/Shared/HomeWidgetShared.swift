@@ -56,7 +56,8 @@ struct HomeSummary: Codable {
   func forToday(_ now: Date = Date()) -> HomeSummary {
     guard date != HomeSummary.todayKey(now) else { return self }
     var s = self
-    s.kcal = 0
+    // -1 = la persona no quiere ver las calorías.
+    if s.kcal >= 0 { s.kcal = 0 }
     s.protein = 0
     s.waterMl = 0
     s.carbs = 0

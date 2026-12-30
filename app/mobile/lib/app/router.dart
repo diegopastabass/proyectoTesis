@@ -21,6 +21,8 @@ import '../features/cardio/cardio_history_page.dart';
 import '../features/cardio/cardio_sources_pages.dart';
 import '../features/cardio/cardio_home_page.dart';
 import '../features/cardio/export_page.dart';
+import '../features/cardio/gear_page.dart';
+import '../features/cardio/manual_page.dart';
 import '../features/cardio/recording_page.dart';
 import '../features/cardio/save_activity_page.dart';
 import '../features/community/compose_page.dart';
@@ -38,15 +40,20 @@ import '../features/nutrition/log_page.dart';
 import '../features/nutrition/progress_page.dart';
 import '../features/nutrition/recipe_editor_page.dart';
 import '../features/nutrition/recipes_page.dart';
+import '../features/nutrition/review_page.dart';
 import '../features/settings/body_profile_page.dart';
 import '../features/settings/credits_page.dart';
 import '../features/settings/notifications_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/strength/edit_workout_page.dart';
 import '../features/strength/exercise_detail_page.dart';
 import '../features/strength/exercises_page.dart';
+import '../features/strength/gyms_pages.dart';
 import '../features/strength/history_page.dart';
+import '../features/strength/import_page.dart';
 import '../features/strength/programs_page.dart';
 import '../features/strength/routine_editor_page.dart';
+import '../features/strength/routine_preview_page.dart';
 import '../features/strength/strength_home_page.dart';
 import '../features/strength/strength_progress_page.dart';
 import '../features/strength/workout_detail_page.dart';
@@ -135,6 +142,7 @@ final _tabs = {
         routes: [GoRoute(path: 'exportar', builder: (_, s) => ExportPage(id: s.pathParameters['id']!))],
       ),
     ]),
+    _tab('/cardio/equipo', (_) => const GearPage()),
     // Progreso: el cuerpo, los músculos, los rangos, la fuerza, la carga (suma fuerza y
     // cardio) y la constancia.
     _tab('/progreso', (_) => const ProgressPage(), daily: true),
@@ -161,7 +169,7 @@ final _tabs = {
 };
 
 /// Rutas de las pantallas de diseño con datos simulados (solo en modo demostración).
-const _previewPaths = ['/escaner', '/comunidad', '/metas', '/premium', '/ajustes/datos', '/cardio/manual', '/cardio/reloj', '/cardio/archivo', '/diario/comida'];
+const _previewPaths = ['/escaner', '/comunidad', '/metas', '/premium', '/ajustes/datos', '/cardio/reloj', '/cardio/archivo', '/diario/comida'];
 
 const _termsPath = '/bienvenida/terminos';
 
@@ -195,12 +203,18 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
       GoRoute(path: '/ajustes', builder: (_, _) => const SettingsPage()),
+      GoRoute(path: '/ajustes/gimnasios', builder: (_, _) => const GymsPage()),
+      GoRoute(path: '/ajustes/gimnasios/:id', builder: (_, s) => GymPage(id: s.pathParameters['id']!)),
       GoRoute(path: '/pasos', builder: (_, s) => StepsPage(initialDate: s.uri.queryParameters['d'])),
       GoRoute(path: '/perfil', builder: (_, _) => const BodyProfilePage()),
+      GoRoute(path: '/progreso/revision', builder: (_, _) => const WeeklyReviewPage()),
       GoRoute(path: '/notificaciones', builder: (_, _) => const NotificationsPage()),
       // Entrenar, grabar y guardar ocupan toda la pantalla (sin barras), para no tocar nada
       // por error. Al minimizar se vuelve a donde se estaba.
       GoRoute(path: '/fuerza/entrenar', pageBuilder: (_, s) => _fullScreen(s, const WorkoutPage())),
+      GoRoute(path: '/fuerza/previa/:id', builder: (_, s) => RoutinePreviewPage(id: s.pathParameters['id']!)),
+      GoRoute(path: '/fuerza/editar/:id', builder: (_, s) => EditWorkoutPage(id: s.pathParameters['id']!)),
+      GoRoute(path: '/fuerza/importar', builder: (_, _) => const ImportPage()),
       // Lo que se consulta desde la sesión en curso se abre sobre ella (ver `openDetail`).
       GoRoute(path: '/ver/fuerza/ejercicios/:id', builder: (_, s) => Scaffold(body: ExerciseDetailPage(id: s.pathParameters['id']!))),
       GoRoute(path: '/ver/fuerza/historial/:id', builder: (_, s) => Scaffold(body: WorkoutDetailPage(id: s.pathParameters['id']!))),
@@ -232,7 +246,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           example: s.uri.queryParameters['ejemplo'] == '1',
         ),
       ),
-      GoRoute(path: '/cardio/manual', builder: (_, s) => ManualCardioPage(example: s.uri.queryParameters['ejemplo'] == '1')),
+      GoRoute(path: '/cardio/manual', builder: (_, s) => ManualCardioPage(example: s.uri.queryParameters['ejemplo'] == '1', id: s.uri.queryParameters['id'])),
       GoRoute(path: '/cardio/reloj', builder: (_, s) => WatchImportPage(connected: s.uri.queryParameters['estado'] == 'conectado')),
       GoRoute(path: '/cardio/archivo', builder: (_, s) => FitUploadPage(estado: s.uri.queryParameters['estado'])),
       GoRoute(

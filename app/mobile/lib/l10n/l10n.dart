@@ -17,7 +17,9 @@ import 'cardio.dart';
 import 'common.dart';
 import 'community.dart';
 import 'format.dart';
+import 'gym.dart';
 import 'load.dart';
+import 'meals.dart';
 import 'muscles.dart';
 import 'nav.dart';
 import 'notices.dart';
@@ -26,10 +28,12 @@ import 'pace.dart';
 import 'plan.dart';
 import 'programs.dart';
 import 'quick.dart';
+import 'route.dart';
 import 'settings.dart';
 import 'strength.dart';
 import 'terms.dart';
 import 'today.dart';
+import 'tracking.dart';
 import 'welcome.dart';
 
 enum AppLanguage {
@@ -56,11 +60,15 @@ class L10n {
   SettingsTexts get settings => const SettingsTexts();
   NoticesTexts get notices => const NoticesTexts();
   StrengthTexts get strength => const StrengthTexts();
+  GymTexts get gym => const GymTexts();
+  MealTexts get meals => const MealTexts();
+  TrackingTexts get tracking => const TrackingTexts();
   MusclesTexts get muscles => const MusclesTexts();
   AwardsTexts get awards => const AwardsTexts();
   LoadTexts get load => const LoadTexts();
   PlanTexts get plan => const PlanTexts();
   CardioTexts get cardio => const CardioTexts();
+  RouteTexts get route => const RouteTexts();
   ProgramsTexts get programs => const ProgramsTexts();
   ActivityTexts get activity => const ActivityTexts();
   AiTexts get ai => const AiTexts();
@@ -98,6 +106,14 @@ class L10nEn implements L10n {
   @override
   StrengthTexts get strength => const StrengthTextsEn();
   @override
+  GymTexts get gym => const GymTextsEn();
+
+  @override
+  MealTexts get meals => const MealTextsEn();
+
+  @override
+  TrackingTexts get tracking => const TrackingTextsEn();
+  @override
   MusclesTexts get muscles => const MusclesTextsEn();
   @override
   AwardsTexts get awards => const AwardsTextsEn();
@@ -107,6 +123,8 @@ class L10nEn implements L10n {
   PlanTexts get plan => const PlanTextsEn();
   @override
   CardioTexts get cardio => const CardioTextsEn();
+  @override
+  RouteTexts get route => const RouteTextsEn();
   @override
   ProgramsTexts get programs => const ProgramsTextsEn();
   @override

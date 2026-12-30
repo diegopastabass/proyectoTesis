@@ -20,6 +20,8 @@
 		B1A2C3D4E5F60718293A4B02 /* HomeWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A2C3D4E5F60718293A4B01 /* HomeWidgetShared.swift */; };
 		B1A2C3D4E5F60718293A4B03 /* HomeWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A2C3D4E5F60718293A4B01 /* HomeWidgetShared.swift */; };
 		B1A2C3D4E5F60718293A4B05 /* HomeWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A2C3D4E5F60718293A4B04 /* HomeWidgetPlugin.swift */; };
+		D3C4E5F6A7B8091A2B3C4D05 /* DevicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C4E5F6A7B8091A2B3C4D04 /* DevicePlugin.swift */; };
+		D3C4E5F6A7B8091A2B3C4D07 /* PoseCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C4E5F6A7B8091A2B3C4D06 /* PoseCamera.swift */; };
 		B1A2C3D4E5F60718293A4B07 /* HomeSummaryWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A2C3D4E5F60718293A4B06 /* HomeSummaryWidget.swift */; };
 		04CE78A4A1A48B00D61A0DEB /* RestTimerShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAFE6DEB084E748E510A5C8C /* RestTimerShared.swift */; };
 		0893982655C2DB2132E2B9C3 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 433DAD80F3E23B21DF0B8FEB /* ActivityKit.framework */; };
@@ -98,6 +100,8 @@
 		C2B3D4E5F6A70819203A4B06 /* RouteLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RouteLiveActivity.swift; sourceTree = "<group>"; };
 		B1A2C3D4E5F60718293A4B01 /* HomeWidgetShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeWidgetShared.swift; sourceTree = "<group>"; };
 		B1A2C3D4E5F60718293A4B04 /* HomeWidgetPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeWidgetPlugin.swift; sourceTree = "<group>"; };
+		D3C4E5F6A7B8091A2B3C4D04 /* DevicePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DevicePlugin.swift; sourceTree = "<group>"; };
+		D3C4E5F6A7B8091A2B3C4D06 /* PoseCamera.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PoseCamera.swift; sourceTree = "<group>"; };
 		B1A2C3D4E5F60718293A4B06 /* HomeSummaryWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeSummaryWidget.swift; sourceTree = "<group>"; };
 		B1A2C3D4E5F60718293A4B08 /* RestTimerWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RestTimerWidget.entitlements; sourceTree = "<group>"; };
 		048B9E87B4406496A639E4F6 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
@@ -248,6 +252,8 @@
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				3C1C9BCF4B0DCFF91C179683 /* RestTimerPlugin.swift */,
 				B1A2C3D4E5F60718293A4B04 /* HomeWidgetPlugin.swift */,
+				D3C4E5F6A7B8091A2B3C4D04 /* DevicePlugin.swift */,
+				D3C4E5F6A7B8091A2B3C4D06 /* PoseCamera.swift */,
 				C2B3D4E5F6A70819203A4B04 /* RouteActivityPlugin.swift */,
 			);
 			path = Runner;
@@ -459,6 +465,8 @@
 				04CE78A4A1A48B00D61A0DEB /* RestTimerShared.swift in Sources */,
 				65E6CEA62EEA3E00DC7ACBCA /* RestTimerPlugin.swift in Sources */,
 				B1A2C3D4E5F60718293A4B05 /* HomeWidgetPlugin.swift in Sources */,
+				D3C4E5F6A7B8091A2B3C4D05 /* DevicePlugin.swift in Sources */,
+				D3C4E5F6A7B8091A2B3C4D07 /* PoseCamera.swift in Sources */,
 				B1A2C3D4E5F60718293A4B02 /* HomeWidgetShared.swift in Sources */,
 				C2B3D4E5F6A70819203A4B02 /* RouteActivityShared.swift in Sources */,
 				D3C4E5F6A708192A3B4C5D02 /* AppText.swift in Sources */,

@@ -164,37 +164,24 @@ class MemoryDiaryRepository implements DiaryRepository {
 
   _Live<Map<String, LoggedDay>> _summary(String uid) => _index.putIfAbsent(uid, () => _Live({}));
 
-  void _store(String uid, String date, List<NewDiaryEntry> entries, {required bool onTime}) {
+  List<String> _store(String uid, String date, List<NewDiaryEntry> entries, {required bool onTime}) {
     final now = DateTime.now().millisecondsSinceEpoch;
     final day = _day(uid, date);
-    day.value = [
-      ...day.value,
-      for (final e in entries)
-        DiaryEntry(
-          id: _newId('entry'),
-          createdAt: now,
-          kind: e.kind,
-          refId: e.refId,
-          name: e.name,
-          grams: e.grams,
-          servings: e.servings,
-          macros: e.macros,
-          meal: e.meal,
-          rawInput: e.rawInput,
-          source: e.source,
-          activityId: e.activityId,
-        ),
-    ];
+    final added = [for (final e in entries) DiaryEntry.of(e, id: _newId('entry'), createdAt: now)];
+    day.value = [...day.value, ...added];
+    _summarize(uid, date, onTime: onTime);
+    return [for (final e in added) e.id];
+  }
+
+  /// Rehace el resumen de un día con sus registros.
+  void _summarize(String uid, String date, {bool onTime = false}) {
+    final entries = _day(uid, date).value;
     final index = _summary(uid);
     final previous = index.value[date];
+    if (previous == null && entries.isEmpty) return;
     index.value = {
       ...index.value,
-      date: LoggedDay(
-        date: date,
-        entries: day.value.length,
-        kcal: sumMacros(day.value.map((e) => e.macros)).kcal,
-        onTime: (previous?.onTime ?? false) || onTime,
-      ),
+      date: LoggedDay(date: date, entries: entries.length, kcal: sumMacros(entries.map((e) => e.macros)).kcal, onTime: (previous?.onTime ?? false) || onTime),
     };
   }
 
@@ -202,20 +189,28 @@ class MemoryDiaryRepository implements DiaryRepository {
   Stream<List<DiaryEntry>> watchDay(String uid, String date) => _day(uid, date).stream;
 
   @override
-  Future<void> addEntries(String uid, String date, List<NewDiaryEntry> entries) async =>
+  Future<List<String>> addEntries(String uid, String date, List<NewDiaryEntry> entries) async =>
       _store(uid, date, entries, onTime: loggedOnTime(date, todayKey()));
+
+  @override
+  Future<void> updateEntry(String uid, String date, DiaryEntry before, DiaryEntry after, {required String to}) async {
+    final fixed = DiaryEntry.of(after, id: before.id, createdAt: before.createdAt);
+    final day = _day(uid, date);
+    if (to == date) {
+      day.value = [for (final e in day.value) e.id == before.id ? fixed : e];
+    } else {
+      day.value = [for (final e in day.value) if (e.id != before.id) e];
+      _day(uid, to).value = [..._day(uid, to).value, fixed];
+      _summarize(uid, to, onTime: loggedOnTime(to, todayKey()));
+    }
+    _summarize(uid, date);
+  }
 
   @override
   Future<void> deleteEntry(String uid, String date, DiaryEntry entry) async {
     final day = _day(uid, date);
     day.value = day.value.where((e) => e.id != entry.id).toList();
-    final index = _summary(uid);
-    final previous = index.value[date];
-    if (previous == null) return;
-    index.value = {
-      ...index.value,
-      date: LoggedDay(date: date, entries: day.value.length, kcal: sumMacros(day.value.map((e) => e.macros)).kcal, onTime: previous.onTime),
-    };
+    _summarize(uid, date);
   }
 
   final _water = <String, _Live<double>>{};
@@ -235,12 +230,7 @@ class MemoryDiaryRepository implements DiaryRepository {
   Future<void> restoreEntry(String uid, String date, DiaryEntry entry) async {
     final day = _day(uid, date);
     day.value = [...day.value, entry]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    final index = _summary(uid);
-    final previous = index.value[date];
-    index.value = {
-      ...index.value,
-      date: LoggedDay(date: date, entries: day.value.length, kcal: sumMacros(day.value.map((e) => e.macros)).kcal, onTime: previous?.onTime ?? false),
-    };
+    _summarize(uid, date);
   }
 
   @override
@@ -369,11 +359,19 @@ class MemoryStrengthRepository implements StrengthRepository {
   Stream<List<Routine>> watchRoutines(String uid) => _routines.stream.map((l) => [...l]..sort((a, b) => a.name.compareTo(b.name)));
 
   @override
-  Future<String> saveRoutine(String uid, {required String name, required List<RoutineExercise> exercises, String? id}) async {
+  Future<String> saveRoutine(String uid, {required String name, required List<RoutineExercise> exercises, String? id, String? note, String? folder}) async {
     final key = id ?? _newId('routine');
+    final old = _routines.value.where((r) => r.id == key).firstOrNull;
     _routines.value = [
       ..._routines.value.where((r) => r.id != key),
-      Routine(id: key, name: name, exercises: exercises, updatedAt: DateTime.now().millisecondsSinceEpoch),
+      Routine(
+        id: key,
+        name: name,
+        exercises: exercises,
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+        note: note ?? old?.note ?? '',
+        folder: folder ?? old?.folder ?? '',
+      ),
     ];
     return key;
   }
@@ -422,11 +420,17 @@ class MemoryStrengthRepository implements StrengthRepository {
   Stream<List<Exercise>> watchCustomExercises(String uid) => _custom.stream;
 
   @override
-  Future<Exercise> createCustomExercise(String uid, {required String name, String? equipment, required List<String> primary}) async {
-    final e = Exercise(id: '$customExercisePrefix${_newId('ex')}', name: name, equipment: equipment, primary: primary, custom: true);
+  Future<Exercise> createCustomExercise(String uid, {required String name, String? equipment, required List<String> primary, List<String> secondary = const []}) async {
+    final e = Exercise(id: '$customExercisePrefix${_newId('ex')}', name: name, equipment: equipment, primary: primary, secondary: secondary, custom: true);
     _custom.value = [..._custom.value, e];
     return e;
   }
+
+  @override
+  Future<void> saveCustomExercise(String uid, Exercise exercise) async => _custom.value = [..._custom.value.where((e) => e.id != exercise.id), exercise];
+
+  @override
+  Future<void> deleteCustomExercise(String uid, String id) async => _custom.value = _custom.value.where((e) => e.id != id).toList();
 }
 
 class MemorySettingsRepository implements SettingsRepository {
@@ -475,6 +479,9 @@ class MemoryCardioRepository implements CardioRepository {
 class OfflineLookupRepository implements LookupRepository {
   @override
   Future<OffDraft?> lookupBarcode(String code) async => null;
+
+  @override
+  Future<List<OffDraft>> searchProducts(String query) async => const [];
 
   @override
   Future<List<String>> exerciseInstructions(String exerciseId) async => const [];

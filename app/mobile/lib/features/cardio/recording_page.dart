@@ -13,6 +13,9 @@ import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 import 'cardio_widgets.dart';
 import 'fueling_widgets.dart';
+import 'live_widgets.dart';
+import 'outing_options.dart';
+import 'route_photos.dart';
 
 /// Pantalla de grabación: tiempo grande, métricas de la disciplina y el mapa.
 class RecordingPage extends ConsumerStatefulWidget {
@@ -24,6 +27,7 @@ class RecordingPage extends ConsumerStatefulWidget {
 
 class _RecordingPageState extends ConsumerState<RecordingPage> {
   Timer? _tick;
+  bool _locked = false;
 
   @override
   void initState() {
@@ -46,6 +50,26 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
     if (mounted) context.pushReplacement('/cardio/guardar');
   }
 
+  void _lap() {
+    HapticFeedback.mediumImpact();
+    final inPlan = ref.read(recordingProvider)?.recording.step != null;
+    final lap = ref.read(recordingProvider.notifier).markLap();
+    if (lap == null || inPlan) return;
+    final n = ref.read(recordingProvider)!.recording.marks.length;
+    showToast(context, l10n.route.lapDone(n, formatClockDuration(lap.seconds.toDouble()), lap.distanceM < 1000 ? formatMeters(lap.distanceM) : formatKm(lap.distanceM)), icon: Icons.flag_outlined);
+  }
+
+  Future<void> _photo() async {
+    final bytes = await takeRoutePhoto(context, ref);
+    if (bytes == null || !mounted) return;
+    await runGuarded(context, () => ref.read(recordingProvider.notifier).addPhoto(bytes), success: l10n.route.photoSaved);
+  }
+
+  Future<void> _goal(Recording r) async {
+    final choice = await showGoalSheet(context, discipline: r.discipline, current: r.plan);
+    if (choice != null) ref.read(recordingProvider.notifier).setPlan(choice.plan);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -66,7 +90,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
     final ctrl = ref.read(recordingProvider.notifier);
 
     final live = switch (r.discipline) {
-      Discipline.running => [
+      Discipline.running || Discipline.other => [
         Metric(l10n.common.distance, formatKm(stats.distanceM)),
         Metric(l10n.cardio.averagePace, formatPace(stats.paceSPerKm)),
         Metric(l10n.cardio.currentPace, currentSpeed > 0.5 ? formatPace(1000 / currentSpeed) : '–'),
@@ -86,7 +110,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
       ],
     };
 
-    return Scaffold(
+    final page = Scaffold(
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -101,6 +125,8 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
                       child: DisciplinePicker(value: r.discipline, onChanged: ctrl.setDiscipline, compact: true),
                     ),
                   ),
+                  if (r.plan == null)
+                    IconButton(tooltip: l10n.route.goalTitle, onPressed: () => _goal(r), icon: Icon(Icons.flag_outlined, size: 20, color: c.muted)),
                   if (r.fuel == null)
                     IconButton(
                       tooltip: l10n.cardio.turnOnFueling,
@@ -124,7 +150,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
                       padding: const EdgeInsets.symmetric(vertical: 5),
                       decoration: ShapeDecoration(color: c.warning.withValues(alpha: 0.18), shape: const StadiumBorder()),
                       child: Text(
-                        l10n.cardio.pausedCaps,
+                        r.autoPaused ? l10n.route.autoPaused : l10n.cardio.pausedCaps,
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1, color: c.warning),
                       ),
@@ -172,19 +198,32 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
                 ),
               ),
             ),
+            if (r.plan != null) PlanLiveCard(recording: r, now: now, onTap: () => _goal(r)),
             if (r.fuel case final fuel?) FuelLiveBar(session: fuel, activeS: r.activeMs(now) ~/ 1000, discipline: r.discipline),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: LayoutBuilder(
-                  builder: (_, box) => RouteMap(
-                    segments: [
-                      for (final s in r.segments) [for (final p in s) p.latLng],
-                    ],
-                    current: fix == null ? null : LatLng(fix.latitude, fix.longitude),
-                    follow: true,
-                    height: box.maxHeight,
-                  ),
+                  builder: (_, box) => Stack(children: [
+                    RouteMap(
+                      segments: [
+                        for (final s in r.segments) [for (final p in s) p.latLng],
+                      ],
+                      current: fix == null ? null : LatLng(fix.latitude, fix.longitude),
+                      follow: true,
+                      height: box.maxHeight,
+                    ),
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: IconButton(
+                        style: IconButton.styleFrom(backgroundColor: c.card, foregroundColor: c.fgStrong),
+                        tooltip: l10n.route.takePhoto,
+                        onPressed: _photo,
+                        icon: const Icon(Icons.photo_camera_outlined, size: 22),
+                      ),
+                    ),
+                  ]),
                 ),
               ),
             ),
@@ -221,9 +260,18 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
                           ),
                         ],
                       )
-                    : Center(
+                    : Row(
                         key: const ValueKey('recording'),
-                        child: Semantics(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          Expanded(
+                            child: Center(
+                              child: r.step == null
+                                  ? RoundAction(icon: Icons.outlined_flag, label: l10n.route.lap, hint: l10n.route.markLap, onPressed: _lap)
+                                  : RoundAction(icon: Icons.skip_next, label: l10n.route.nextStep, hint: l10n.route.nextStepHint, onPressed: _lap),
+                            ),
+                          ),
+                        Semantics(
                           container: true,
                           button: true,
                           label: l10n.cardio.pause,
@@ -252,6 +300,20 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
                             ),
                           ),
                         ),
+                          Expanded(
+                            child: Center(
+                              child: RoundAction(
+                                icon: Icons.lock_outline,
+                                label: l10n.route.lockShort,
+                                hint: l10n.route.lock,
+                                onPressed: () {
+                                  HapticFeedback.mediumImpact();
+                                  setState(() => _locked = true);
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
               ),
             ),
@@ -267,6 +329,14 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
           ],
         ),
       ),
+    );
+    // Bloqueada, tampoco se sale deslizando desde el borde.
+    return PopScope(
+      canPop: !_locked,
+      child: Stack(children: [
+        page,
+        if (_locked) Positioned.fill(child: Material(type: MaterialType.transparency, child: TouchLock(onUnlock: () => setState(() => _locked = false)))),
+      ]),
     );
   }
 }

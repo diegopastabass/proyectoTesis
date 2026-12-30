@@ -53,6 +53,7 @@
 	<string>NutriApp usa el GPS para seguir grabando tu ruta con la pantalla bloqueada.</string>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>location</string>
 	</array>
 	<key>NSAlarmKitUsageDescription</key>
@@ -63,6 +64,8 @@
 	<string>Para elegir la foto de un plato o de una tabla nutricional y que el asistente la lea.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>La cámara se usa para escanear el código de barras de los alimentos y para sacar fotos de platos y tablas nutricionales.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Para que solo tú puedas ver tus fotos de progreso y tus medidas.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>NutriApp lee tus pasos de Apple Salud para mostrarlos en tu diario junto a tu alimentación.</string>
 	<key>NSHealthUpdateUsageDescription</key>

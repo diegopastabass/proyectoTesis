@@ -58,6 +58,7 @@ final modules = <AppModule>[
   AppModule(id: ModuleId.cardio, text: (t) => t.nav.cardio, icon: Icons.monitor_heart_outlined, path: '/cardio', sections: [
     Section('/cardio', (t) => t.nav.record, exact: true),
     Section('/cardio/historial', (t) => t.nav.history),
+    Section('/cardio/equipo', (t) => t.route.gearShort),
   ]),
   AppModule(id: ModuleId.progreso, text: (t) => t.nav.progress, icon: Icons.show_chart, path: '/progreso', sections: [
     Section('/progreso', (t) => t.nav.body, exact: true),

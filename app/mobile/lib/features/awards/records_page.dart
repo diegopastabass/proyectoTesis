@@ -8,11 +8,14 @@ import 'package:go_router/go_router.dart';
 import '../../app/cardio_providers.dart';
 import '../../app/navigation.dart';
 import '../../app/providers.dart';
+import '../../app/strength_providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
+import '../../core/cardio/efforts.dart';
 import '../../core/common/normalize.dart';
 import '../../core/common/numbers.dart';
 import '../../core/strength/catalog.dart';
+import '../../core/strength/log_mode.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/records.dart';
 import '../../l10n/l10n.dart';
@@ -104,7 +107,7 @@ class _RecordsPageState extends ConsumerState<RecordsPage> {
   }
 }
 
-class _ExerciseRow extends StatelessWidget {
+class _ExerciseRow extends ConsumerWidget {
   const _ExerciseRow({required this.record, required this.exercise, required this.name});
 
   final ExerciseRecords record;
@@ -112,11 +115,23 @@ class _ExerciseRow extends StatelessWidget {
   final String name;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final r = record;
-    final best = r.weight ?? r.reps;
-    final value = r.weight != null ? formatSet(kg: r.weight!.kg, reps: r.weight!.reps, unit: r.unit) : (r.reps == null ? '–' : l10n.awards.reps(r.reps!.value.round()));
+    final factor = ref.watch(loadFactorProvider(r.exerciseId));
+    // La marca que manda depende de cómo se anota: kilos, segundos, metros, placa o ayuda.
+    final (best, value) = switch (r.mode) {
+      LogMode.time when r.time != null => (r.time, secondsText(r.time!.value)),
+      LogMode.distance when r.distance != null => (r.distance, '${plainNumber(r.distance!.value)} m'),
+      LogMode.plates when r.plates != null => (r.plates, l10n.gym.plateN(plainNumber(r.plates!.value))),
+      LogMode.assisted when r.assist != null => (r.assist, formatStrengthSet(StrengthSet(assistKg: r.assist!.value, reps: r.assist!.reps), unit: r.unit)),
+      _ => (
+          r.weight ?? r.reps,
+          r.weight != null
+              ? formatStrengthSet(StrengthSet(kg: r.weight!.kg, reps: r.weight!.reps), unit: r.unit, mode: r.mode, factor: factor)
+              : (r.reps == null ? '–' : l10n.awards.reps(r.reps!.value.round())),
+        ),
+    };
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
       child: Row(children: [
@@ -128,7 +143,7 @@ class _ExerciseRow extends StatelessWidget {
             Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.fgStrong)),
               Text(
-                [if (r.oneRepMax != null) l10n.muscles.e1rm(formatWeight(round1(r.oneRepMax!.value), r.unit)), if (best != null) relativeDay(best.date)].join(' · '),
+                [if (r.oneRepMax != null) l10n.muscles.e1rm(formatWeight(round1(r.oneRepMax!.value) * factor, r.unit)), if (best != null) relativeDay(best.date)].join(' · '),
                 style: TextStyle(fontSize: 12.5, height: 1.3, color: c.muted),
               ),
             ]),
@@ -142,18 +157,22 @@ class _ExerciseRow extends StatelessWidget {
   }
 }
 
-class _CardioCard extends StatelessWidget {
+class _CardioCard extends ConsumerWidget {
   const _CardioCard({required this.records});
 
   final CardioRecords records;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final t = l10n.awards;
     final r = records;
     final pace = r.discipline == Discipline.running;
+    final activities = ref.watch(cardioActivitiesProvider).value ?? const <CardioActivity>[];
     final rows = [
+      // Mejores tiempos en las distancias de siempre (R26.8), aunque la salida fuera más larga.
+      for (final m in effortRecords(r.discipline, activities))
+        (l10n.route.effort(m.meters), formatClockDuration(m.seconds.toDouble()), RecordMark(value: m.seconds.toDouble(), date: m.date, sourceId: m.activityId)),
       if (r.distance case final m?) (t.longestDistance, formatKm(m.value), m),
       if (r.duration case final m?) (t.longestTime, formatDuration((m.value / 60).round()), m),
       if (r.climb case final m? when m.value >= 1) (t.mostClimb, '${formatNumber(m.value, maxFractionDigits: 0)} m', m),

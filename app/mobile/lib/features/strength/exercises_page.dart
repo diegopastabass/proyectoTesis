@@ -4,10 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
+import '../../app/strength_providers.dart';
 import '../../app/theme.dart';
 import '../../core/strength/stats.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
+import 'exercise_form.dart';
+import 'exercise_picker.dart';
 import 'exercise_widgets.dart';
 
 const _page = 60;
@@ -22,7 +25,7 @@ class ExercisesPage extends ConsumerStatefulWidget {
 
 class _ExercisesPageState extends ConsumerState<ExercisesPage> {
   final _query = TextEditingController();
-  String? _group;
+  ExerciseFilter _filter = const ExerciseFilter();
   int _limit = _page;
 
   @override
@@ -32,18 +35,7 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
   }
 
   Future<void> _create() async {
-    final created = await showSheet(
-      context,
-      title: l10n.strength.newExercise,
-      builder: (sheet) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: CustomExerciseForm(
-          initialName: _query.text.trim(),
-          onCancel: () => Navigator.pop(sheet),
-          onCreated: (e) => Navigator.pop(sheet, e),
-        ),
-      ),
-    );
+    final created = await showExerciseForm(context, name: _query.text.trim());
     if (created != null && mounted) context.push('/fuerza/ejercicios/${Uri.encodeComponent(created.id)}');
   }
 
@@ -54,20 +46,27 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
     final sessions = {for (final f in exerciseFrequency(workouts)) f.exerciseId: f.sessions};
 
     return AsyncView(ref.watch(exercisesProvider), loadingText: l10n.strength.loadingCatalog, builder: (catalog) {
-      final results = catalog.index.search(query: _query.text, group: _group, limit: _limit);
+      final results = filterExercises(
+        catalog,
+        _filter,
+        query: _query.text,
+        favorites: ref.watch(exercisePrefsProvider).favorites,
+        recent: ref.watch(recentExercisesProvider),
+        limit: _limit,
+      );
       return PageBody(gap: 12, children: [
         SectionTitle(l10n.nav.exercises, trailing: IconButton.filled(tooltip: l10n.strength.createExercise, onPressed: _create, icon: const Icon(Icons.add))),
         ExerciseFilters(
           controller: _query,
-          group: _group,
+          filter: _filter,
           onChanged: () => setState(() => _limit = _page),
-          onGroup: (g) => setState(() {
-            _group = g;
+          onFilter: (f) => setState(() {
+            _filter = f;
             _limit = _page;
           }),
         ),
         if (results.isEmpty)
-          Text(l10n.common.noResults, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted))
+          Text(l10n.gym.emptySource(_filter.source), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: c.muted))
         else
           CardList(children: [
             for (final e in results)

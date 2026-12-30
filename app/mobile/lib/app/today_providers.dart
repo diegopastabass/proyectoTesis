@@ -10,8 +10,10 @@ import '../core/body/energy.dart';
 import '../core/common/date.dart';
 import '../core/nutrition/copy.dart';
 import '../core/nutrition/macros.dart';
+import '../core/nutrition/meals.dart';
 import '../core/nutrition/models.dart';
 import '../core/nutrition/pace.dart';
+import '../core/nutrition/quick_foods.dart';
 import '../core/strength/calendar.dart';
 import '../core/strength/muscles.dart';
 import '../core/strength/plan.dart';
@@ -28,17 +30,24 @@ import 'providers.dart';
 /// Días bien anotados que se leen para saber cómo reparte la persona sus comidas.
 const _splitDays = 12;
 
-/// Reparto habitual de las comidas. Leer esos días cuesta: se calcula una vez al día y se
-/// guarda en el teléfono.
-final usualSplitProvider = FutureProvider<UsualSplit>((ref) async {
+/// Lo que se aprende de los días anteriores: cómo reparte la persona sus comidas, cuáles
+/// repite y qué alimentos usa. Leer esos días cuesta: se calcula una vez al día y se guarda
+/// en el teléfono.
+final usualDaysProvider = FutureProvider<({UsualSplit split, List<FrequentMeal> frequent, List<QuickFood> foods})>((ref) async {
   final uid = ref.watch(sessionUserProvider)?.uid;
   final today = ref.watch(todayProvider);
-  if (uid == null) return UsualSplit.common;
+  if (uid == null) return (split: UsualSplit.common, frequent: const <FrequentMeal>[], foods: const <QuickFood>[]);
   final store = ref.read(localStoreProvider);
   if (store.usualSplit(uid) case final raw?) {
     try {
       final saved = jsonDecode(raw) as Map<String, dynamic>;
-      if (saved['on'] == today) return UsualSplit.fromJson(saved);
+      if (saved case {'on': final on, 'meals': final List<dynamic> meals, 'foods': final List<dynamic> foods} when on == today) {
+        return (
+          split: UsualSplit.fromJson(saved),
+          frequent: [for (final m in meals) FrequentMeal.fromMap(m as Map)],
+          foods: [for (final f in foods) QuickFood.fromJson(f as Map<String, dynamic>)],
+        );
+      }
     } on Object {
       // Un dato ilegible se vuelve a calcular.
     }
@@ -48,15 +57,27 @@ final usualSplitProvider = FutureProvider<UsualSplit>((ref) async {
   final diary = ref.read(backendProvider).diary;
   final days = await Future.wait([for (final date in recent) diary.watchDay(uid, date).first]);
   final split = usualSplit(days) ?? UsualSplit.common;
-  await store.setUsualSplit(uid, jsonEncode({...split.toJson(), 'on': today}));
-  return split;
+  final frequent = frequentMeals(days);
+  final foods = foodsOfDays(days);
+  await store.setUsualSplit(uid, jsonEncode({...split.toJson(), 'on': today, 'meals': [for (final m in frequent) m.toMap()], 'foods': [for (final f in foods) f.toJson()]}));
+  return (split: split, frequent: frequent, foods: foods);
+});
+
+/// Reparto habitual de las comidas.
+final usualSplitProvider = Provider<AsyncValue<UsualSplit>>((ref) => ref.watch(usualDaysProvider).whenData((d) => d.split));
+
+/// Favoritos y recientes, sumando lo que se aprendió de los días anteriores.
+final knownFoodsProvider = Provider<QuickFoodsState>((ref) {
+  final quick = ref.watch(quickFoodsProvider);
+  final learned = ref.watch(usualDaysProvider).value?.foods ?? const [];
+  return learned.isEmpty ? quick : QuickFoodsState(recent: mergeRecents(quick.recent, learned), favorites: quick.favorites);
 });
 
 /// Alimentos que la persona usa, con lo que aporta su cantidad de siempre.
 final usualFoodsProvider = Provider<List<UsualFood>>((ref) {
   final ctx = ref.watch(nutritionDataProvider).value?.ctx;
   if (ctx == null) return const [];
-  final quick = ref.watch(quickFoodsProvider);
+  final quick = ref.watch(knownFoodsProvider);
   final seen = <String>{};
   return [
     for (final q in [...quick.favorites, ...quick.recent])

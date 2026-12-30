@@ -8,10 +8,12 @@ import '../../app/awards_providers.dart';
 import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/sim_providers.dart';
+import '../../app/strength_providers.dart';
 import '../../app/theme.dart';
 import '../../core/awards/ranks.dart';
 import '../../core/common/numbers.dart';
 import '../../core/strength/insights.dart';
+import '../../core/strength/log_mode.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/muscles.dart';
 import '../../core/strength/session.dart';
@@ -25,7 +27,9 @@ import '../../ui/widgets.dart';
 import '../awards/celebration.dart';
 import '../muscles/session_muscles.dart';
 import 'exercise_widgets.dart';
+import 'edit_workout_page.dart';
 import 'set_options.dart';
+import 'start_workout.dart';
 import 'unit_history_widgets.dart';
 
 const _insightIcon = {
@@ -74,8 +78,6 @@ class _WorkoutDetail extends ConsumerStatefulWidget {
 }
 
 class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
-  bool _routineUpdated = false;
-
   /// Rangos que trajo la sesión. Se guardan al celebrarlos, porque después ya cuentan como vistos.
   List<NewRank> _fresh = const [];
   bool _celebrated = false;
@@ -85,6 +87,66 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
     setState(() => _fresh = awards.fresh);
     // Una sola celebración a la vez: si la racha llegó a un hito, los rangos quedan en su tarjeta.
     celebrateRanks(context, ref, awards, quiet: ref.read(pendingMilestoneProvider) != null);
+  }
+
+  /// Borra la sesión. Si con eso se pierde una marca o un rango, primero lo dice.
+  Future<void> _delete() async {
+    final w = widget.workout;
+    final lost = ref.read(lostByChangeProvider)([for (final x in widget.data.workouts) if (x.id != w.id) x]);
+    if (lost.isNotEmpty && !await confirm(context, lostMarksText(lost, factorOf: (id) => ref.read(loadFactorProvider(id))), accept: l10n.gym.deleteAnyway, destructive: true)) return;
+    if (!mounted) return;
+    final actions = ref.read(strengthActionsProvider);
+    final ok = await runGuarded(context, () => actions.deleteWorkout(w.id));
+    if (!ok || !mounted) return;
+    showUndo(context, l10n.strength.workoutDeleted, () => actions.restoreWorkout(w).ignore());
+    context.go('/fuerza/historial');
+  }
+
+  Future<void> _saveAsRoutine() async {
+    final w = widget.workout;
+    String? id;
+    final ok = await runGuarded(
+      context,
+      () async => id = await ref.read(strengthActionsProvider).saveRoutine(name: w.name, exercises: routineExercisesFrom(w)),
+      success: l10n.gym.routineCreated(w.name),
+    );
+    if (ok && mounted) context.push('/fuerza/rutinas/$id');
+  }
+
+  /// Los mismos ejercicios y series, con lo que se hizo como objetivo (R23.2).
+  void _repeat() => startWorkout(context, ref, routine: Routine(id: widget.workout.routineId ?? '', name: widget.workout.name, exercises: routineExercisesFrom(widget.workout)));
+
+  Future<void> _updateRoutine(Routine routine) async {
+    final actions = ref.read(strengthActionsProvider);
+    Future<void> save(List<RoutineExercise> exercises) => actions.saveRoutine(name: routine.name, exercises: exercises, id: routine.id);
+    final ok = await runGuarded(context, () => save(routineExercisesFrom(widget.workout, routine)));
+    if (ok && mounted) showUndo(context, l10n.strength.routineUpdated, () => save(routine.exercises).ignore());
+  }
+
+  Widget _menu(Routine? routine) {
+    final c = context.colors;
+    final t = l10n.gym;
+    PopupMenuItem<VoidCallback> item(IconData icon, String text, VoidCallback onTap, {Color? color}) => PopupMenuItem(
+          value: onTap,
+          child: Row(children: [
+            Icon(icon, size: 20, color: color ?? c.muted),
+            const SizedBox(width: 12),
+            Expanded(child: Text(text, style: TextStyle(color: color))),
+          ]),
+        );
+    return PopupMenuButton<VoidCallback>(
+      tooltip: t.workoutOptions,
+      icon: Icon(Icons.more_vert, color: c.muted),
+      onSelected: (run) => run(),
+      itemBuilder: (_) => [
+        item(Icons.edit_outlined, t.editWorkout, () => context.push('/fuerza/editar/${widget.workout.id}')),
+        item(Icons.replay, t.repeatWorkout, _repeat),
+        item(Icons.playlist_add, t.saveAsRoutine, _saveAsRoutine),
+        if (routine != null) item(Icons.restart_alt, t.updateRoutine(routine.name), () => _updateRoutine(routine)),
+        const PopupMenuDivider(),
+        item(Icons.delete_outline, l10n.strength.deleteWorkout, _delete, color: c.danger),
+      ],
+    );
   }
 
   void _back() => widget.isNew ? context.go('/fuerza') : (context.canPop() ? context.pop() : context.go('/fuerza/historial'));
@@ -114,19 +176,7 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
         title: w.name,
         subtitle: capitalize(longDate(w.date)),
         onBack: _back,
-        actions: [
-          IconButton(
-            tooltip: l10n.strength.deleteWorkout,
-            onPressed: () async {
-              final actions = ref.read(strengthActionsProvider);
-              final ok = await runGuarded(context, () => actions.deleteWorkout(w.id));
-              if (!ok || !context.mounted) return;
-              showUndo(context, l10n.strength.workoutDeleted, () => actions.restoreWorkout(w).ignore());
-              context.go('/fuerza/historial');
-            },
-            icon: Icon(Icons.delete_outline, color: c.danger),
-          ),
-        ],
+        actions: [_menu(routine)],
       ),
       UnitIssuesBanner(workoutId: w.id),
       if (widget.isNew)
@@ -141,7 +191,17 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
           const SizedBox(height: 8),
           Text(l10n.strength.workoutDone, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.fgStrong)),
         ]),
-      AppCard(
+      if (w.note.isNotEmpty)
+        AppCard(
+          padding: const EdgeInsets.all(12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.sticky_note_2_outlined, size: 18, color: c.warning),
+            const SizedBox(width: 10),
+            Expanded(child: Text(w.note, style: TextStyle(fontSize: 14, height: 1.35, color: c.fgStrong))),
+          ]),
+        ),
+      // Una sesión sin pesos (planchas, dominadas sin peso anotado) no tiene kilos que mostrar.
+      if (totals.volume > 0) AppCard(
         padding: const EdgeInsets.all(16),
         child: Column(children: [
           Text(l10n.strength.totalLifted, style: TextStyle(fontSize: 12, color: c.muted)),
@@ -211,35 +271,14 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
               ]),
             ),
         ]),
-      if (routine != null)
-        Container(
-          padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-          decoration: BoxDecoration(border: Border.all(color: c.border), borderRadius: BorderRadius.circular(10)),
-          child: SideBySide(
-            Text(l10n.strength.updateRoutineAsk(routine.name), style: TextStyle(fontSize: 12, color: c.muted)),
-            TextButton.icon(
-              onPressed: _routineUpdated
-                  ? null
-                  : () async {
-                      final ok = await runGuarded(
-                        context,
-                        () => ref.read(strengthActionsProvider).saveRoutine(name: routine.name, exercises: routineExercisesFrom(w, routine), id: routine.id),
-                        success: l10n.strength.routineUpdated,
-                      );
-                      if (ok && mounted) setState(() => _routineUpdated = true);
-                    },
-              icon: Icon(_routineUpdated ? Icons.check : Icons.restart_alt, size: 18),
-              label: Text(_routineUpdated ? l10n.common.done : l10n.strength.update),
-            ),
-          ),
-        ),
       for (final (index, e) in w.exercises.indexed)
         () {
           final labels = setLabels(e.sets.map((s) => s.type).toList());
-          final best = e.sets.where(isEffective).fold(0.0, (m, s) => math.max(m, estimate1RM(s.kg ?? 0, s.reps ?? 0)));
+          final factor = ref.watch(loadFactorProvider(e.exerciseId));
+          final best = e.sets.where(isEffective).fold(0.0, (m, s) => math.max(m, setOneRepMax(s, e)));
           final name = ShortText(data.nameOf(e.exerciseId, e.name), lines: 3, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.primary));
           final side = [
-            if (best > 0) Text(l10n.strength.e1rmLine(formatWeight(round1(best), e.unit)), style: TextStyle(fontSize: 11, color: c.faint)),
+            if (best > 0) Text(l10n.strength.e1rmLine(formatWeight(round1(best) * factor, e.unit)), style: TextStyle(fontSize: 11, color: c.faint)),
             // Corregir a mano la unidad con que quedó anotado (máquina en libras anotada en kg).
             if (e.sets.any((s) => (s.kg ?? 0) > 0))
               TextButton(
@@ -284,7 +323,13 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
                               )),
                         ),
                         const SizedBox(width: 10),
-                        Text(formatSet(kg: e.sets[j].kg, reps: e.sets[j].reps, unit: e.unit), style: TextStyle(fontSize: 14, color: c.fg, fontFeatures: tabular)),
+                        Flexible(
+                          child: Text(formatStrengthSet(e.sets[j], unit: e.unit, mode: e.mode, factor: factor), style: TextStyle(fontSize: 14, color: c.fg, fontFeatures: tabular)),
+                        ),
+                        if (e.sets[j].reserve case final r?) ...[
+                          const SizedBox(width: 8),
+                          Text(l10n.gym.reserveShort(r, reserveToRpe(r)), semanticsLabel: l10n.gym.reserveDone(r, reserveToRpe(r)), style: TextStyle(fontSize: 12, color: c.muted)),
+                        ],
                       ]),
                     ),
                 ]),

@@ -491,7 +491,8 @@ class PageHeader extends StatelessWidget {
         ),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ShortText(title, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: c.fgStrong)),
+          // Con botones al lado queda menos ancho: un nombre largo ocupa una línea más.
+          ShortText(title, lines: actions.isEmpty ? 2 : 3, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: c.fgStrong)),
           if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 13, color: c.muted)),
         ]),
       ),
@@ -704,7 +705,11 @@ class NumberField extends StatelessWidget {
     this.error = false,
     this.dense = false,
     this.focusNode,
+    this.formatters,
   });
+
+  /// Reemplaza el filtro de números (por ejemplo, para escribir un tiempo).
+  final List<TextInputFormatter>? formatters;
 
   final TextEditingController? controller;
   final String? initialValue;
@@ -734,12 +739,12 @@ class NumberField extends StatelessWidget {
       textAlign: textAlign,
       // `signed` muestra la tecla "-" en el teclado numérico de iOS.
       keyboardType: TextInputType.numberWithOptions(decimal: decimal, signed: allowRange),
-      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(allowRange ? r'[0-9-]' : decimal ? r'[0-9.,]' : r'[0-9]'))],
+      inputFormatters: formatters ?? [FilteringTextInputFormatter.allow(RegExp(allowRange ? r'[0-9-]' : decimal ? r'[0-9.,]' : r'[0-9]'))],
       style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
       decoration: InputDecoration(
         hintText: hint,
         labelText: label,
-        contentPadding: dense ? const EdgeInsets.symmetric(horizontal: 6, vertical: 9) : null,
+        contentPadding: dense ? const EdgeInsets.symmetric(horizontal: 6, vertical: 12) : null,
         enabledBorder: error ? FieldBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.danger, width: 1.5)) : null,
       ),
     );

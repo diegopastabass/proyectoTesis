@@ -326,7 +326,8 @@ ThemeData buildTheme(Brightness brightness) {
       backgroundColor: c.surface2.withValues(alpha: 0.6),
       selectedColor: c.primary,
       side: BorderSide.none,
-      labelStyle: TextStyle(fontFamily: family, color: c.fg, fontSize: 13),
+      // Los de varias opciones usan este estilo también marcados: ahí el texto va claro.
+      labelStyle: TextStyle(fontFamily: family, color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? c.onPrimary : c.fg), fontSize: 13),
       secondaryLabelStyle: TextStyle(fontFamily: family, color: c.onPrimary, fontSize: 13, fontWeight: FontWeight.w600),
       shape: const StadiumBorder(),
       showCheckmark: false,

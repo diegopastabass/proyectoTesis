@@ -1,4 +1,4 @@
-/// Lista de rutinas como una lista de canciones: tocar una la empieza, deslizar
+/// Lista de rutinas como una lista de canciones: tocar una la abre para empezarla, deslizar
 /// hacia la derecha la edita y hacia la izquierda la elimina (con "Deshacer"),
 /// como en las listas de iPhone.
 /// El menú ⋮ tiene las mismas acciones y otras (y es el camino con VoiceOver).
@@ -13,17 +13,20 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/awards_providers.dart';
 import '../../app/providers.dart';
+import '../../app/strength_providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
 import '../../core/strength/models.dart';
 import '../../core/strength/muscles.dart';
+import '../../core/strength/preview.dart';
 import '../../core/strength/routine_rank.dart';
 import '../../core/training/recovery.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 import '../muscles/session_muscles.dart';
-import 'strength_home_page.dart';
+import 'set_options.dart';
+import 'start_workout.dart';
 
 /// Elimina la rutina y ofrece deshacer. Funciona aunque la pantalla que la llamó
 /// se cierre enseguida (el editor vuelve a Fuerza antes de borrar). Los
@@ -41,19 +44,81 @@ Future<void> deleteRoutineWithUndo(BuildContext context, WidgetRef ref, Routine 
   }
   showUndoOn(messenger, colors, l10n.strength.routineDeleted(r.name), () {
     onUndo?.call();
-    actions.saveRoutine(name: r.name, exercises: r.exercises, id: r.id).ignore();
+    actions.saveRoutine(name: r.name, exercises: r.exercises, id: r.id, note: r.note, folder: r.folder).ignore();
   });
 }
 
 Future<void> _duplicate(BuildContext context, WidgetRef ref, Routine r) async {
   await runGuarded(
     context,
-    () => ref.read(strengthActionsProvider).saveRoutine(name: l10n.strength.copyOf(r.name), exercises: r.exercises),
+    () => ref.read(strengthActionsProvider).saveRoutine(name: l10n.strength.copyOf(r.name), exercises: r.exercises, note: r.note, folder: r.folder),
     success: l10n.strength.routineDuplicated,
   );
 }
 
-enum _Action { start, edit, duplicate, delete }
+/// Elegir la carpeta de una rutina. '' = ninguna; null si se cierra sin elegir.
+Future<String?> chooseFolder(BuildContext context, WidgetRef ref, String current) {
+  final folders = ref.read(routineFoldersProvider);
+  return compactSheet<String>(context, title: l10n.gym.moveToFolder, children: (sheet) => [_FolderList(folders: folders, current: current)]);
+}
+
+class _FolderList extends StatefulWidget {
+  const _FolderList({required this.folders, required this.current});
+
+  final List<String> folders;
+  final String current;
+
+  @override
+  State<_FolderList> createState() => _FolderListState();
+}
+
+class _FolderListState extends State<_FolderList> {
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _create() {
+    final name = _name.text.trim();
+    if (name.isNotEmpty) Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final f in ['', ...widget.folders])
+        ListTile(
+          leading: Icon(f.isEmpty ? Icons.folder_off_outlined : Icons.folder_outlined, color: c.muted),
+          title: Text(f.isEmpty ? l10n.gym.noFolder : f),
+          trailing: f == widget.current ? Icon(Icons.check, color: c.primary) : null,
+          onTap: () => Navigator.pop(context, f),
+        ),
+      Padding(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Row(children: [
+          Expanded(
+            child: TextField(
+              controller: _name,
+              maxLength: 40,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _create(),
+              decoration: InputDecoration(labelText: l10n.gym.newFolder, hintText: l10n.gym.folderExample, counterText: ''),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(tooltip: l10n.common.add, onPressed: _name.text.trim().isEmpty ? null : _create, icon: const Icon(Icons.add)),
+        ]),
+      ),
+    ]);
+  }
+}
+
+enum _Action { start, edit, duplicate, folder, delete }
 
 class RoutineList extends ConsumerStatefulWidget {
   const RoutineList({super.key, required this.data});
@@ -95,9 +160,23 @@ class _RoutineListState extends ConsumerState<RoutineList> {
     if (_guideShown && !visible) _guide = false;
   }
 
+  /// Carpeta a la vista; null = todas.
+  String? _folder;
+
+  void _open(Routine r) {
+    _hideGuide();
+    openRoutine(context, ref, r);
+  }
+
   void _start(Routine r) {
     _hideGuide();
-    startWorkout(context, ref, r);
+    startWorkout(context, ref, routine: r);
+  }
+
+  Future<void> _move(Routine r) async {
+    final folder = await chooseFolder(context, ref, r.folder);
+    if (folder == null || folder == r.folder || !mounted) return;
+    await runGuarded(context, () => ref.read(strengthActionsProvider).saveRoutine(id: r.id, name: r.name, exercises: r.exercises, folder: folder), success: l10n.gym.movedTo(folder));
   }
 
   void _edit(Routine r) {
@@ -125,6 +204,8 @@ class _RoutineListState extends ConsumerState<RoutineList> {
         _edit(r);
       case _Action.duplicate:
         _duplicate(context, ref, r);
+      case _Action.folder:
+        _move(r);
       case _Action.delete:
         _delete(r);
     }
@@ -135,6 +216,10 @@ class _RoutineListState extends ConsumerState<RoutineList> {
     final s = widget.data;
     final today = todayKey();
     final ranks = rankRoutines(s.routines, s.workouts, today, programNext: ref.watch(nextRoutineProvider)?.id).where((r) => !_gone.contains(r.routine.id)).toList();
+    final folders = ref.watch(routineFoldersProvider);
+    // La carpeta a la vista puede haberse quedado sin rutinas.
+    final folder = folders.contains(_folder) ? _folder : null;
+    final shown = folder == null ? ranks : ranks.where((r) => r.routine.folder == folder).toList();
     final lastByRoutine = <String, String>{};
     for (final w in s.workouts) {
       if (w.routineId != null) {
@@ -147,7 +232,17 @@ class _RoutineListState extends ConsumerState<RoutineList> {
     if (guide) _markGuideShown();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (guide) _GestureGuide(onDone: _hideGuide),
-      for (final (i, rank) in ranks.indexed)
+      if (folders.isNotEmpty) ...[
+        ChoicePills<String?>(
+          scrollable: true,
+          options: [null, ...folders],
+          selected: folder,
+          onSelected: (f) => setState(() => _folder = f),
+          label: (f) => f ?? l10n.gym.allFolders,
+        ),
+        const SizedBox(height: 10),
+      ],
+      for (final (i, rank) in shown.indexed)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: _SwipeRow(
@@ -166,7 +261,8 @@ class _RoutineListState extends ConsumerState<RoutineList> {
                 return names.length > 3 ? l10n.strength.andMore(first, names.length - 3) : first;
               }(),
               last: lastByRoutine[rank.routine.id],
-              onTap: () => _start(rank.routine),
+              minutes: estimateRoutine(rank.routine.exercises, routineId: rank.routine.id, workouts: s.workouts).minutes,
+              onTap: () => _open(rank.routine),
               onAction: (a) => _act(a, rank.routine),
             ),
           ),
@@ -335,7 +431,10 @@ class _SwipeRowState extends State<_SwipeRow> with SingleTickerProviderStateMixi
 }
 
 class _RoutineTile extends StatelessWidget {
-  const _RoutineTile({required this.rank, required this.sets, this.recovering, required this.summary, required this.last, required this.onTap, required this.onAction});
+  const _RoutineTile({required this.rank, required this.sets, this.recovering, required this.summary, required this.last, required this.minutes, required this.onTap, required this.onAction});
+
+  /// Cuánto suele durar.
+  final int minutes;
 
   final RoutineRank rank;
   final MuscleSets sets;
@@ -355,7 +454,7 @@ class _RoutineTile extends StatelessWidget {
     final detail = rank.reason ?? (last != null ? l10n.strength.lastTime(relativeDay(last!)) : l10n.strength.neverDone);
     return Semantics(
       button: true,
-      label: l10n.strength.startRoutine(r.name),
+      label: l10n.gym.openRoutine(r.name),
       child: AppCard(
         padding: const EdgeInsets.fromLTRB(10, 10, 0, 10),
         borderColor: rank.likely ? c.primary.withValues(alpha: 0.5) : null,
@@ -374,9 +473,10 @@ class _RoutineTile extends StatelessWidget {
               ShortText(summary, lines: 1, largeLines: 3, style: TextStyle(fontSize: 12, color: c.muted)),
               const SizedBox(height: 2),
               ShortText(
-                l10n.strength.routineLine(detail, r.exercises.length, count),
+                l10n.strength.routineLine(detail, r.exercises.length, count, l10n.gym.about(formatDuration(minutes))),
                 style: TextStyle(fontSize: 11, fontWeight: rank.likely ? FontWeight.w600 : FontWeight.w400, color: rank.likely ? c.primary : c.faint),
               ),
+              if (r.note.isNotEmpty) ShortText(r.note, lines: 1, largeLines: 3, style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.muted)),
               if (recovering != null && !rank.doneToday) Text(recovering!, style: TextStyle(fontSize: 11.5, height: 1.3, color: c.warning)),
             ]),
           ),
@@ -385,9 +485,10 @@ class _RoutineTile extends StatelessWidget {
             icon: Icon(Icons.more_vert, color: c.muted),
             onSelected: onAction,
             itemBuilder: (_) => [
-              PopupMenuItem(value: _Action.start, child: ListTile(leading: const Icon(Icons.play_arrow), title: Text(l10n.common.start), contentPadding: EdgeInsets.zero)),
+              PopupMenuItem(value: _Action.start, child: ListTile(leading: const Icon(Icons.play_arrow), title: Text(l10n.gym.startNow), contentPadding: EdgeInsets.zero)),
               PopupMenuItem(value: _Action.edit, child: ListTile(leading: const Icon(Icons.edit_outlined), title: Text(l10n.common.edit), contentPadding: EdgeInsets.zero)),
               PopupMenuItem(value: _Action.duplicate, child: ListTile(leading: const Icon(Icons.copy_outlined), title: Text(l10n.strength.duplicate), contentPadding: EdgeInsets.zero)),
+              PopupMenuItem(value: _Action.folder, child: ListTile(leading: const Icon(Icons.folder_outlined), title: Text(l10n.gym.moveToFolder), contentPadding: EdgeInsets.zero)),
               PopupMenuItem(
                 value: _Action.delete,
                 child: ListTile(leading: Icon(Icons.delete_outline, color: c.danger), title: Text(l10n.common.delete, style: TextStyle(color: c.danger)), contentPadding: EdgeInsets.zero),

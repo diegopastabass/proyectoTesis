@@ -13,6 +13,9 @@ abstract interface class CardioLocalStore {
   /// Crea o reemplaza el resumen y, si se entrega, la ruta.
   Future<void> put(CardioActivity activity, [CardioTrack? track]);
 
+  /// Cambia varios resúmenes a la vez (los que ya no existen se saltan).
+  Future<void> update(Iterable<String> ids, CardioActivity Function(CardioActivity a) change);
+
   /// Borra la actividad y deja una marca para borrarla también en la nube.
   Future<void> remove(String id);
 
@@ -104,6 +107,12 @@ class FileCardioLocalStore implements CardioLocalStore {
       });
 
   @override
+  Future<void> update(Iterable<String> ids, CardioActivity Function(CardioActivity a) change) => _locked(() async {
+        final s = await _load();
+        await _save({...s.activities, for (final id in ids) if (s.activities[id] case final a?) id: change(a)}, s.deleted);
+      });
+
+  @override
   Future<void> remove(String id) => _locked(() async {
         final s = await _load();
         await _save({...s.activities}..remove(id), {...s.deleted, id});
@@ -166,6 +175,13 @@ class MemoryCardioLocalStore implements CardioLocalStore {
     if (_deleted.contains(activity.id)) return;
     _activities[activity.id] = activity;
     if (track != null) _tracks[activity.id] = track;
+  }
+
+  @override
+  Future<void> update(Iterable<String> ids, CardioActivity Function(CardioActivity a) change) async {
+    for (final id in ids) {
+      if (_activities[id] case final a?) _activities[id] = change(a);
+    }
   }
 
   @override

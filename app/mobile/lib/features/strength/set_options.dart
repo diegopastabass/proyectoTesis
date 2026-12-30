@@ -159,13 +159,16 @@ class RestChip extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(off ? Icons.timer_off_outlined : Icons.timer_outlined, size: 14, color: off ? c.faint : c.primary),
-            const SizedBox(width: 4),
-            Text(off ? l10n.common.noRest : l10n.strength.restValue(formatRest(seconds)), style: TextStyle(fontSize: 11, color: off ? c.faint : c.muted)),
-          ]),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(off ? Icons.timer_off_outlined : Icons.timer_outlined, size: 14, color: off ? c.faint : c.primary),
+              const SizedBox(width: 4),
+              Text(off ? l10n.common.noRest : l10n.strength.restValue(formatRest(seconds)), style: TextStyle(fontSize: 11, color: off ? c.faint : c.muted)),
+            ]),
+          ),
         ),
       ),
     );
@@ -242,9 +245,9 @@ class _RestBarState extends State<RestBar> {
           style: TextButton.styleFrom(
             foregroundColor: c.onPrimary,
             backgroundColor: Colors.white24,
-            minimumSize: const Size(48, 34),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            visualDensity: VisualDensity.compact,
+            minimumSize: const Size(44, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           onPressed: () => widget.onAdjust(delta),
           child: Text(delta > 0 ? '+$delta' : '−${-delta}', style: style),
@@ -278,8 +281,7 @@ class _RestBarState extends State<RestBar> {
               if (widget.onPause != null) ...[
                 IconButton(
                   tooltip: paused ? l10n.strength.resumeRest : l10n.strength.pauseRest,
-                  style: IconButton.styleFrom(backgroundColor: Colors.white24, foregroundColor: c.onPrimary, minimumSize: const Size(34, 34)),
-                  visualDensity: VisualDensity.compact,
+                  style: IconButton.styleFrom(backgroundColor: Colors.white24, foregroundColor: c.onPrimary, minimumSize: const Size(44, 44)),
                   onPressed: widget.onPause,
                   icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 20),
                 ),
@@ -293,8 +295,8 @@ class _RestBarState extends State<RestBar> {
                 style: TextButton.styleFrom(
                   foregroundColor: c.primary,
                   backgroundColor: c.onPrimary,
-                  minimumSize: const Size(56, 34),
-                  visualDensity: VisualDensity.compact,
+                  minimumSize: const Size(56, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
                 onPressed: widget.onDone,
                 child: Text(l10n.strength.skipRest, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),

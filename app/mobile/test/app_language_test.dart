@@ -117,7 +117,7 @@ void main() {
     await go(tester, container, '/registrar');
     await tester.enterText(find.byType(TextField).first, '1 cup of rice\n2 eggs\n1 medium tomato');
     await settle(tester);
-    await tap(tester, find.text('Analyze'));
+    await tap(tester, find.text('Read as a list: 3 foods'));
     expect(find.text('Cooked white rice'), findsWidgets);
     expect(find.text('Tomato'), findsWidgets);
     expect(find.text('Arroz blanco cocido'), findsNothing);

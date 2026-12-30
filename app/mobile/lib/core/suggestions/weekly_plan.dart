@@ -219,20 +219,22 @@ bool _fits(Equipment program, Equipment available) => switch (program) {
       Equipment.bodyweight => true,
     };
 
+/// Lo que el cuestionario de programas preguntaría, respondido con el perfil (R23.10).
+ProgramAnswers programAnswersFor(AthleteProfile p, Classification c) => ProgramAnswers(
+      days: c.strengthSessions < 2 ? 2 : c.strengthSessions,
+      experience: p.experience,
+      goal: trainingGoalFor(p.goal),
+      minutes: p.minutes,
+      equipment: p.equipment,
+      cardioDays: c.cardioSessions,
+      cardio: _cardioType(p.disciplines),
+    );
+
 /// Programa de fuerza para el perfil: el mejor de `recommendPrograms` (si hay uno
 /// casi igual de bueno hecho para el equipo que tienes, ese) o, si ninguno calza
 /// con los días, el más cercano que se pueda hacer con el equipo.
 Program programFor(AthleteProfile p, Classification c) {
-  final answers = ProgramAnswers(
-    days: c.strengthSessions < 2 ? 2 : c.strengthSessions,
-    experience: p.experience,
-    goal: trainingGoalFor(p.goal),
-    minutes: p.minutes,
-    equipment: p.equipment,
-    cardioDays: c.cardioSessions,
-    cardio: _cardioType(p.disciplines),
-  );
-  final matches = recommendPrograms(answers, limit: 5);
+  final matches = recommendPrograms(programAnswersFor(p, c), limit: 5);
   if (matches.isNotEmpty) {
     final top = matches.first;
     // Con gimnasio completo, un programa de gimnasio antes que uno "en casa" si casi empatan.
@@ -283,7 +285,7 @@ Discipline _disciplineFor(CardioIntensity i, List<Discipline> ds, int n) {
 /// del tiempo que indicaste por sesión.
 int _longMinutes(Discipline d, Level l, int minutes) {
   final base = switch (d) {
-    Discipline.running => const [50, 75, 90],
+    Discipline.running || Discipline.other => const [50, 75, 90],
     Discipline.cycling => const [90, 120, 150],
     Discipline.trekking => const [120, 180, 240],
   }[l.index];

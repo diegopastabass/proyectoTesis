@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/body/energy.dart';
@@ -11,6 +12,7 @@ import '../../core/common/numbers.dart';
 import '../../core/nutrition/models.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
+import '../../ui/macros.dart';
 import '../../ui/widgets.dart';
 import '../account/figure_picker.dart';
 
@@ -51,7 +53,8 @@ enum _Source { formula, observed }
 class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   late final _height = TextEditingController(text: widget.profile.heightCm == null ? '' : plainNumber(widget.profile.heightCm));
   late final double? _latestKg = widget.latestWeight == null ? null : round1(widget.latestWeight!.kg);
-  late final _weight = TextEditingController(text: plainNumber(_latestKg));
+  /// Vacío si la persona no quiere ver su peso: se sigue usando el último.
+  late final _weight = TextEditingController(text: shown.weight ? plainNumber(_latestKg) : '');
   late String? _birthDate = widget.profile.birthDate;
   late Sex? _sex = widget.profile.sex;
   late ActivityLevel _activity = widget.profile.activity;
@@ -74,6 +77,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   }
 
   double? get _validWeight {
+    if (!shown.weight && _weight.text.trim().isEmpty) return _latestKg;
     final v = parseNum(_weight.text);
     return v != null && BodyLimits.weightKg.has(v) ? v : null;
   }
@@ -121,7 +125,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final formula = formulaEnergy(_draft, kg, today);
     final days = ref.watch(loggedDaysProvider).value ?? const [];
     final weights = ref.watch(weightsProvider).value ?? const [];
-    final observed = observedEnergy(days, weights, today, routeKcal: ref.watch(routeWindowKcalProvider));
+    final observed = observedEnergy(days, weights, today, routeKcal: ref.watch(routeWindowKcalProvider), restingKcal: formula?.bmr);
     final progress = observedProgress(days, weights, today);
     final goal = ref.watch(bodyGoalProvider).value?.type ?? GoalType.maintain;
     final current = ref.watch(goalsProvider).value;
@@ -129,7 +133,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     // Por defecto se prefiere el gasto medido con los registros: se ajusta a la persona.
     final source = _source ?? (observed != null ? _Source.observed : _Source.formula);
     final tdee = source == _Source.observed ? observed?.tdee : formula?.tdee;
-    final suggestion = tdee != null && kg != null && current != null ? suggestGoals(tdee: tdee, kg: kg, goal: goal, current: current) : null;
+    final suggestion = tdee != null && kg != null && current != null ? suggestGoals(tdee: tdee, kg: kg, goal: goal, current: current, restingKcal: formula?.bmr) : null;
 
     return PageBody(gap: 12, children: [
       SectionTitle(l10n.body.yourData),
@@ -195,29 +199,31 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
         style: TextStyle(fontSize: 11, color: c.faint, height: 1.4),
       ),
       FilledButton(onPressed: _saving || _heightError || _weightError ? null : _save, child: Text(l10n.body.saveProfile)),
-      SectionTitle(l10n.body.estimatedExpenditure),
-      TileGrid(children: [
-        StatTile(
-          icon: Icons.calculate_outlined,
-          label: l10n.body.withFormula,
-          value: formula == null ? '–' : '${formatNumber(formula.tdee)} kcal',
-          caption: formula == null ? l10n.body.completeYourData : l10n.body.atRest(formatNumber(formula.bmr)),
+      if (shown.kcal) ...[
+        SectionTitle(l10n.body.estimatedExpenditure),
+        TileGrid(children: [
+          StatTile(
+            icon: Icons.calculate_outlined,
+            label: l10n.body.withFormula,
+            value: formula == null ? '–' : '${formatNumber(formula.tdee)} kcal',
+            caption: formula == null ? l10n.body.completeYourData : l10n.body.atRest(formatNumber(formula.bmr)),
+          ),
+          StatTile(
+            icon: Icons.insights,
+            label: l10n.body.withYourLogs,
+            value: observed == null ? '–' : '${formatNumber(observed.tdee)} kcal',
+            caption: observed == null
+                ? l10n.body.daysLogged(progress.loggedDays, minObservedDays)
+                : l10n.body.observedLine(observed.days, observed.ratePerWeek > 0 ? '+' : '', formatNumber(observed.ratePerWeek, maxFractionDigits: 2)),
+          ),
+        ]),
+        Text(
+          observed == null
+              ? l10n.body.expenditureNeeds(minObservedDays, minWeightSpanDays, progress.weighIns, progress.weightSpanDays)
+              : l10n.body.expenditureHow(formatNumber(observed.avgIntake)),
+          style: TextStyle(fontSize: 11, color: c.faint, height: 1.5),
         ),
-        StatTile(
-          icon: Icons.insights,
-          label: l10n.body.withYourLogs,
-          value: observed == null ? '–' : '${formatNumber(observed.tdee)} kcal',
-          caption: observed == null
-              ? l10n.body.daysLogged(progress.loggedDays, minObservedDays)
-              : l10n.body.observedLine(observed.days, observed.ratePerWeek > 0 ? '+' : '', formatNumber(observed.ratePerWeek, maxFractionDigits: 2)),
-        ),
-      ]),
-      Text(
-        observed == null
-            ? l10n.body.expenditureNeeds(minObservedDays, minWeightSpanDays, progress.weighIns, progress.weightSpanDays)
-            : l10n.body.expenditureHow(formatNumber(observed.avgIntake)),
-        style: TextStyle(fontSize: 11, color: c.faint, height: 1.5),
-      ),
+      ],
       SectionTitle(l10n.body.suggestedGoals),
       if (formula != null && observed != null)
         ChoicePills<_Source>(
@@ -236,9 +242,12 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
         )
       else ...[
         CardList(
-          header: CardHeader(l10n.body.toGoal(goal, formatNumber(jsRound(tdee! * goalFactor[goal]! / 10) * 10)), icon: Icons.track_changes),
+          header: CardHeader(
+            shown.kcal ? l10n.body.toGoal(goal, formatNumber(jsRound(tdee! * goalFactor[goal]! / 10) * 10)) : l10n.tracking.forGoal(l10n.body.goalVerb(goal)),
+            icon: Icons.track_changes,
+          ),
           children: [
-            for (final k in MacroKey.values)
+            for (final k in shownMacros)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Row(children: [

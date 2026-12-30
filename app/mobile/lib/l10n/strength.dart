@@ -39,6 +39,12 @@ class StrengthTexts {
         'Peso (kg)',
         'Repeticiones',
         'Volumen (kg)',
+        'Reserva (reps)',
+        'Segundos',
+        'Metros',
+        'Ayuda (kg)',
+        'Placa',
+        'Nota',
       ];
 
   // --- Nombres de las sesiones sin rutina ---
@@ -53,6 +59,9 @@ class StrengthTexts {
         'e1rm' => ('1RM est.', 'Fuerza máxima estimada con tus series de hasta 10 repeticiones (fórmula de Epley)'),
         'maxKg' => ('Peso máx.', 'Mayor peso de la sesión'),
         'volume' => ('Volumen', 'Peso × repeticiones de las series efectivas'),
+        'seconds' => ('Tiempo', 'Serie más larga de la sesión, en segundos'),
+        'meters' => ('Distancia', 'Serie con más metros de la sesión'),
+        'plates' => ('Placa', 'Placa más alta de la sesión'),
         _ => ('Reps máx.', 'Más repeticiones en una serie'),
       };
   String wrongUnitHint(String to, String from) => 'Úsalo si la máquina estaba en $to y quedó anotado en $from. Los números se mantienen y cambia la unidad';
@@ -64,6 +73,9 @@ class StrengthTexts {
   String moreRepsAt(String exercise, String weight, String reps, String before) => 'Más repeticiones en $exercise con $weight: $reps (antes $before).';
   String moreReps(String exercise, String reps, String before) => 'Más repeticiones en $exercise: $reps (antes $before).';
   String bestOneRepMax(String exercise, String weight) => 'Mejor 1RM estimado en $exercise: $weight.';
+  String newMark(String exercise, String now, String before) => 'Nueva marca en $exercise: $now (antes $before).';
+  String betterMark(String exercise, String now, String before) => 'Mejor que la última vez en $exercise: $now (antes $before).';
+  String helpOf(String weight) => '$weight de ayuda';
   String moreVolume(int pct, String exercise) => 'Moviste $pct % más volumen en $exercise que la última vez.';
   String get firstWorkout => '¡Primer entrenamiento registrado! Desde ahora verás aquí cómo avanzas.';
   String firstTimeLogging(String exercise) => 'Primera vez registrando $exercise.';
@@ -87,8 +99,6 @@ class StrengthTexts {
   String get supersetWithNext => 'Superserie con el siguiente';
   String logIn(String units, String symbol) => 'Anotar en $units ($symbol)';
   String get plateCalculator => 'Calcular discos';
-  String get moveUp => 'Subir';
-  String get moveDown => 'Bajar';
   String get remove => 'Quitar';
   String get addSet => 'Agregar serie';
   String weightsIn(String units) => 'Pesos en $units. Toca para cambiar';
@@ -131,7 +141,6 @@ class StrengthTexts {
   String get createExerciseTitle => 'Crear ejercicio';
   String get exerciseCreated => 'Ejercicio creado';
   String get exerciseNameExample => 'Ej.: Remo en máquina del gimnasio';
-  String get mainMuscle => 'Músculo principal';
   String get equipment => 'Equipo';
   String get ownExerciseHint => 'Los ejercicios propios son privados y no tienen imagen.';
   String get catalog => 'Catálogo';
@@ -141,7 +150,7 @@ class StrengthTexts {
   String get timesDone => 'Sesiones en que lo hiciste';
   String get showMore => 'Mostrar más';
   String catalogCredit(int count) => '$count ejercicios. Catálogo e imágenes de ';
-  String get catalogNames => ' (dominio público). Los nombres en español de los ejercicios más comunes son propios; el resto aparece en inglés.';
+  String get catalogNames => ' (dominio público). Los nombres en español son propios.';
   String get exportOnIphone => 'Exportar funciona en el iPhone.';
   String get export => 'Exportar';
   String get noWorkoutsYet => 'Aún no terminas ningún entrenamiento';
@@ -150,7 +159,6 @@ class StrengthTexts {
   String workoutSummary(int exercises, int sets, String duration) => '$exercises ejercicios · $sets series · $duration';
   String get routineNotFound => 'Rutina no encontrada.';
   String get routineSaved => 'Rutina guardada';
-  String get replaceWorkoutWithRoutine => 'Ya tienes un entrenamiento en curso. ¿Descartarlo y empezar esta rutina?';
   String get editRoutine => 'Editar rutina';
   String get deleteRoutine => 'Eliminar rutina';
   String get saveAndStart => 'Guardar y empezar';
@@ -163,7 +171,7 @@ class StrengthTexts {
   String get routineDuplicated => 'Rutina duplicada';
   String get gesturesTitle => 'Tus rutinas, como una lista de canciones';
   String get gestureTap => 'Toca';
-  String get gestureTapHint => 'una rutina para empezarla.';
+  String get gestureTapHint => 'una rutina para verla y empezarla.';
   String get gestureRight => 'Desliza a la derecha';
   String get gestureRightHint => 'para editarla.';
   String get gestureLeft => 'Desliza a la izquierda';
@@ -174,7 +182,7 @@ class StrengthTexts {
   String lastTime(String when) => 'Última vez $when';
   String get neverDone => 'Aún no la haces';
   String startRoutine(String name) => 'Empezar $name';
-  String routineLine(String detail, int exercises, int sets) => '$detail · $exercises ejerc. · $sets series';
+  String routineLine(String detail, int exercises, int sets, String duration) => '$detail · $exercises ejerc. · $sets series · $duration';
   String get duplicate => 'Duplicar';
   String get workingSet => 'Serie efectiva';
   String get warmup => 'Calentamiento';
@@ -205,7 +213,6 @@ class StrengthTexts {
   String get pauseRest => 'Pausar el descanso';
   String get skipRest => 'Saltar';
   String get replaceWorkout => 'Ya tienes un entrenamiento en curso. ¿Descartarlo y empezar otro?';
-  String get startAnother => 'Empezar otro';
   String leavePlanConfirm({required bool withProgram}) => 'Se quita el plan semanal sugerido${withProgram ? ' y su programa de fuerza' : ''}. Tus rutinas y entrenamientos se conservan.';
   String get leavePlan => 'Dejar el plan';
   String get planRemoved => 'Plan sugerido quitado';
@@ -293,9 +300,6 @@ class StrengthTexts {
   String get checkUnitsOne => 'Este peso es muy distinto al de la última vez y calza con la otra unidad. ¿La máquina estaba en la otra unidad?';
   String get checkUnitsMany => 'Estos pesos son muy distintos a los de la última vez y calzan con la otra unidad. Marca los que estaban en la otra unidad.';
   String checkUnitDetail(String logged, String unit, String last, String otherUnits, String other, String converted) => 'Anotaste $logged $unit; la última vez, $last. Si eran $otherUnits: $other = $converted.';
-  String get fineAsIs => 'Están bien así';
-  String get fixAndContinue => 'Corregir y seguir';
-  String get noFineAsIs => 'No, están bien así';
   String get platesPerSide => 'Discos por lado';
   String totalWeight(String unit) => 'Peso total ($unit)';
   String get bar => 'Barra';
@@ -317,7 +321,6 @@ class StrengthTexts {
   String get loadFormula => 'Esfuerzo × minutos';
   String get loadHint => 'Carga de la sesión: esfuerzo percibido (1–10) × minutos. Sirve para comparar fuerza y cardio.';
   String get yourProgress => 'Tus avances';
-  String updateRoutineAsk(String routine) => '¿Usar lo de hoy como plantilla de «$routine»?';
   String get routineUpdated => 'Rutina actualizada con esta sesión';
   String get update => 'Actualizar';
   String e1rmLine(String weight) => '1RM est. $weight';
@@ -327,10 +330,7 @@ class StrengthTexts {
   String get pickTime => 'Elegir la hora';
   String atNow(String time, String took) => 'Ahora, a las $time ($took)';
   String get thisExercise => 'este ejercicio';
-  String weightRecordToast(String exercise, String weight, String before) => '¡Nuevo récord de peso en $exercise! $weight (antes $before)';
-  String e1rmRecordToast(String exercise, String weight, String before) => '¡Nuevo récord en $exercise! 1RM estimado $weight (antes $before)';
   String get markOneSet => 'Marca al menos una serie como hecha (✓)';
-  String finishAnyway(int pending) => 'Hay $pending ${pending == 1 ? 'serie sin marcar: no se guardará' : 'series sin marcar: no se guardarán'}. ¿Terminar igual?';
   String get workoutDiscarded => 'Entrenamiento descartado';
   String get noWorkoutOpen => 'No hay un entrenamiento en curso';
   String get minimize => 'Minimizar (la sesión sigue)';
@@ -346,7 +346,6 @@ class StrengthTexts {
   String noWarmupNeeded(String weight, String unit) => 'Con $weight $unit no hace falta calentamiento aparte';
   String warmupAdded(int sets, String weight, String unit) => '$sets ${sets == 1 ? 'serie' : 'series'} de calentamiento hacia $weight $unit';
   String exerciseRemoved(String exercise) => '$exercise quitado';
-  String get addExercise => 'Agregar ejercicio';
   String get finishWorkout => 'Terminar entrenamiento';
   String get instructions => 'Instrucciones';
   String get instructionsInEnglish => 'Instrucciones (en inglés)';
@@ -357,7 +356,6 @@ class StrengthTexts {
   String days(int n) => n == 1 ? '1 día' : '$n días';
   String startedAt(String day, String time) => 'Empezaste $day a las $time.';
   String lastSetAgo(String ago) => 'Marcaste la última serie hace $ago.';
-  String get durationMatters => 'La duración cuenta para tu carga de entrenamiento.';
 }
 
 class StrengthTextsEn implements StrengthTexts {
@@ -402,6 +400,12 @@ class StrengthTextsEn implements StrengthTexts {
         'Weight (kg)',
         'Reps',
         'Volume (kg)',
+        'Reps in reserve',
+        'Seconds',
+        'Meters',
+        'Assistance (kg)',
+        'Plate',
+        'Note',
       ];
 
   // --- Nombres de las sesiones sin rutina ---
@@ -422,6 +426,9 @@ class StrengthTextsEn implements StrengthTexts {
         'e1rm' => ('Est. 1RM', 'Maximum strength estimated from your sets of up to 10 reps (Epley formula)'),
         'maxKg' => ('Max weight', 'Heaviest weight of the session'),
         'volume' => ('Volume', 'Weight × reps of your working sets'),
+        'seconds' => ('Time', 'Longest set of the workout, in seconds'),
+        'meters' => ('Distance', 'Set with the most meters of the workout'),
+        'plates' => ('Plate', 'Highest plate of the workout'),
         _ => ('Max reps', 'Most reps in one set'),
       };
   @override
@@ -443,6 +450,12 @@ class StrengthTextsEn implements StrengthTexts {
   String moreReps(String exercise, String reps, String before) => 'More reps on $exercise: $reps (from $before).';
   @override
   String bestOneRepMax(String exercise, String weight) => 'Best estimated 1RM on $exercise: $weight.';
+  @override
+  String newMark(String exercise, String now, String before) => 'New best on $exercise: $now (was $before).';
+  @override
+  String betterMark(String exercise, String now, String before) => 'Better than last time on $exercise: $now (was $before).';
+  @override
+  String helpOf(String weight) => '$weight of assistance';
   @override
   String moreVolume(int pct, String exercise) => 'You moved $pct% more volume on $exercise than last time.';
   @override
@@ -489,10 +502,6 @@ class StrengthTextsEn implements StrengthTexts {
   String logIn(String units, String symbol) => 'Log in $units ($symbol)';
   @override
   String get plateCalculator => 'Calculate plates';
-  @override
-  String get moveUp => 'Move up';
-  @override
-  String get moveDown => 'Move down';
   @override
   String get remove => 'Remove';
   @override
@@ -578,8 +587,6 @@ class StrengthTextsEn implements StrengthTexts {
   @override
   String get exerciseNameExample => 'E.g.: Row machine at my gym';
   @override
-  String get mainMuscle => 'Main muscle';
-  @override
   String get equipment => 'Equipment';
   @override
   String get ownExerciseHint => 'Your own exercises are private and have no picture.';
@@ -616,8 +623,6 @@ class StrengthTextsEn implements StrengthTexts {
   @override
   String get routineSaved => 'Routine saved';
   @override
-  String get replaceWorkoutWithRoutine => 'You already have a workout in progress. Discard it and start this routine?';
-  @override
   String get editRoutine => 'Edit routine';
   @override
   String get deleteRoutine => 'Delete routine';
@@ -642,7 +647,7 @@ class StrengthTextsEn implements StrengthTexts {
   @override
   String get gestureTap => 'Tap';
   @override
-  String get gestureTapHint => 'a routine to start it.';
+  String get gestureTapHint => 'a routine to see it and start it.';
   @override
   String get gestureRight => 'Swipe right';
   @override
@@ -664,7 +669,7 @@ class StrengthTextsEn implements StrengthTexts {
   @override
   String startRoutine(String name) => 'Start $name';
   @override
-  String routineLine(String detail, int exercises, int sets) => '$detail · $exercises exercises · $sets sets';
+  String routineLine(String detail, int exercises, int sets, String duration) => '$detail · $exercises exercises · $sets sets · $duration';
   @override
   String get duplicate => 'Duplicate';
   @override
@@ -717,8 +722,6 @@ class StrengthTextsEn implements StrengthTexts {
   String get skipRest => 'Skip';
   @override
   String get replaceWorkout => 'You already have a workout in progress. Discard it and start another one?';
-  @override
-  String get startAnother => 'Start another';
   @override
   String leavePlanConfirm({required bool withProgram}) => 'The suggested weekly plan${withProgram ? ' and its strength program' : ''} will be removed. Your routines and workouts are kept.';
   @override
@@ -894,12 +897,6 @@ class StrengthTextsEn implements StrengthTexts {
   @override
   String checkUnitDetail(String logged, String unit, String last, String otherUnits, String other, String converted) => 'You logged $logged $unit; last time, $last. If they were $otherUnits: $other = $converted.';
   @override
-  String get fineAsIs => "They're fine";
-  @override
-  String get fixAndContinue => 'Fix and continue';
-  @override
-  String get noFineAsIs => "No, they're fine";
-  @override
   String get platesPerSide => 'Plates per side';
   @override
   String totalWeight(String unit) => 'Total weight ($unit)';
@@ -942,8 +939,6 @@ class StrengthTextsEn implements StrengthTexts {
   @override
   String get yourProgress => 'Your progress';
   @override
-  String updateRoutineAsk(String routine) => "Use today's session as the template for “$routine”?";
-  @override
   String get routineUpdated => 'Routine updated with this session';
   @override
   String get update => 'Update';
@@ -962,13 +957,7 @@ class StrengthTextsEn implements StrengthTexts {
   @override
   String get thisExercise => 'this exercise';
   @override
-  String weightRecordToast(String exercise, String weight, String before) => 'New weight record on $exercise! $weight (from $before)';
-  @override
-  String e1rmRecordToast(String exercise, String weight, String before) => 'New record on $exercise! Estimated 1RM $weight (from $before)';
-  @override
   String get markOneSet => 'Mark at least one set as done (✓)';
-  @override
-  String finishAnyway(int pending) => '$pending ${pending == 1 ? "set isn't marked and won't be saved" : "sets aren't marked and won't be saved"}. Finish anyway?';
   @override
   String get workoutDiscarded => 'Workout discarded';
   @override
@@ -1000,8 +989,6 @@ class StrengthTextsEn implements StrengthTexts {
   @override
   String exerciseRemoved(String exercise) => '$exercise removed';
   @override
-  String get addExercise => 'Add exercise';
-  @override
   String get finishWorkout => 'Finish workout';
 
   @override
@@ -1023,6 +1010,4 @@ class StrengthTextsEn implements StrengthTexts {
   String startedAt(String day, String time) => 'You started $day at $time.';
   @override
   String lastSetAgo(String ago) => 'You marked the last set $ago ago.';
-  @override
-  String get durationMatters => 'The duration counts toward your training load.';
 }

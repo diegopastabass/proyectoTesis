@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/activity/steps.dart';
@@ -182,7 +183,7 @@ class _DayHeader extends StatelessWidget {
           Icon(Icons.straighten, size: 16, color: c.primary),
           const SizedBox(width: 4),
           Text('≈ ${formatNumber(km, maxFractionDigits: 1)} km', style: TextStyle(fontSize: 13, color: c.fg)),
-          if (kcal != null) ...[
+          if (kcal != null && shown.kcal) ...[
             const SizedBox(width: 16),
             Icon(Icons.local_fire_department_outlined, size: 16, color: c.kcal),
             const SizedBox(width: 4),

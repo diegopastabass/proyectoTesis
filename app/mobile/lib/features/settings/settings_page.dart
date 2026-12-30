@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/cardio_providers.dart';
 import '../../app/language.dart';
+import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
@@ -151,6 +152,12 @@ class SettingsPage extends ConsumerWidget {
             subtitle: Text(l10n.pace.settingHint, style: TextStyle(fontSize: 12, color: c.muted)),
           ),
         ]),
+        SectionTitle(l10n.tracking.whatYouSee),
+        const CardList(children: [
+          _ShowTile(flag: UiFlag.kcalHidden, icon: Icons.local_fire_department_outlined),
+          _ShowTile(flag: UiFlag.weightHidden, icon: Icons.monitor_weight_outlined),
+          _BodyLockTile(),
+        ]),
         SectionTitle(l10n.awards.title),
         const AppCard(child: AwardOptionTiles()),
         SectionTitle(l10n.settings.units),
@@ -166,6 +173,15 @@ class SettingsPage extends ConsumerWidget {
           l10n.settings.unitsHint,
           style: TextStyle(fontSize: 11, color: c.faint, height: 1.4),
         ),
+        CardList(children: [
+          ListTile(
+            onTap: () => context.push('/ajustes/gimnasios'),
+            leading: const Icon(Icons.location_on_outlined),
+            title: Text(l10n.gym.gyms, style: TextStyle(fontSize: 14, color: c.fgStrong)),
+            subtitle: Text(l10n.gym.gymsHint, style: TextStyle(fontSize: 12, color: c.muted)),
+            trailing: Icon(Icons.chevron_right, color: c.faint),
+          ),
+        ]),
         SectionTitle(l10n.settings.routes),
         CardList(children: [
           SwitchListTile.adaptive(
@@ -255,6 +271,54 @@ class SettingsPage extends ConsumerWidget {
           ),
         ]),
       ]),
+    );
+  }
+}
+
+/// Ver o no las calorías y el peso (R25.6).
+class _ShowTile extends ConsumerWidget {
+  const _ShowTile({required this.flag, required this.icon});
+
+  final UiFlag flag;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final t = l10n.tracking;
+    final kcal = flag == UiFlag.kcalHidden;
+    return SwitchListTile.adaptive(
+      value: !ref.watch(localFlagProvider(flag)),
+      onChanged: (on) => ref.read(localFlagProvider(flag).notifier).set(!on),
+      secondary: Icon(icon, color: c.primary),
+      title: Text(kcal ? t.showKcal : t.showWeight, style: TextStyle(fontSize: 14, color: c.fgStrong)),
+      subtitle: Text(kcal ? t.showKcalHint : t.showWeightHint, style: TextStyle(fontSize: 12, color: c.muted)),
+    );
+  }
+}
+
+/// Fotos y medidas con Face ID (R25.7).
+class _BodyLockTile extends ConsumerWidget {
+  const _BodyLockTile();
+
+  Future<void> _set(BuildContext context, WidgetRef ref, bool on) async {
+    var done = false;
+    final ok = await runGuarded(context, () async => done = await ref.read(bodyLockProvider.notifier).setEnabled(on));
+    // Sin código en el teléfono no hay con qué proteger; si la persona canceló, no se dice nada.
+    if (ok && !done && on && context.mounted && !await ref.read(deviceServiceProvider).canAuthenticate() && context.mounted) {
+      showToast(context, l10n.tracking.lockUnavailable, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    return SwitchListTile.adaptive(
+      value: ref.watch(localFlagProvider(UiFlag.bodyLocked)),
+      onChanged: (on) => _set(context, ref, on),
+      secondary: Icon(Icons.lock_outline, color: c.primary),
+      title: Text(l10n.tracking.lockBody, style: TextStyle(fontSize: 14, color: c.fgStrong)),
+      subtitle: Text(l10n.tracking.lockBodyHint, style: TextStyle(fontSize: 12, color: c.muted)),
     );
   }
 }

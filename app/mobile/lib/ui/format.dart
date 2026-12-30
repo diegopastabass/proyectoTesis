@@ -8,6 +8,7 @@ import '../core/common/numbers.dart';
 import '../core/common/units.dart';
 import '../core/nutrition/models.dart';
 import '../core/strength/insights.dart';
+import '../core/strength/log_mode.dart';
 import '../core/strength/models.dart';
 import '../l10n/l10n.dart';
 
@@ -66,6 +67,20 @@ String formatVolume(num kg, [WeightUnit unit = WeightUnit.kg]) =>
 String formatSet({double? kg, double? reps, WeightUnit unit = WeightUnit.kg}) {
   if (reps == null) return '—';
   return kg != null && kg > 0 ? '${formatWeight(kg, unit)} × ${plainNumber(reps)}' : l10n.common.reps(plainNumber(reps));
+}
+
+/// Cualquier serie, según cómo se anotó: "60 kg × 8", "+10 kg × 8", "−20 kg × 8", "0:45",
+/// "40 m", "Placa 8 × 10". `factor` es 2 si las mancuernas se muestran sumadas.
+String formatStrengthSet(StrengthSet s, {WeightUnit unit = WeightUnit.kg, LogMode mode = LogMode.weight, double factor = 1}) {
+  final load = (s.kg ?? 0) > 0 ? formatWeight(s.kg! * factor, unit) : null;
+  String times(String what) => s.reps == null ? what : '$what × ${plainNumber(s.reps)}';
+  if (s.plates != null) return times(l10n.gym.plateN(plainNumber(s.plates)));
+  if (s.assistKg != null) return times('−${formatWeight(s.assistKg!, unit)}');
+  if (s.seconds != null) return [?load, secondsText(s.seconds!)].join(' · ');
+  if (s.meters != null) return [?load, '${plainNumber(s.meters)} m'].join(' · ');
+  if (s.reps == null) return '—';
+  if (load == null) return l10n.common.reps(plainNumber(s.reps));
+  return times(mode == LogMode.bodyweight ? '+$load' : load);
 }
 
 /// Descanso: "1:30", "45 s" o "Sin descanso".

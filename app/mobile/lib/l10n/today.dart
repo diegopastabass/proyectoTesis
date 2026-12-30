@@ -25,6 +25,7 @@ class TodayTexts {
   String get backToWorkout => 'Volver a la sesión';
   String get backToActivity => 'Volver a la actividad';
   String get start => 'Empezar';
+  String get seeAndStart => 'Ver y empezar';
   String get goToCardio => 'Ir a grabar';
   String get answer => 'Responder';
   String get seePlan => 'Ver el plan';
@@ -127,6 +128,8 @@ class TodayTextsEn implements TodayTexts {
   String get backToActivity => 'Back to the activity';
   @override
   String get start => 'Start';
+  @override
+  String get seeAndStart => 'See and start';
   @override
   String get goToCardio => 'Go record it';
   @override

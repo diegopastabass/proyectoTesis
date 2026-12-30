@@ -29,6 +29,13 @@ double? _num(Object? v) {
 
 String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
 
+/// Los productos de una búsqueda que traen nombre y valores: sin ellos no sirven para registrar.
+List<OffDraft> mapOffSearch(Map<String, dynamic> data) => [
+      for (final p in data['products'] as List? ?? const [])
+        if (p is Map<String, dynamic>)
+          if (mapOffProduct('${p['code'] ?? ''}', p) case final d when d.barcode.isNotEmpty && d.name.isNotEmpty && d.per100g != null) d,
+    ];
+
 /// Convierte la respuesta `product` de la API v2 en un borrador.
 OffDraft mapOffProduct(String code, Map<String, dynamic> product) {
   final n = product['nutriments'] is Map ? product['nutriments'] as Map : const {};

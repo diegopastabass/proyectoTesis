@@ -165,6 +165,24 @@ class TermsTexts {
         Discipline.running => 'Running',
         Discipline.cycling => 'Ciclismo',
         Discipline.trekking => 'Trekking',
+        Discipline.other => 'Otro deporte',
+      };
+
+  String sport(OtherSport s) => switch (s) {
+        OtherSport.elliptical => 'Elíptica',
+        OtherSport.rowing => 'Remo',
+        OtherSport.stairs => 'Escaladora',
+        OtherSport.swimming => 'Natación',
+        OtherSport.football => 'Fútbol',
+        OtherSport.basketball => 'Básquetbol',
+        OtherSport.volleyball => 'Vóleibol',
+        OtherSport.tennis => 'Tenis',
+        OtherSport.padel => 'Pádel',
+        OtherSport.dance => 'Baile',
+        OtherSport.martialArts => 'Artes marciales',
+        OtherSport.jumpRope => 'Saltar la cuerda',
+        OtherSport.walking => 'Caminata',
+        OtherSport.another => 'Otro deporte',
       };
 
   /// La actividad como sustantivo: "tu carrera".
@@ -172,11 +190,12 @@ class TermsTexts {
         Discipline.running => 'carrera',
         Discipline.cycling => 'ruta en bici',
         Discipline.trekking => 'trekking',
+        Discipline.other => 'sesión',
       };
 
   /// Título de una actividad sin nombre.
   String activityTitle(Discipline d, DayPart part) {
-    final what = switch (d) { Discipline.running => 'Carrera', Discipline.cycling => 'Ruta en bici', Discipline.trekking => 'Trekking' };
+    final what = switch (d) { Discipline.running => 'Carrera', Discipline.cycling => 'Ruta en bici', Discipline.trekking => 'Trekking', Discipline.other => 'Sesión' };
     return switch (part) { DayPart.morning => '$what de la mañana', DayPart.afternoon => '$what de la tarde', DayPart.night => '$what de la noche' };
   }
 
@@ -222,6 +241,7 @@ class TermsTexts {
         BodyMeasure.arm => 'Brazo',
         BodyMeasure.thigh => 'Muslo',
         BodyMeasure.neck => 'Cuello',
+        BodyMeasure.calf => 'Pantorrilla',
       };
 
   /// Dónde medir, para que las medidas sean comparables entre sí.
@@ -232,6 +252,7 @@ class TermsTexts {
         BodyMeasure.arm => 'En la parte más ancha, relajado',
         BodyMeasure.thigh => 'En la parte más ancha, de pie',
         BodyMeasure.neck => 'Bajo la nuez',
+        BodyMeasure.calf => 'En la parte más ancha, de pie',
       };
 
   /// Nombre largo de la unidad de peso.
@@ -430,6 +451,25 @@ class TermsTextsEn implements TermsTexts {
         Discipline.running => 'Running',
         Discipline.cycling => 'Cycling',
         Discipline.trekking => 'Hiking',
+        Discipline.other => 'Other sport',
+      };
+
+  @override
+  String sport(OtherSport s) => switch (s) {
+        OtherSport.elliptical => 'Elliptical',
+        OtherSport.rowing => 'Rowing',
+        OtherSport.stairs => 'Stair climber',
+        OtherSport.swimming => 'Swimming',
+        OtherSport.football => 'Soccer',
+        OtherSport.basketball => 'Basketball',
+        OtherSport.volleyball => 'Volleyball',
+        OtherSport.tennis => 'Tennis',
+        OtherSport.padel => 'Padel',
+        OtherSport.dance => 'Dancing',
+        OtherSport.martialArts => 'Martial arts',
+        OtherSport.jumpRope => 'Jump rope',
+        OtherSport.walking => 'Walking',
+        OtherSport.another => 'Other sport',
       };
 
   @override
@@ -437,6 +477,7 @@ class TermsTextsEn implements TermsTexts {
         Discipline.running => 'run',
         Discipline.cycling => 'ride',
         Discipline.trekking => 'hike',
+        Discipline.other => 'session',
       };
 
   @override
@@ -492,6 +533,7 @@ class TermsTextsEn implements TermsTexts {
         BodyMeasure.arm => 'Arm',
         BodyMeasure.thigh => 'Thigh',
         BodyMeasure.neck => 'Neck',
+        BodyMeasure.calf => 'Calf',
       };
 
   @override
@@ -502,6 +544,7 @@ class TermsTextsEn implements TermsTexts {
         BodyMeasure.arm => 'Around the widest part, relaxed',
         BodyMeasure.thigh => 'Around the widest part, standing',
         BodyMeasure.neck => "Below the Adam's apple",
+        BodyMeasure.calf => 'Around the widest part, standing',
       };
 
   @override

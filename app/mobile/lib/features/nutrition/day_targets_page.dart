@@ -6,6 +6,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
@@ -84,7 +85,7 @@ class _DayTargetsPageState extends ConsumerState<DayTargetsPage> {
           child: PaceSummary(date: todayKey(), pace: pace, child: MacroMinis(totals: totals, goals: goals)),
         ),
         TileGrid(children: [
-          StatTile(icon: Icons.local_fire_department_outlined, label: l10n.nutrition.youNeed, value: '$kcalLeft kcal'),
+          if (shown.kcal) StatTile(icon: Icons.local_fire_department_outlined, label: l10n.nutrition.youNeed, value: '$kcalLeft kcal'),
           StatTile(icon: Icons.egg_alt_outlined, label: l10n.nutrition.proteinLeft, value: '$proteinLeft g'),
         ]),
         if (_training)
@@ -134,7 +135,7 @@ class MealDetailPage extends ConsumerWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(capitalize(longDate(day)), style: TextStyle(fontSize: 13, color: c.muted)),
-                  Text('${totals.kcal.round()} kcal', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: c.fgStrong, fontFeatures: tabular)),
+                  Text(mealFigure(totals), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: c.fgStrong, fontFeatures: tabular)),
                 ]),
               ),
             ]),

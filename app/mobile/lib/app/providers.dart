@@ -16,6 +16,7 @@ import '../core/activity/streak.dart';
 import '../core/awards/options.dart';
 import '../core/body/energy.dart';
 import '../core/body/measurements.dart';
+import '../core/body/photos.dart';
 import '../core/body/progress.dart';
 import '../core/cardio/activity.dart';
 import '../core/common/date.dart';
@@ -114,6 +115,10 @@ final settingsDocProvider =
 /// Reemplaza uno de esos documentos.
 Future<void> saveSettingsDoc(Ref ref, SettingsDoc doc, Map<String, dynamic> data) => ref.read(backendProvider).settings.save(_requireUid(ref), doc, data);
 
+/// Lee uno de esos documentos para cambiarlo. Del repositorio y no del proveedor: si ninguna
+/// pantalla lo escucha está en pausa, y su `future` no terminaría nunca.
+Future<Map<String, dynamic>> readSettingsDoc(Ref ref, SettingsDoc doc) => ref.read(backendProvider).settings.watch(_requireUid(ref), doc).first;
+
 /// Qué quiso ver de rangos, medallas y racha.
 final awardOptionsProvider = Provider<AsyncValue<AwardOptions>>((ref) => ref.watch(settingsDocProvider(SettingsDoc.awards)).whenData(AwardOptions.fromMap));
 
@@ -173,6 +178,19 @@ class QuickFoodsController extends Notifier<QuickFoodsState> {
   }
 
   String? get _uid => ref.read(sessionUserProvider)?.uid;
+
+  /// Se corrigió la cantidad de algo ya anotado: queda como la última, sin contar otro uso.
+  void correctAmount(NewDiaryEntry e) {
+    final uid = _uid;
+    final key = '${e.kind.name}:${e.refId}';
+    final old = state.recent.where((q) => q.key == key).firstOrNull;
+    if (uid == null || e.refId.isEmpty) return;
+    if (old == null) return recordUse([e]);
+    final fixed = QuickFood(kind: old.kind, refId: old.refId, name: old.name, grams: e.grams, uses: old.uses, lastAt: old.lastAt);
+    final recent = [for (final q in state.recent) q.key == key ? fixed : q];
+    state = QuickFoodsState(recent: recent, favorites: state.favorites);
+    ref.read(localStoreProvider).setRecentFoods(uid, recent);
+  }
 
   void recordUse(List<NewDiaryEntry> entries) {
     final uid = _uid;
@@ -259,7 +277,7 @@ final routeBonusesProvider = Provider<Map<String, List<RouteBonus>>>((ref) {
   final kg = ref.watch(weightsProvider).value?.lastOrNull?.kg;
   final out = <String, List<RouteBonus>>{};
   for (final a in activities) {
-    final kcal = estimateNetKcal(a.discipline, a.stats, kg);
+    final kcal = activityNetKcal(a, kg);
     if (kcal != null && kcal > 0) out.putIfAbsent(a.date, () => []).add((activity: a, kcal: kcal));
   }
   return out;
@@ -371,8 +389,17 @@ class ProgressPhotosController extends AsyncNotifier<List<ProgressPhoto>> {
     if (store != null) state = AsyncData(await store.list());
   }
 
-  Future<void> add(String date, Uint8List bytes) async {
-    await _store?.add(date, bytes);
+  Future<void> add(String date, Uint8List bytes, {PhotoPose? pose}) async {
+    await _store?.add(date, bytes, pose: pose);
+    await _reload();
+  }
+
+  /// La imagen de una foto guardada.
+  Future<Uint8List?> read(String id) async => _store?.read(id);
+
+  /// Corrige la pose de una foto.
+  Future<void> setPose(String id, PhotoPose pose) async {
+    await _store?.setPose(id, pose);
     await _reload();
   }
 
@@ -725,16 +752,21 @@ final fatigueThresholdProvider = NotifierProvider<FatigueThresholdController, do
 final suggestionResponsesProvider =
     StreamProvider<Map<String, SuggestionResponse>>((ref) => _forUser(ref, ref.watch(backendProvider).profile.watchSuggestionResponses));
 
+/// Gasto por fórmula, con el perfil y el último peso; null si faltan datos.
+final formulaEnergyProvider = Provider<FormulaEnergy?>((ref) {
+  final body = ref.watch(bodyProfileProvider).value ?? const BodyProfile();
+  return formulaEnergy(body, ref.watch(weightsProvider).value?.lastOrNull?.kg, ref.watch(todayProvider));
+});
+
 /// Gasto diario estimado: con los registros de comida y peso o, si aún no
 /// alcanzan, con la fórmula (null si faltan datos del perfil).
 final dailyExpenditureProvider = Provider<int?>((ref) {
   final today = ref.watch(todayProvider);
   final days = ref.watch(loggedDaysProvider).value ?? const [];
   final weights = ref.watch(weightsProvider).value ?? const [];
-  final observed = observedEnergy(days, weights, today, routeKcal: ref.watch(routeWindowKcalProvider));
-  if (observed != null) return observed.tdee;
-  final body = ref.watch(bodyProfileProvider).value ?? const BodyProfile();
-  return formulaEnergy(body, weights.lastOrNull?.kg, today)?.tdee;
+  final formula = ref.watch(formulaEnergyProvider);
+  final observed = observedEnergy(days, weights, today, routeKcal: ref.watch(routeWindowKcalProvider), restingKcal: formula?.bmr);
+  return observed?.tdee ?? formula?.tdee;
 });
 
 /// Alertas vigentes sin responder, de la más importante a la menos. Se recalculan
@@ -830,7 +862,7 @@ final homeWidgetDataProvider = Provider<HomeWidgetData?>((ref) {
     date: today,
     streak: ref.watch(streakVisibleProvider) ? streak.current : HomeWidgetData.hiddenStreak,
     activeToday: streak.activeToday,
-    kcal: totals.kcal,
+    kcal: ref.watch(localFlagProvider(UiFlag.kcalHidden)) ? HomeWidgetData.hiddenKcal : totals.kcal,
     kcalMin: goals.range(MacroKey.kcal).min,
     kcalMax: goals.range(MacroKey.kcal).max,
     protein: totals.protein,
@@ -846,7 +878,7 @@ final homeWidgetDataProvider = Provider<HomeWidgetData?>((ref) {
     fiberMin: goals.range(MacroKey.fiber).min,
     steps: ref.watch(weekStepsProvider(today)).value?.where((d) => d.date == today).firstOrNull?.steps,
     stepsGoal: ref.watch(stepsGoalProvider),
-    routeBonusKcal: ref.watch(routeBonusKcalProvider(today)),
+    routeBonusKcal: ref.watch(localFlagProvider(UiFlag.kcalHidden)) ? 0 : ref.watch(routeBonusKcalProvider(today)),
     updatedAt: DateTime.now().millisecondsSinceEpoch,
     language: language.name,
   );
@@ -894,6 +926,13 @@ enum UiFlag {
 
   /// Ya leyó cómo se calcularon sus primeros rangos.
   ranksIntroSeen,
+
+  /// No quiere ver las calorías, ni su peso (ver `app/privacy.dart`).
+  kcalHidden,
+  weightHidden,
+
+  /// Pide Face ID para ver las fotos y las medidas.
+  bodyLocked,
 }
 
 final localFlagProvider = NotifierProvider.family<LocalFlagController, bool, UiFlag>(LocalFlagController.new);
@@ -988,12 +1027,24 @@ class NutritionActions {
 
   Future<void> deleteRecipe(String id) => _b.recipes.deleteRecipe(id);
 
-  Future<void> addEntries(String date, List<NewDiaryEntry> entries) async {
-    await _b.diary.addEntries(uid, date, entries);
+  /// Devuelve los registros creados, por si hay que deshacer.
+  Future<List<DiaryEntry>> addEntries(String date, List<NewDiaryEntry> entries) async {
+    final ids = await _b.diary.addEntries(uid, date, entries);
     _ref.read(quickFoodsProvider.notifier).recordUse(entries);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return [for (final (i, e) in entries.indexed) DiaryEntry.of(e, id: ids[i], createdAt: now)];
   }
 
   Future<void> deleteEntry(String date, DiaryEntry entry) => _b.diary.deleteEntry(uid, date, entry);
+
+  Future<void> deleteEntries(String date, List<DiaryEntry> entries) => Future.wait([for (final e in entries) _b.diary.deleteEntry(uid, date, e)]);
+
+  /// Corrige un registro y, si `to` es otro día, lo mueve (R24.1).
+  Future<void> updateEntry(String date, DiaryEntry before, DiaryEntry after, {String? to}) async {
+    await _b.diary.updateEntry(uid, date, before, after, to: to ?? date);
+    // La cantidad corregida es la que se propone la próxima vez.
+    if (after.refId != before.refId || after.grams != before.grams) _ref.read(quickFoodsProvider.notifier).correctAmount(after);
+  }
 
   Future<void> restoreEntry(String date, DiaryEntry entry) => _b.diary.restoreEntry(uid, date, entry);
 
@@ -1028,7 +1079,7 @@ class NutritionActions {
     final tdee = _ref.read(dailyExpenditureProvider);
     final kg = _ref.read(weightsProvider).value?.lastOrNull?.kg;
     if (previous == null || tdee == null || kg == null) return (previous: previous, next: null);
-    final next = suggestGoals(tdee: tdee, kg: kg, goal: goal.type, current: previous);
+    final next = suggestGoals(tdee: tdee, kg: kg, goal: goal.type, current: previous, restingKcal: _ref.read(formulaEnergyProvider)?.bmr);
     await saveGoals(next);
     return (previous: previous, next: next);
   }
@@ -1067,8 +1118,9 @@ class StrengthActions {
 
   String get _uid => _requireUid(_ref);
 
-  Future<String> saveRoutine({required String name, required List<RoutineExercise> exercises, String? id}) =>
-      _repo.saveRoutine(_uid, name: name, exercises: exercises, id: id);
+  /// `note` y `folder` en null dejan lo que tenía la rutina.
+  Future<String> saveRoutine({required String name, required List<RoutineExercise> exercises, String? id, String? note, String? folder}) =>
+      _repo.saveRoutine(_uid, name: name, exercises: exercises, id: id, note: note, folder: folder);
 
   Future<void> deleteRoutine(String id) => _repo.deleteRoutine(_uid, id);
 
@@ -1076,6 +1128,7 @@ class StrengthActions {
 
   Future<void> deleteWorkout(String id) => _repo.deleteWorkout(_uid, id);
 
+  /// Vuelve a guardar una sesión con su mismo id: al deshacer un borrado o al corregirla.
   Future<void> restoreWorkout(Workout w) => _repo.restoreWorkout(_uid, w);
 
   Future<void> saveExerciseNote(String exerciseId, String note) => _repo.saveExerciseNote(_uid, exerciseId, note);
@@ -1099,8 +1152,64 @@ class StrengthActions {
   /// Cambia a mano la unidad con que se anotó un ejercicio de una sesión guardada.
   Future<void> setExerciseUnit(Workout w, int index, WeightUnit to) => _repo.setWorkoutExercises(_uid, w.id, fixedExercises(w, {index: to}));
 
-  Future<Exercise> createCustomExercise({required String name, String? equipment, required List<String> primary}) =>
-      _repo.createCustomExercise(_uid, name: name, equipment: equipment, primary: primary);
+  Future<Exercise> createCustomExercise({required String name, String? equipment, required List<String> primary, List<String> secondary = const []}) =>
+      _repo.createCustomExercise(_uid, name: name, equipment: equipment, primary: primary, secondary: secondary);
+
+  Future<void> saveCustomExercise(Exercise e) => _repo.saveCustomExercise(_uid, e);
+
+  /// Borra un ejercicio propio. Lo hecho con él se conserva, con su nombre.
+  Future<void> deleteCustomExercise(String id) => _repo.deleteCustomExercise(_uid, id);
+
+  /// Une un ejercicio propio con otro: sus sesiones y rutinas pasan al que queda, y el
+  /// propio desaparece. Devuelve cómo estaba todo, para deshacerlo.
+  Future<Future<void> Function()> mergeExercise(Exercise from, Exercise to) async {
+    final workouts = [for (final w in _ref.read(workoutsProvider).value ?? const <Workout>[]) if (w.exercises.any((e) => e.exerciseId == from.id)) w];
+    final routines = [for (final r in _ref.read(routinesProvider).value ?? const <Routine>[]) if (r.exercises.any((e) => e.exerciseId == from.id)) r];
+    for (final w in workouts) {
+      await _repo.setWorkoutExercises(_uid, w.id, [for (final e in w.exercises) e.exerciseId == from.id ? e.movedTo(to.id, to.name) : e]);
+    }
+    for (final r in routines) {
+      await _repo.saveRoutine(_uid, id: r.id, name: r.name, exercises: [
+        for (final e in r.exercises)
+          e.exerciseId == from.id ? RoutineExercise(exerciseId: to.id, sets: e.sets, restSec: e.restSec, unit: e.unit, group: e.group, mode: e.mode) : e,
+      ]);
+    }
+    await _repo.deleteCustomExercise(_uid, from.id);
+    return () async {
+      await _repo.saveCustomExercise(_uid, from);
+      for (final w in workouts) {
+        await _repo.setWorkoutExercises(_uid, w.id, w.exercises);
+      }
+      for (final r in routines) {
+        await _repo.saveRoutine(_uid, id: r.id, name: r.name, exercises: r.exercises);
+      }
+    };
+  }
+
+  /// Guarda las sesiones traídas de un archivo. `onProgress` va avisando cuántas lleva.
+  Future<List<String>> importWorkouts(List<NewWorkout> workouts, {void Function(int done)? onProgress}) async {
+    final ids = <String>[];
+    // En grupos: de a una sería lento y todas a la vez saturaría la conexión.
+    for (var i = 0; i < workouts.length; i += 20) {
+      ids.addAll(await Future.wait([for (final w in workouts.skip(i).take(20)) _repo.saveWorkout(_uid, w)]));
+      onProgress?.call(ids.length);
+    }
+    await saveSettingsDoc(_ref, SettingsDoc.imports, {'ids': ids, 'at': DateTime.now().millisecondsSinceEpoch});
+    return ids;
+  }
+
+  /// Quita las sesiones de la última importación.
+  Future<int> undoImport() async {
+    final doc = await readSettingsDoc(_ref, SettingsDoc.imports);
+    final ids = {for (final id in doc['ids'] as List? ?? const []) '$id'};
+    final kept = {for (final w in _ref.read(workoutsProvider).value ?? const <Workout>[]) w.id};
+    final gone = ids.where(kept.contains).toList();
+    for (var i = 0; i < gone.length; i += 20) {
+      await Future.wait([for (final id in gone.skip(i).take(20)) _repo.deleteWorkout(_uid, id)]);
+    }
+    await saveSettingsDoc(_ref, SettingsDoc.imports, const {});
+    return gone.length;
+  }
 
   /// Crea las rutinas del programa y lo deja como plan: los recordatorios y la
   /// pantalla de Fuerza sabrán qué rutina toca. Devuelve cuántas rutinas creó.

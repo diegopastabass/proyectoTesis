@@ -9,11 +9,25 @@ bool isEffective(StrengthSet s) => s.type != SetType.warmup;
 /// Cuenta como una serie más: los drops son parte de la serie que bajan.
 bool countsAsSet(StrengthSet s) => isEffective(s) && s.type != SetType.drop;
 
-/// Volumen de una serie: kg × repeticiones (0 si no tiene peso).
-double setVolume(StrengthSet s) => (s.kg ?? 0) * (s.reps ?? 0);
+/// Kilos que se mueven en cada repetición: el peso anotado (las dos mancuernas, si son
+/// dos) más la parte del cuerpo que se levanta, menos la ayuda de la banda o la máquina.
+double repLoad(StrengthSet s, [WorkoutExercise? e]) => math.max(0, (e?.bodyKg ?? 0) + (s.kg ?? 0) * (e?.pair ?? false ? 2 : 1) - (s.assistKg ?? 0));
+
+/// Volumen de una serie: kilos × repeticiones. 0 sin peso, por tiempo, por distancia o por
+/// número de placa.
+double setVolume(StrengthSet s, [WorkoutExercise? e]) => repLoad(s, e) * (s.reps ?? 0);
 
 /// Volumen de un ejercicio sin contar el calentamiento.
-double exerciseVolume(WorkoutExercise e) => e.sets.where(isEffective).fold(0, (sum, s) => sum + setVolume(s));
+double exerciseVolume(WorkoutExercise e) => e.sets.where(isEffective).fold(0, (sum, s) => sum + setVolume(s, e));
+
+/// 1RM estimado de una serie. Con el peso del cuerpo se estima sobre el total y se
+/// descuenta el cuerpo: queda el lastre con que se haría una repetición.
+double setOneRepMax(StrengthSet s, [WorkoutExercise? e]) {
+  if (s.reps == null || s.assistKg != null) return 0;
+  final body = e?.mode == LogMode.bodyweight ? e?.bodyKg ?? 0 : 0.0;
+  final total = estimate1RM(body + (s.kg ?? 0), s.reps!);
+  return total <= 0 ? 0 : math.max(0, total - body);
+}
 
 /// Volumen total de la sesión (series efectivas).
 double workoutVolume(NewWorkout w) => w.exercises.fold(0, (sum, e) => sum + exerciseVolume(e));
@@ -64,6 +78,13 @@ class ExerciseSession {
     required this.best1RM,
     required this.volume,
     required this.sets,
+    this.mode = LogMode.weight,
+    this.seconds = 0,
+    this.meters = 0,
+    this.plates = 0,
+    this.repsAtPlates = 0,
+    this.assistKg,
+    this.repsAtAssist = 0,
   });
 
   final String workoutId;
@@ -81,18 +102,68 @@ class ExerciseSession {
   final double best1RM;
   final double volume;
   final int sets;
+
+  /// Cómo se anotó ese día.
+  final LogMode mode;
+
+  /// La serie más larga (segundos) y la de más distancia (metros).
+  final double seconds;
+  final double meters;
+
+  /// La placa más alta y las repeticiones con ella.
+  final double plates;
+  final double repsAtPlates;
+
+  /// La menor ayuda usada (null si no se anotó con ayuda) y las repeticiones con ella.
+  final double? assistKg;
+  final double repsAtAssist;
+
+  /// La mejor serie del día, tal como se anota en ese modo.
+  StrengthSet get best => switch (mode) {
+        LogMode.weight || LogMode.bodyweight => StrengthSet(kg: maxKg > 0 ? maxKg : null, reps: maxKg > 0 ? repsAtMax : maxReps),
+        LogMode.assisted => StrengthSet(assistKg: assistKg, reps: repsAtAssist),
+        LogMode.time => StrengthSet(kg: maxKg > 0 ? maxKg : null, seconds: seconds),
+        LogMode.distance => StrengthSet(kg: maxKg > 0 ? maxKg : null, meters: meters),
+        LogMode.plates => StrengthSet(plates: plates, reps: repsAtPlates),
+      };
+}
+
+/// La mejor sesión de un ejercicio, entre las anotadas igual que la última.
+ExerciseSession bestSession(List<ExerciseSession> history) {
+  final mode = history.last.mode;
+  int compare(ExerciseSession a, ExerciseSession b) => switch (mode) {
+        LogMode.time => a.seconds.compareTo(b.seconds),
+        LogMode.distance => a.meters.compareTo(b.meters),
+        LogMode.plates => a.plates != b.plates ? a.plates.compareTo(b.plates) : a.repsAtPlates.compareTo(b.repsAtPlates),
+        LogMode.assisted => a.assistKg != b.assistKg ? (b.assistKg ?? 999).compareTo(a.assistKg ?? 999) : a.repsAtAssist.compareTo(b.repsAtAssist),
+        _ => a.maxKg != b.maxKg ? a.maxKg.compareTo(b.maxKg) : (a.maxKg > 0 ? a.repsAtMax.compareTo(b.repsAtMax) : a.maxReps.compareTo(b.maxReps)),
+      };
+  return history.where((h) => h.mode == mode).reduce((best, h) => compare(h, best) > 0 ? h : best);
 }
 
 ExerciseSession summarizeExercise(Workout w, WorkoutExercise e) {
   final eff = e.sets.where(isEffective).toList();
   var maxKg = 0.0;
   var repsAtMax = 0.0;
+  var plates = 0.0;
+  var repsAtPlates = 0.0;
+  double? assist;
+  var repsAtAssist = 0.0;
   for (final s in eff) {
     final kg = s.kg ?? 0;
     final reps = s.reps ?? 0;
     if (kg > maxKg || (kg == maxKg && reps > repsAtMax)) {
       maxKg = kg;
       repsAtMax = reps;
+    }
+    final plate = s.plates ?? 0;
+    if (plate > plates || (plate > 0 && plate == plates && reps > repsAtPlates)) {
+      plates = plate;
+      repsAtPlates = reps;
+    }
+    if (s.assistKg case final help? when assist == null || help < assist || (help == assist && reps > repsAtAssist)) {
+      assist = help;
+      repsAtAssist = reps;
     }
   }
   return ExerciseSession(
@@ -102,9 +173,16 @@ ExerciseSession summarizeExercise(Workout w, WorkoutExercise e) {
     maxKg: maxKg,
     repsAtMax: repsAtMax,
     maxReps: eff.fold(0.0, (m, s) => math.max(m, s.reps ?? 0)),
-    best1RM: eff.fold(0.0, (m, s) => math.max(m, estimate1RM(s.kg ?? 0, s.reps ?? 0))),
+    best1RM: eff.fold(0.0, (m, s) => math.max(m, setOneRepMax(s, e))),
     volume: exerciseVolume(e),
     sets: eff.where(countsAsSet).length,
+    mode: e.mode,
+    seconds: eff.fold(0.0, (m, s) => math.max(m, s.seconds ?? 0)),
+    meters: eff.fold(0.0, (m, s) => math.max(m, s.meters ?? 0)),
+    plates: plates,
+    repsAtPlates: repsAtPlates,
+    assistKg: assist,
+    repsAtAssist: repsAtAssist,
   );
 }
 
@@ -113,15 +191,7 @@ ExerciseSession summarizeExercise(Workout w, WorkoutExercise e) {
 WorkoutExercise? exerciseInWorkout(NewWorkout w, String exerciseId) {
   final blocks = [for (final e in w.exercises) if (e.exerciseId == exerciseId && e.sets.isNotEmpty) e];
   if (blocks.length < 2) return blocks.firstOrNull;
-  final last = blocks.last;
-  return WorkoutExercise(
-    exerciseId: exerciseId,
-    name: last.name,
-    sets: [for (final b in blocks) ...b.sets],
-    restSec: last.restSec,
-    unit: last.unit,
-    group: last.group,
-  );
+  return blocks.last.withSets([for (final b in blocks) ...b.sets]);
 }
 
 /// Historial de un ejercicio, de la sesión más antigua a la más reciente: un punto por sesión.

@@ -42,17 +42,19 @@ String muscleLabel(String m) => l10n.terms.muscles[m] ?? m;
 
 String equipmentLabel(String? e) => e == null ? l10n.terms.noEquipment : (l10n.terms.equipment[e] ?? e);
 
-/// Une el catálogo (inglés, `exercises.json`) con los nombres en español. Se ve en el idioma
-/// de la app y se encuentra en los dos.
-List<Exercise> buildExercises(List<Map<String, dynamic>> raw, Map<String, dynamic> namesEs, {bool english = false}) => [
+/// Une el catálogo (inglés, `exercises.json`) con los nombres en español: `namesEs` son los
+/// más usados, con sus alias, y `restEs` los demás (id → nombre). Se ve en el idioma de la
+/// app y se encuentra en los dos.
+List<Exercise> buildExercises(List<Map<String, dynamic>> raw, Map<String, dynamic> namesEs, {bool english = false, Map<String, dynamic> restEs = const {}}) => [
       for (final r in raw)
         () {
           final es = namesEs[r['id']] as Map<String, dynamic>?;
+          final spanish = es?['name'] as String? ?? restEs[r['id']] as String?;
           return Exercise(
             id: r['id'] as String,
-            name: english ? r['name'] as String : es?['name'] as String? ?? r['name'] as String,
+            name: english ? r['name'] as String : spanish ?? r['name'] as String,
             nameEn: r['name'] as String,
-            aliases: [if (english && es != null) es['name'] as String, ...?(es?['aliases'] as List?)?.cast<String>()],
+            aliases: [if (english) ?spanish, ...?(es?['aliases'] as List?)?.cast<String>()],
             category: r['category'] as String? ?? 'strength',
             equipment: r['equipment'] as String?,
             primary: (r['primary'] as List? ?? const []).cast<String>(),
@@ -104,8 +106,11 @@ class _Indexed {
   final String nameEn;
 }
 
+/// De dónde salen los ejercicios que se buscan.
+enum ExerciseSource { all, recent, favorites, own }
+
 /// Busca por nombre en español o inglés y por alias, tolerando errores de tipeo.
-/// Sin texto, ordena primero los ejercicios con nombre en español (los comunes).
+/// Sin texto, ordena primero los propios y los más comunes.
 class ExerciseIndex {
   ExerciseIndex(List<Exercise> list) : _items = list.map(_Indexed.new).toList();
 
@@ -116,9 +121,10 @@ class ExerciseIndex {
 
   static int _rank(Exercise e) => e.custom ? 0 : (e.common ? 1 : 2);
 
-  List<Exercise> search({String query = '', String? group, int limit = 60}) {
+  /// `where`: otros filtros (equipo, favoritos…).
+  List<Exercise> search({String query = '', String? group, int limit = 60, bool Function(Exercise e)? where}) {
     final muscles = group == null ? null : muscleGroups.where((g) => g.id == group).firstOrNull?.muscles ?? const <String>[];
-    bool inGroup(Exercise e) => muscles == null || e.primary.any(muscles.contains);
+    bool inGroup(Exercise e) => (muscles == null || e.primary.any(muscles.contains)) && (where == null || where(e));
     final q = normalize(query);
 
     if (q.isEmpty) {

@@ -3,15 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/cardio_providers.dart';
+import '../../app/gear_providers.dart';
+import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
+import '../../core/cardio/efforts.dart';
 import '../../core/cardio/fueling.dart';
+import '../../core/cardio/gear.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/rpe.dart';
 import '../../ui/widgets.dart';
 import 'cardio_widgets.dart';
 import 'fueling_widgets.dart';
+import 'gear_page.dart';
 
 /// Al terminar: título, descripción y disciplina antes de guardar.
 class SaveActivityPage extends ConsumerStatefulWidget {
@@ -31,6 +36,11 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
   FuelRecord? _fuel;
   bool _logFuel = true;
 
+  /// Equipo elegido, si se tocó: «Ninguna» es `(null,)`. Sin tocar vale el que se propone.
+  (String?,)? _gear;
+
+  String? _gearFor(Discipline d) => _gear == null ? ref.read(gearProvider).suggested(d)?.id : _gear!.$1;
+
   @override
   void dispose() {
     _title.dispose();
@@ -41,15 +51,31 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
   Future<void> _save() async {
     setState(() => _saving = true);
     CardioActivity? saved;
+    final gearId = _gearFor(ref.read(recordingProvider)!.recording.discipline);
     final ok = await runGuarded(context, () async {
-      saved = await ref.read(recordingProvider.notifier).save(title: _title.text, description: _description.text, rpe: _rpe, fueling: _fuel, logFuel: _logFuel);
+      saved = await ref.read(recordingProvider.notifier).save(title: _title.text, description: _description.text, rpe: _rpe, fueling: _fuel, logFuel: _logFuel, gearId: gearId);
     }, success: l10n.cardio.activitySaved);
     if (!mounted) return;
     if (ok && saved != null) {
+      _congratulate(saved!);
       context.go('/cardio/historial/${saved!.id}');
     } else {
       setState(() => _saving = false);
     }
+  }
+
+  /// Una marca mejorada o un equipo que pasó su límite, en el mismo aviso de «guardada».
+  void _congratulate(CardioActivity a) {
+    final better = [for (final b in brokenEfforts(a, ref.read(cardioActivitiesProvider).value ?? const [])) if (b.before != null) b];
+    if (better.isNotEmpty) {
+      final list = [for (final b in better) '${l10n.route.effort(b.meters)} ${formatClockDuration(b.seconds.toDouble())}'].join(', ');
+      showToast(context, '${l10n.route.newBests(better.length)}: $list', icon: Icons.emoji_events_outlined);
+      return;
+    }
+    final gear = ref.read(gearProvider).byId(a.gearId);
+    if (gear == null) return;
+    final km = ref.read(gearKmProvider)[gear.id] ?? 0;
+    if (gearWorn(gear, km) && !gearWorn(gear, km - a.stats.distanceM / 1000)) showToast(context, l10n.route.gearWornToast(gear.name), icon: Icons.info_outline);
   }
 
   Future<void> _discard() async {
@@ -107,7 +133,14 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
             decoration: InputDecoration(labelText: l10n.common.description, hintText: l10n.cardio.notesHint),
           ),
           Center(
-            child: DisciplinePicker(value: r.discipline, onChanged: ref.read(recordingProvider.notifier).setDiscipline),
+            child: DisciplinePicker(
+              value: r.discipline,
+              onChanged: (d) {
+                // Las zapatillas elegidas no sirven para la bici.
+                setState(() => _gear = null);
+                ref.read(recordingProvider.notifier).setDiscipline(d);
+              },
+            ),
           ),
           AppCard(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
@@ -120,6 +153,15 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
               RpePicker(value: _rpe, onChanged: (v) => setState(() => _rpe = v)),
             ]),
           ),
+          if (ref.watch(gearProvider).of(r.discipline).isNotEmpty)
+            AppCard(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(l10n.route.whichGear, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+                const SizedBox(height: 10),
+                GearPicker(discipline: r.discipline, selected: _gearFor(r.discipline), onChanged: (id) => setState(() => _gear = (id,))),
+              ]),
+            ),
           if (_fuel case final fuel?)
             FuelSaveCard(
               record: fuel,
@@ -137,7 +179,7 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    l10n.cardio.nextTimeFuel + (bonus != null && bonus > 0 ? l10n.cardio.targetRaised(bonus) : ''),
+                    l10n.cardio.nextTimeFuel + (bonus != null && bonus > 0 && shown.kcal ? l10n.cardio.targetRaised(bonus) : ''),
                     style: TextStyle(fontSize: 12, color: c.muted, height: 1.4),
                   ),
                 ),

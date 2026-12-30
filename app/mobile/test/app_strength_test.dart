@@ -6,6 +6,20 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/app_harness.dart';
 
+/// Tocar la rutina abre su vista previa; el tiempo corre desde «Empezar».
+Future<void> startChest(WidgetTester tester) async {
+  await tap(tester, find.bySemanticsLabel(RegExp('^Ver Rutina de pecho antes de empezar')));
+  await tap(tester, find.text('Empezar'));
+}
+
+/// Cierra la sesión: responde por las series sin marcar y el esfuerzo, y guarda.
+Future<void> finish(WidgetTester tester, {bool pending = true, int? rpe}) async {
+  await tap(tester, find.text('Terminar'));
+  if (pending) await tap(tester, find.text('No las hice'));
+  if (rpe != null) await tap(tester, find.bySemanticsLabel(RegExp('^Esfuerzo $rpe')));
+  await tap(tester, find.text('Guardar entrenamiento'));
+}
+
 void main() {
   testWidgets('el historial con mil sesiones arma solo las filas a la vista', (tester) async {
     final container = await bootApp(tester);
@@ -58,6 +72,10 @@ void main() {
   testWidgets('elige un programa sugerido y la pantalla de fuerza dice qué rutina toca', (tester) async {
     final container = await bootApp(tester);
     await go(tester, container, '/fuerza/programas');
+    // Llega respondido con el perfil; aquí se compara con otra cantidad de días.
+    expect(find.textContaining('Con lo que respondiste en tu perfil'), findsOneWidget);
+    await tap(tester, find.text('3 días'));
+    await tap(tester, find.text('Menos de 6 meses'));
     expect(find.text('MEJOR OPCIÓN'), findsOneWidget);
     await tap(tester, find.text('Usar este programa').first);
     await tap(tester, find.text('Usar programa'));
@@ -69,6 +87,7 @@ void main() {
 
     // La rutina creada lleva el rango de repeticiones.
     await tap(tester, find.text('Toca: Cuerpo completo A'));
+    await tap(tester, find.text('Empezar'));
     expect(find.textContaining('Objetivo: 6–8 reps'), findsOneWidget);
   });
 
@@ -109,7 +128,7 @@ void main() {
   testWidgets('hace un entrenamiento desde la rutina y lo guarda', (tester) async {
     final container = await bootApp(tester);
     await go(tester, container, '/fuerza');
-    await tap(tester, find.bySemanticsLabel(RegExp('^Empezar Rutina de pecho')));
+    await startChest(tester);
     expect(find.text('Terminar'), findsOneWidget);
 
     // Marca la primera serie: toma los valores de la sesión anterior.
@@ -118,10 +137,14 @@ void main() {
     await tap(tester, check);
     expect(find.text('1 serie'), findsOneWidget);
 
+    // Una sola hoja: sin responder por las series sin marcar no se guarda.
     await tap(tester, find.text('Terminar'));
-    await tap(tester, find.text('Terminar').last); // confirma las series sin marcar
     expect(find.text('¿Qué tan duro fue el entrenamiento?'), findsOneWidget);
+    await tap(tester, find.text('Guardar entrenamiento'));
+    expect(find.text('Responde para poder guardar.'), findsOneWidget);
+    await tap(tester, find.text('No las hice'));
     await tap(tester, find.bySemanticsLabel(RegExp('^Esfuerzo 7')));
+    await tap(tester, find.text('Guardar entrenamiento'));
     expect(find.text('¡Entrenamiento terminado!'), findsOneWidget);
     expect(container.read(activeWorkoutProvider), isNull);
     final saved = container.read(workoutsProvider).value!.first;
@@ -289,11 +312,11 @@ void main() {
     await go(tester, container, '/fuerza/entrenar');
     expect(find.text('KG'), findsOneWidget);
 
+    // La hoja de cierre lo dice, ya marcado para corregirse.
     await tap(tester, find.text('Terminar'));
     expect(find.text('¿Revisamos las unidades?'), findsOneWidget);
-    await tap(tester, find.text('Corregir y seguir'));
-    expect(container.read(activeWorkoutProvider)!.exercises.single.unit, WeightUnit.lb);
-    await tap(tester, find.bySemanticsLabel(RegExp('^Esfuerzo 7')));
+    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
+    await tap(tester, find.text('Guardar entrenamiento'));
 
     final saved = container.read(workoutsProvider).value!.first.exercises.single;
     expect(saved.unit, WeightUnit.lb);
@@ -305,7 +328,7 @@ void main() {
   testWidgets('el menú del ejercicio cambia a libras y abre la calculadora de discos', (tester) async {
     final container = await bootApp(tester);
     await go(tester, container, '/fuerza');
-    await tap(tester, find.bySemanticsLabel(RegExp('^Empezar Rutina de pecho')));
+    await startChest(tester);
     await tap(tester, find.byTooltip('Opciones de Press de banca con barra'));
     await tap(tester, find.text('Anotar en libras (lb)'));
     final ex = container.read(activeWorkoutProvider)!.exercises.first;
@@ -324,7 +347,7 @@ void main() {
   testWidgets('al marcar una serie empieza el descanso y se agregan drop sets desde las opciones', (tester) async {
     final container = await bootApp(tester);
     await go(tester, container, '/fuerza');
-    await tap(tester, find.bySemanticsLabel(RegExp('^Empezar Rutina de pecho')));
+    await startChest(tester);
 
     await tap(tester, find.bySemanticsLabel('Marcar serie C como hecha').first);
     final rest = container.read(activeWorkoutProvider)!.rest!;
@@ -337,7 +360,7 @@ void main() {
     expect(find.text('Saltar'), findsNothing);
 
     // Drop set a la serie 1 del primer ejercicio: queda justo después, como "D".
-    await tap(tester, find.byTooltip('Opciones de la serie 1').first);
+    await tap(tester, find.bySemanticsLabel('Opciones de la serie 1').first);
     await tap(tester, find.text('Agregar drop set'));
     final sets = container.read(activeWorkoutProvider)!.exercises.first.sets;
     final drop = sets.indexWhere((s) => s.type == SetType.drop);
@@ -368,7 +391,7 @@ void main() {
   testWidgets('desmarcar la serie que empezó el descanso lo detiene', (tester) async {
     final container = await bootApp(tester);
     await go(tester, container, '/fuerza');
-    await tap(tester, find.bySemanticsLabel(RegExp('^Empezar Rutina de pecho')));
+    await startChest(tester);
     await tap(tester, find.bySemanticsLabel('Marcar serie C como hecha').first);
     expect(container.read(activeWorkoutProvider)!.rest, isNotNull);
     await tap(tester, find.bySemanticsLabel(RegExp('^Desmarcar serie C')).first);
@@ -379,7 +402,7 @@ void main() {
   testWidgets('si la sesión quedó abierta, propone terminar con la última serie', (tester) async {
     final container = await bootApp(tester);
     await go(tester, container, '/fuerza');
-    await tap(tester, find.bySemanticsLabel(RegExp('^Empezar Rutina de pecho')));
+    await startChest(tester);
     // Partió hace tres horas y la última serie se marcó hace dos.
     final now = DateTime.now().millisecondsSinceEpoch;
     const hour = 3600000;
@@ -393,11 +416,11 @@ void main() {
           ],
         ));
     await settle(tester);
+    // Propone la hora de la última serie, sin preguntar aparte.
     await tap(tester, find.text('Terminar'));
-    await tap(tester, find.text('Terminar').last);
-    expect(find.text('¿A qué hora terminaste?'), findsOneWidget);
-    await tap(tester, find.textContaining('Con la última serie'));
-    await tap(tester, find.text('Guardar sin indicar'));
+    expect(find.textContaining('Con la última serie'), findsOneWidget);
+    await tap(tester, find.text('No las hice'));
+    await tap(tester, find.text('Guardar entrenamiento'));
     final saved = container.read(workoutsProvider).value!.first;
     expect(saved.finishedAt - saved.startedAt, hour, reason: 'una hora de entrenamiento, no tres');
   });
@@ -419,12 +442,12 @@ void main() {
     await go(tester, container, '/fuerza/entrenar');
     expect(find.text(since), findsOneWidget);
     await tap(tester, find.text('Terminar'));
-    await tap(tester, find.text('Terminar').last);
     expect(find.textContaining('Empezaste ${relativeDay(toDateKey(started))}'), findsOneWidget);
     expect(find.textContaining('Ahora, a las'), findsNothing);
-    expect(find.text('Elegir la hora'), findsOneWidget);
-    await tap(tester, find.text('Duró cerca de una hora'));
-    await tap(tester, find.text('Guardar sin indicar'));
+    expect(find.text('Cambiar'), findsOneWidget);
+    expect(find.text('Duró cerca de una hora'), findsOneWidget);
+    await tap(tester, find.text('No las hice'));
+    await tap(tester, find.text('Guardar entrenamiento'));
     final saved = container.read(workoutsProvider).value!.firstWhere((w) => w.startedAt == started.millisecondsSinceEpoch);
     expect(saved.finishedAt - saved.startedAt, 3600000);
   });
@@ -467,22 +490,25 @@ void main() {
     expect(container.read(routinesProvider).value!.map((r) => r.name), contains('Pecho liviano'));
   });
 
-  testWidgets('cerrar la pregunta del esfuerzo no termina el entrenamiento', (tester) async {
+  testWidgets('cerrar la hoja de término no termina el entrenamiento', (tester) async {
     final container = await bootApp(tester);
     await go(tester, container, '/fuerza');
-    await tap(tester, find.bySemanticsLabel(RegExp('^Empezar Rutina de pecho')));
+    await startChest(tester);
     await tap(tester, find.bySemanticsLabel('Marcar serie C como hecha').first);
     await tap(tester, find.text('Terminar'));
-    await tap(tester, find.text('Terminar').last);
-    await tester.tapAt(const Offset(200, 40)); // fuera de la hoja
+    await tester.enterText(find.widgetWithText(TextField, 'Nota de la sesión'), 'Hombro sensible');
+    await settle(tester);
+    await tester.tapAt(const Offset(200, 20)); // fuera de la hoja
     await settle(tester);
     expect(container.read(activeWorkoutProvider), isNotNull);
+    expect(container.read(activeWorkoutProvider)!.note, 'Hombro sensible', reason: 'lo escrito no se pierde');
 
-    await tap(tester, find.text('Terminar'));
-    await tap(tester, find.text('Terminar').last);
-    await tap(tester, find.text('Guardar sin indicar'));
+    // Sin indicar el esfuerzo también se guarda.
+    await finish(tester);
     expect(find.text('¡Entrenamiento terminado!'), findsOneWidget);
-    expect(container.read(workoutsProvider).value!.first.rpe, isNull);
+    final saved = container.read(workoutsProvider).value!.first;
+    expect(saved.rpe, isNull);
+    expect(saved.note, 'Hombro sensible');
     expect(find.text('Estimada (sin esfuerzo)'), findsOneWidget);
   });
 }

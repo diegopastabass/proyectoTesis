@@ -7,13 +7,17 @@ import '../../l10n/l10n.dart';
 import '../common/date.dart';
 import '../common/numbers.dart';
 import '../common/units.dart';
+import 'log_mode.dart';
 import 'models.dart';
 import 'stats.dart';
 import 'weights.dart';
 
 /// Serie en edición. kg y reps son texto para no pelear con el teclado ("52,").
-/// `kg` está escrito en la unidad del ejercicio ([DraftExercise.unit]); los
-/// `target*` y todo lo que se guarda están en kg.
+///
+/// Son las dos columnas de la tabla y su sentido depende de cómo se anota el ejercicio
+/// ([DraftExercise.mode]): `kg` es el peso, el lastre, la ayuda o la placa, y `reps` las
+/// repeticiones, el tiempo o los metros. Los pesos se escriben en la unidad del ejercicio
+/// ([DraftExercise.unit]); los `target*` y todo lo que se guarda están en kg.
 class DraftSet {
   const DraftSet({
     required this.key,
@@ -25,6 +29,7 @@ class DraftSet {
     this.targetKg,
     this.targetReps,
     this.targetRepsMax,
+    this.reserve,
   });
 
   factory DraftSet.fromJson(Map<String, dynamic> j) => DraftSet(
@@ -37,6 +42,7 @@ class DraftSet {
         targetKg: (j['targetKg'] as num?)?.toDouble(),
         targetReps: (j['targetReps'] as num?)?.toDouble(),
         targetRepsMax: (j['targetRepsMax'] as num?)?.toDouble(),
+        reserve: (j['reserve'] as num?)?.toInt(),
       );
 
   final String key;
@@ -55,7 +61,10 @@ class DraftSet {
   /// Tope del rango de la rutina (8–12 → 12).
   final double? targetRepsMax;
 
-  DraftSet copyWith({SetType? type, String? kg, String? reps, bool? done, int? doneAt}) => DraftSet(
+  /// Repeticiones que quedaban en reserva (0 a 4; 4 = cuatro o más).
+  final int? reserve;
+
+  DraftSet copyWith({SetType? type, String? kg, String? reps, bool? done, int? doneAt, int? reserve}) => DraftSet(
         key: key,
         type: type ?? this.type,
         kg: kg ?? this.kg,
@@ -65,7 +74,11 @@ class DraftSet {
         targetKg: targetKg,
         targetReps: targetReps,
         targetRepsMax: targetRepsMax,
+        reserve: reserve ?? this.reserve,
       );
+
+  /// La misma serie sin lo escrito (al cambiar de ejercicio).
+  DraftSet cleared() => DraftSet(key: newKey(), type: type, targetReps: targetReps, targetRepsMax: targetRepsMax);
 
   Map<String, dynamic> toJson() => {
         'key': key,
@@ -77,6 +90,7 @@ class DraftSet {
         'targetKg': targetKg,
         'targetReps': targetReps,
         'targetRepsMax': targetRepsMax,
+        'reserve': ?reserve,
       };
 }
 
@@ -88,6 +102,9 @@ class DraftExercise {
     this.restSec = defaultRestSec,
     this.unit = WeightUnit.kg,
     this.group,
+    this.mode = LogMode.weight,
+    this.pair = false,
+    this.sum = false,
   });
 
   factory DraftExercise.fromJson(Map<String, dynamic> j) => DraftExercise(
@@ -97,6 +114,9 @@ class DraftExercise {
         restSec: restFrom(j['restSec']) ?? defaultRestSec,
         unit: WeightUnit.from(j['unit']),
         group: j['group'] as String?,
+        mode: LogMode.from(j['mode']),
+        pair: j['pair'] as bool? ?? false,
+        sum: j['sum'] as bool? ?? false,
       );
 
   /// Superserie (ver [RoutineExercise.group]). null = ejercicio suelto.
@@ -112,13 +132,96 @@ class DraftExercise {
   /// Unidad en que se escriben los pesos de este ejercicio (la de la máquina).
   final WeightUnit unit;
 
-  DraftExercise withSets(List<DraftSet> sets) => DraftExercise(key: key, exerciseId: exerciseId, sets: sets, restSec: restSec, unit: unit, group: group);
+  /// Cómo se anotan las series.
+  final LogMode mode;
 
-  DraftExercise withRest(int restSec) => DraftExercise(key: key, exerciseId: exerciseId, sets: sets, restSec: restSec, unit: unit, group: group);
+  /// Se hace con dos mancuernas. El peso que se guarda es el de una.
+  final bool pair;
 
-  DraftExercise withUnit(WeightUnit unit) => DraftExercise(key: key, exerciseId: exerciseId, sets: sets, restSec: restSec, unit: unit, group: group);
+  /// Lo escrito es la suma de las dos mancuernas (D09).
+  final bool sum;
 
-  DraftExercise withGroup(String? group) => DraftExercise(key: key, exerciseId: exerciseId, sets: sets, restSec: restSec, unit: unit, group: group);
+  DraftExercise _copy({String? exerciseId, List<DraftSet>? sets, int? restSec, WeightUnit? unit, LogMode? mode, bool? pair, bool? sum}) => DraftExercise(
+        key: key,
+        exerciseId: exerciseId ?? this.exerciseId,
+        sets: sets ?? this.sets,
+        restSec: restSec ?? this.restSec,
+        unit: unit ?? this.unit,
+        group: group,
+        mode: mode ?? this.mode,
+        pair: pair ?? this.pair,
+        sum: sum ?? this.sum,
+      );
+
+  DraftExercise withSets(List<DraftSet> sets) => _copy(sets: sets);
+
+  DraftExercise withRest(int restSec) => _copy(restSec: restSec);
+
+  DraftExercise withUnit(WeightUnit unit) => _copy(unit: unit);
+
+  /// Cambia cómo se anota. Lo ya escrito se conserva cuando tiene sentido: "8" sigue siendo
+  /// 8 al pasar de kilos a placa, pero "1:30" no es un número de repeticiones.
+  DraftExercise withMode(LogMode to) {
+    if (to == mode) return this;
+    return _copy(mode: to).withSets([
+      for (final s in sets)
+        if (to == LogMode.time)
+          s.copyWith(reps: typedTime(s.reps))
+        else if (mode == LogMode.time)
+          s.copyWith(reps: '')
+        else
+          s,
+    ]);
+  }
+
+  /// Una o dos mancuernas, y si se escribe la suma. Lo escrito se convierte para que el peso
+  /// siga siendo el mismo.
+  DraftExercise withPair({required bool pair, required bool sum}) {
+    final next = _copy(pair: pair, sum: pair && sum);
+    if (next.sum == this.sum || mode == LogMode.plates) return next;
+    return next.withSets([
+      for (final s in sets) switch (parseAmount(s.kg)) { final v? => s.copyWith(kg: plainNumber(v * next._factor / _factor)), null => s },
+    ]);
+  }
+
+  DraftExercise withGroup(String? group) =>
+      DraftExercise(key: key, exerciseId: exerciseId, sets: sets, restSec: restSec, unit: unit, group: group, mode: mode, pair: pair, sum: sum);
+
+  double get _factor => sum ? 2 : 1;
+
+  /// Lo escrito en la primera columna, como se guarda: en kilos (los de una mancuerna) o el
+  /// número de la placa. null si está vacío.
+  double? readFirst(String text) {
+    final v = parseAmount(text);
+    if (v == null) return null;
+    return mode == LogMode.plates ? v : toKg(v, unit) / _factor;
+  }
+
+  /// Un valor guardado de la primera columna, como se escribe en este ejercicio.
+  String showFirst(double value) => plainNumber(mode == LogMode.plates ? value : displayWeight(value * _factor, unit));
+
+  double? readSecond(String text) => mode == LogMode.time ? parseSeconds(text) : parseAmount(text);
+
+  String showSecond(double value) => mode == LogMode.time ? secondsText(value) : plainNumber(value);
+
+  /// La serie como queda guardada.
+  StrengthSet read(DraftSet s) => StrengthSet.of(mode, type: s.type, first: readFirst(s.kg), second: readSecond(s.reps), reserve: s.reserve);
+
+  /// Las series ya hechas, como un ejercicio terminado.
+  WorkoutExercise finished(String name, {double? bodyKg}) => WorkoutExercise(
+        exerciseId: exerciseId,
+        name: name,
+        sets: [
+          for (final s in sets)
+            if (s.done && !read(s).isEmpty) read(s),
+        ],
+        restSec: restSec,
+        unit: unit,
+        group: group,
+        mode: mode,
+        bodyKg: bodyKg,
+        pair: pair,
+      );
 
   Map<String, dynamic> toJson() => {
         'key': key,
@@ -127,6 +230,9 @@ class DraftExercise {
         'restSec': restSec,
         'unit': unit.name,
         'group': ?group,
+        if (mode != LogMode.weight) 'mode': mode.name,
+        if (pair) 'pair': true,
+        if (sum) 'sum': true,
       };
 }
 
@@ -159,7 +265,7 @@ class RestTimer {
 }
 
 class ActiveWorkout {
-  const ActiveWorkout({this.routineId, required this.name, required this.startedAt, this.endsAt, this.exercises = const [], this.rest});
+  const ActiveWorkout({this.routineId, required this.name, required this.startedAt, this.endsAt, this.exercises = const [], this.rest, this.note = ''});
 
   factory ActiveWorkout.fromJson(Map<String, dynamic> j) => ActiveWorkout(
         routineId: j['routineId'] as String?,
@@ -174,6 +280,7 @@ class ActiveWorkout {
             RestTimer(endsAt: endsAt.toInt(), seconds: seconds.toInt(), pausedLeft: (j['restPausedLeft'] as num?)?.toInt()),
           _ => null,
         },
+        note: j['note'] as String? ?? '',
       );
 
   final String? routineId;
@@ -186,11 +293,21 @@ class ActiveWorkout {
   final List<DraftExercise> exercises;
   final RestTimer? rest;
 
-  ActiveWorkout copyWith({String? name, List<DraftExercise>? exercises}) =>
-      ActiveWorkout(routineId: routineId, name: name ?? this.name, startedAt: startedAt, endsAt: endsAt, exercises: exercises ?? this.exercises, rest: rest);
+  /// Lo que se va escribiendo sobre la sesión: no se pierde al cerrar la hoja de término.
+  final String note;
+
+  ActiveWorkout copyWith({String? name, List<DraftExercise>? exercises, String? note}) => ActiveWorkout(
+        routineId: routineId,
+        name: name ?? this.name,
+        startedAt: startedAt,
+        endsAt: endsAt,
+        exercises: exercises ?? this.exercises,
+        rest: rest,
+        note: note ?? this.note,
+      );
 
   ActiveWorkout withRest(RestTimer? rest) =>
-      ActiveWorkout(routineId: routineId, name: name, startedAt: startedAt, endsAt: endsAt, exercises: exercises, rest: rest);
+      ActiveWorkout(routineId: routineId, name: name, startedAt: startedAt, endsAt: endsAt, exercises: exercises, rest: rest, note: note);
 
   Map<String, dynamic> toJson() => {
         'routineId': routineId,
@@ -201,6 +318,7 @@ class ActiveWorkout {
         'restEndsAt': ?rest?.endsAt,
         'restSec': ?rest?.seconds,
         'restPausedLeft': ?rest?.pausedLeft,
+        if (note.isNotEmpty) 'note': note,
       };
 }
 
@@ -221,22 +339,41 @@ DraftSet _draftSet(SetType type, [double? targetKg, double? targetReps, double? 
 ActiveWorkout emptyWorkout(int now, [String? name]) => ActiveWorkout(name: name ?? l10n.strength.freeWorkout, startedAt: now);
 
 /// Sesión desde una rutina. La unidad de cada ejercicio es la que indica la rutina
-/// o, si no indica, la que entrega `unitFor` (la última usada o la preferida).
-ActiveWorkout workoutFromRoutine(Routine routine, int now, {WeightUnit Function(String exerciseId)? unitFor}) => ActiveWorkout(
-      routineId: routine.id,
+/// o, si no indica, la que entrega `unitFor` (la última usada o la preferida). `setup`
+/// resuelve además el modo, las mancuernas y lo que dice el gimnasio (ver [setupFor]).
+ActiveWorkout workoutFromRoutine(Routine routine, int now, {WeightUnit Function(String exerciseId)? unitFor, ExerciseSetup Function(RoutineExercise e)? setup}) => ActiveWorkout(
+      routineId: routine.id.isEmpty ? null : routine.id,
       name: routine.name,
       startedAt: now,
       exercises: [
         for (final e in routine.exercises)
-          DraftExercise(
-            key: newKey(),
-            exerciseId: e.exerciseId,
-            sets: [for (final s in e.sets) _draftSet(s.type, s.kg, s.reps, s.repsMax)],
-            restSec: e.restSec ?? defaultRestSec,
-            unit: e.unit ?? unitFor?.call(e.exerciseId) ?? WeightUnit.kg,
-            group: e.group,
-          ),
+          () {
+            final how = setup?.call(e) ?? ExerciseSetup(unit: e.unit ?? unitFor?.call(e.exerciseId) ?? WeightUnit.kg, mode: e.mode ?? LogMode.weight);
+            return DraftExercise(
+              key: newKey(),
+              exerciseId: e.exerciseId,
+              sets: [for (final s in e.sets) _draftSet(s.type, s.first(how.mode), s.second(how.mode), how.mode.countsReps ? s.repsMax : null)],
+              restSec: e.restSec ?? defaultRestSec,
+              unit: how.unit,
+              group: e.group,
+              mode: how.mode,
+              pair: how.pair,
+              sum: how.sum,
+            );
+          }(),
       ],
+    );
+
+/// Ejercicio que se suma a la sesión: con la estructura de la última vez.
+DraftExercise newDraftExercise(String exerciseId, List<Workout> workouts, ExerciseSetup how) => DraftExercise(
+      key: newKey(),
+      exerciseId: exerciseId,
+      sets: setsForNewExercise(exerciseId, workouts),
+      restSec: restForNewExercise(exerciseId, workouts),
+      unit: how.unit,
+      mode: how.mode,
+      pair: how.pair,
+      sum: how.sum,
     );
 
 /// Unidad al agregar un ejercicio: la de la última vez (la máquina suele ser la
@@ -293,11 +430,12 @@ int dropInsertIndex(List<SetType> types, int index) {
 /// Agrega un drop a la serie `index` (después de sus drops), con el peso bajado
 /// del último que se hizo o se sugirió en ese grupo. El peso escrito está en
 /// `unit`; `fromKg` y la sugerencia que queda en el drop, en kg.
-List<DraftSet> insertDrop(List<DraftSet> sets, int index, {double? fromKg, WeightUnit unit = WeightUnit.kg}) {
+List<DraftSet> insertDrop(List<DraftSet> sets, int index, {double? fromKg, WeightUnit unit = WeightUnit.kg, double factor = 1}) {
   final at = dropInsertIndex([for (final s in sets) s.type], index);
   final before = sets[at - 1];
   final ref = before.targetKg ?? fromKg;
-  final value = parseAmount(before.kg) ?? (ref == null ? null : displayWeight(ref, unit));
+  final typed = parseAmount(before.kg);
+  final value = typed != null ? typed / factor : (ref == null ? null : displayWeight(ref, unit));
   final drop = dropWeight(value, unit);
   return [...sets]..insert(at, _draftSet(SetType.drop, drop == null ? null : toKg(drop, unit)));
 }
@@ -325,9 +463,11 @@ RestTimer? adjustRest(RestTimer rest, int deltaSec, int now) {
 /// Sugerencia para una serie: lo que se hizo la última vez en esa serie o, si no
 /// hay registro, lo que dice la rutina (la plantilla se queda atrás al progresar).
 /// Con `progressKg` (ver [progressionKg]) se sugiere el peso nuevo con el mínimo del rango.
-({double? kg, double? reps}) suggestion(DraftSet set, StrengthSet? previous, {double? progressKg}) {
-  if (progressKg != null && set.type != SetType.warmup && set.type != SetType.drop) return (kg: progressKg, reps: set.targetReps ?? previous?.reps);
-  if (previous != null) return (kg: previous.kg, reps: previous.reps);
+({double? kg, double? reps}) suggestion(DraftSet set, StrengthSet? previous, {double? progressKg, LogMode mode = LogMode.weight}) {
+  final first = previous?.first(mode), second = previous?.second(mode);
+  if (progressKg != null && set.type != SetType.warmup && set.type != SetType.drop) return (kg: progressKg, reps: set.targetReps ?? second);
+  // Si la última vez se anotó de otro modo (en kg y ahora por placa), no sirve de guía.
+  if (first != null || second != null) return (kg: first, reps: second);
   return (kg: set.targetKg, reps: set.targetReps);
 }
 
@@ -336,6 +476,7 @@ RestTimer? adjustRest(RestTimer rest, int deltaSec, int now) {
 /// mínimo del rango. null si alguna serie no tiene rango o no llegó al tope.
 /// `step` está en la unidad del ejercicio; el resultado, en kg.
 double? progressionKg(DraftExercise e, List<StrengthSet?> previous, {double step = 2.5}) {
+  if (e.mode != LogMode.weight && e.mode != LogMode.bodyweight) return null;
   var top = 0.0;
   var any = false;
   for (var i = 0; i < e.sets.length; i++) {
@@ -373,12 +514,15 @@ String formatRepsRange(double? min, double? max) => max == null ? plainNumber(mi
 
 /// Marca o desmarca una serie. Al marcarla, los campos vacíos se completan con la
 /// sugerencia (convertida a `unit`). Devuelve null si no hay repeticiones con qué completarla.
-DraftSet? toggleDone(DraftSet set, StrengthSet? previous, {double? progressKg, WeightUnit unit = WeightUnit.kg, int? now}) {
+DraftSet? toggleDone(DraftSet set, StrengthSet? previous, {double? progressKg, WeightUnit unit = WeightUnit.kg, int? now, DraftExercise? exercise}) {
   if (set.done) return set.copyWith(done: false);
-  final hint = suggestion(set, previous, progressKg: progressKg);
-  final kg = set.kg.trim().isNotEmpty ? set.kg : (hint.kg == null ? '' : plainNumber(displayWeight(hint.kg!, unit)));
-  final reps = set.reps.trim().isNotEmpty ? set.reps : plainNumber(hint.reps);
-  final r = parseAmount(reps);
+  final e = exercise ?? DraftExercise(key: '', exerciseId: '', sets: const [], unit: unit);
+  final hint = suggestion(set, previous, progressKg: progressKg, mode: e.mode);
+  final kg = set.kg.trim().isNotEmpty ? set.kg : (hint.kg == null ? '' : e.showFirst(hint.kg!));
+  final typed = set.reps.trim();
+  // El tiempo queda escrito como se lee: "45" pasa a "0:45".
+  final reps = typed.isEmpty ? (hint.reps == null ? '' : e.showSecond(hint.reps!)) : (e.mode == LogMode.time ? e.showSecond(e.readSecond(typed) ?? 0) : set.reps);
+  final r = e.readSecond(reps);
   if (r == null || r <= 0) return null;
   return set.copyWith(kg: kg, reps: reps, done: true, doneAt: now);
 }
@@ -431,44 +575,34 @@ int pendingSets(ActiveWorkout w) => w.exercises.fold(0, (n, e) => n + e.sets.whe
 
 int doneSets(ActiveWorkout w) => w.exercises.fold(0, (n, e) => n + e.sets.where((s) => s.done).length);
 
+/// Kilos del cuerpo que se mueven en un ejercicio, según cómo se anota (ver [bodyKgFor]).
+typedef BodyKg = double? Function(String exerciseId, LogMode mode);
+
 /// Volumen de las series marcadas, sin calentamiento (en kg).
-double activeVolume(ActiveWorkout w) => w.exercises.fold(
-      0,
-      (sum, e) =>
-          sum +
-          e.sets
-              .where((s) => s.done && s.type != SetType.warmup)
-              .fold<double>(0, (v, s) => v + toKg(parseAmount(s.kg) ?? 0, e.unit) * (parseAmount(s.reps) ?? 0)),
-    );
+double activeVolume(ActiveWorkout w, {BodyKg? bodyKg}) =>
+    w.exercises.fold(0, (sum, e) => sum + exerciseVolume(e.finished('', bodyKg: bodyKg?.call(e.exerciseId, e.mode))));
 
 /// Convierte la sesión en curso en lo que se guarda: solo series hechas y ejercicios
-/// con alguna. Termina en `now`, salvo que la sesión ya traiga su hora de término.
-NewWorkout finishWorkout(ActiveWorkout w, int now, String Function(String exerciseId) nameOf, {int? rpe}) {
-  final exercises = <WorkoutExercise>[];
-  for (final e in w.exercises) {
-    final sets = [
-      for (final s in e.sets.where((s) => s.done))
-        StrengthSet(type: s.type, kg: switch (parseAmount(s.kg)) { final v? => toKg(v, e.unit), null => null }, reps: parseAmount(s.reps)),
-    ].where((s) => (s.reps ?? 0) > 0).toList();
-    if (sets.isNotEmpty) {
-      exercises.add(WorkoutExercise(exerciseId: e.exerciseId, name: nameOf(e.exerciseId), sets: sets, restSec: e.restSec, unit: e.unit, group: e.group));
-    }
-  }
-  return NewWorkout(
-    routineId: w.routineId,
-    name: w.name,
-    date: toDateKey(DateTime.fromMillisecondsSinceEpoch(w.startedAt)),
-    startedAt: w.startedAt,
-    finishedAt: math.max(w.startedAt, w.endsAt ?? now),
-    exercises: exercises,
-    rpe: rpe,
-  );
-}
+/// con alguna. Termina en `end` (lo que se eligió al cerrar); si no se indica, en la hora
+/// que ya traía la sesión o en `now`.
+NewWorkout finishWorkout(ActiveWorkout w, int now, String Function(String exerciseId) nameOf, {int? rpe, BodyKg? bodyKg, int? end}) => NewWorkout(
+      routineId: w.routineId,
+      name: w.name,
+      date: toDateKey(DateTime.fromMillisecondsSinceEpoch(w.startedAt)),
+      startedAt: w.startedAt,
+      finishedAt: math.max(w.startedAt, end ?? w.endsAt ?? now),
+      exercises: [
+        for (final e in w.exercises)
+          if (e.finished(nameOf(e.exerciseId), bodyKg: bodyKg?.call(e.exerciseId, e.mode)) case final done when done.sets.isNotEmpty) done,
+      ],
+      rpe: rpe,
+      note: w.note.trim(),
+    );
 
 /// Ejercicios y series de una sesión, para actualizar la rutina con lo que se hizo.
 /// Si la serie de la rutina tenía un rango de repeticiones, se conserva el rango y
 /// se actualiza solo el peso.
-List<RoutineExercise> routineExercisesFrom(Workout w, [Routine? routine]) {
+List<RoutineExercise> routineExercisesFrom(NewWorkout w, [Routine? routine]) {
   final before = {for (final e in routine?.exercises ?? const <RoutineExercise>[]) e.exerciseId: e.sets};
   return [
     for (final e in w.exercises)
@@ -477,14 +611,14 @@ List<RoutineExercise> routineExercisesFrom(Workout w, [Routine? routine]) {
           restSec: e.restSec ?? routine?.exercises.where((x) => x.exerciseId == e.exerciseId).firstOrNull?.restSec,
           unit: e.unit,
           group: e.group,
+          mode: e.mode == LogMode.weight ? null : e.mode,
           sets: [
         for (var i = 0; i < e.sets.length; i++)
           () {
             final s = e.sets[i];
             final old = before[e.exerciseId]?.elementAtOrNull(i);
-            return old?.repsMax != null && old!.type == s.type
-                ? StrengthSet(type: s.type, kg: s.kg, reps: old.reps, repsMax: old.repsMax)
-                : StrengthSet(type: s.type, kg: s.kg, reps: s.reps);
+            final keep = old?.repsMax != null && old!.type == s.type;
+            return StrengthSet.of(e.mode, type: s.type, first: s.first(e.mode), second: keep ? old.reps : s.second(e.mode), secondMax: keep ? old.repsMax : null);
           }(),
       ]),
   ];

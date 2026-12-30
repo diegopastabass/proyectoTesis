@@ -8,6 +8,7 @@
 library;
 
 import '../common/numbers.dart';
+import '../nutrition/amounts.dart';
 import '../nutrition/macros.dart';
 import '../nutrition/matcher.dart';
 import '../nutrition/models.dart';
@@ -94,6 +95,25 @@ class EstimatedItem {
     macros: roundMacros(macros),
     meal: meal,
     rawInput: via,
+  );
+}
+
+/// Lo que la persona eligió del catálogo al revisar (R24.5): no queda nada que confirmar.
+/// `grams`: los que ya tenía el alimento al que reemplaza; si no, parte en su porción.
+EstimatedItem? estimateFromPick(Candidate pick, ResolveContext ctx, {double? grams}) {
+  final food = pick.kind == EntryKind.food ? ctx.foods[pick.id] : null;
+  final recipe = pick.kind == EntryKind.recipe ? ctx.recipes[pick.id] : null;
+  if (food == null && recipe == null) return null;
+  final g = grams ?? startingAmount(pick.kind, food: food, recipe: recipe).grams;
+  return EstimatedItem(
+    name: food?.name ?? recipe!.name,
+    grams: g,
+    macros: food != null ? macrosForGrams(food.per100g, g) : recipeAmountForGrams(recipe!, g).macros,
+    confidence: 100,
+    source: EstimateSource.catalog,
+    match: pick,
+    per100g: food?.per100g,
+    confirmed: true,
   );
 }
 

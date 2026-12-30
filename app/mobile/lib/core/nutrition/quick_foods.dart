@@ -51,6 +51,30 @@ List<QuickFood> recordRecentFoods(List<QuickFood> recent, List<NewDiaryEntry> en
   return (byKey.values.toList()..sort((a, b) => b.lastAt.compareTo(a.lastAt))).take(maxRecentFoods).toList();
 }
 
+/// Lo que se ha comido en días anteriores (del más reciente al más antiguo), como recientes:
+/// sirve en un teléfono nuevo, o si se registró desde la web.
+List<QuickFood> foodsOfDays(Iterable<List<DiaryEntry>> days) {
+  final byKey = <String, QuickFood>{};
+  for (final day in days) {
+    final counted = <String>{};
+    for (final e in day) {
+      if (e.fromRoute || e.refId.isEmpty) continue;
+      final key = '${e.kind.name}:${e.refId}';
+      if (!counted.add(key)) continue;
+      final old = byKey[key];
+      // Con la cantidad de la última vez, que es la primera que se ve.
+      byKey[key] = QuickFood(kind: e.kind, refId: e.refId, name: e.name, grams: old?.grams ?? e.grams, uses: (old?.uses ?? 0) + 1, lastAt: old?.lastAt ?? e.createdAt);
+    }
+  }
+  return (byKey.values.toList()..sort((a, b) => b.uses != a.uses ? b.uses.compareTo(a.uses) : b.lastAt.compareTo(a.lastAt))).take(maxRecentFoods).toList();
+}
+
+/// Los recientes de este teléfono y, después, lo aprendido de los días anteriores.
+List<QuickFood> mergeRecents(List<QuickFood> recent, List<QuickFood> learned) {
+  final known = {for (final q in recent) q.key};
+  return [...recent, for (final q in learned) if (!known.contains(q.key)) q].take(maxRecentFoods).toList();
+}
+
 /// Agrega o quita un favorito (se guarda con la cantidad de ese momento).
 List<QuickFood> toggleFavoriteFood(List<QuickFood> favorites, QuickFood food) =>
     favorites.any((f) => f.key == food.key) ? favorites.where((f) => f.key != food.key).toList() : [...favorites, food];

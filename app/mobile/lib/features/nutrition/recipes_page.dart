@@ -8,6 +8,7 @@ import '../../core/common/numbers.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/macros.dart';
 import '../../ui/widgets.dart';
+import 'entry_sheet.dart';
 
 class RecipesPage extends ConsumerWidget {
   const RecipesPage({super.key});
@@ -41,7 +42,12 @@ class RecipesPage extends ConsumerWidget {
                   Text(l10n.nutrition.recipeLine(plainNumber(r.servings), r.ingredients.length), style: TextStyle(fontSize: 11, color: c.faint)),
                   MacroInline(r.perServing, fontSize: 11),
                 ]),
-                trailing: Icon(Icons.chevron_right, color: c.faint),
+                contentPadding: const EdgeInsets.only(left: 14, right: 2),
+                trailing: IconButton(
+                  tooltip: l10n.meals.logNamed(r.name),
+                  onPressed: () => logRecipe(context, ref, r),
+                  icon: Icon(Icons.add_circle, size: 28, color: c.primary),
+                ),
               ),
           ]),
       ]),

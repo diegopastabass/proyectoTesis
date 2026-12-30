@@ -20,12 +20,16 @@ class StepsCard extends ConsumerWidget {
 
   final String date;
 
+  /// Hay Apple Salud en este dispositivo (sin él, la tarjeta no aporta).
+  static bool available(WidgetRef ref) => switch (ref.watch(healthStatusProvider).value) {
+        null || CapabilityStatus.unsupported || CapabilityStatus.notImplemented => false,
+        _ => true,
+      };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(healthStatusProvider).value;
-    if (status == null || status == CapabilityStatus.unsupported || status == CapabilityStatus.notImplemented) {
-      return const SizedBox.shrink();
-    }
+    if (status == null || !available(ref)) return const SizedBox.shrink();
     final c = context.colors;
     final header = Row(children: [
       Icon(Icons.directions_walk, size: 18, color: c.primary),

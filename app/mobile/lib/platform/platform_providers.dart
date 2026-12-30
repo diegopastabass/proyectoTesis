@@ -15,6 +15,7 @@ import '../app/providers.dart';
 import '../core/activity/models.dart';
 import '../core/common/date.dart';
 import 'capability.dart';
+import 'device/device_service.dart';
 import 'health/health_service.dart';
 import 'health/healthkit_health_service.dart';
 import 'location/geolocator_location_service.dart';
@@ -53,6 +54,9 @@ final restTimerServiceProvider = Provider<RestTimerService>((ref) {
 
 /// Ruta en curso en la pantalla bloqueada y la isla dinámica (solo iOS).
 final routeActivityServiceProvider = Provider<RouteActivityService>((ref) => _isIos ? IosRouteActivityService() : const NoRouteActivityService());
+
+/// Archivos, Face ID y avisos por voz (solo iOS).
+final deviceServiceProvider = Provider<DeviceService>((ref) => _isIos ? IosDeviceService() : const NoDeviceService());
 
 /// Widgets de la pantalla de inicio (solo iOS).
 final homeWidgetServiceProvider = Provider<HomeWidgetService>((ref) => _isIos ? IosHomeWidgetService() : const NoHomeWidgetService());

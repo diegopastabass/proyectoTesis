@@ -8,9 +8,11 @@ import 'package:latlong2/latlong.dart' as ll;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/cardio_providers.dart';
+import '../../app/privacy.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/geo.dart';
+import '../../core/cardio/route_color.dart';
 import '../../core/common/numbers.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
@@ -18,11 +20,35 @@ import '../../ui/widgets.dart';
 /// Verde de las rutas (mapa, miniaturas e imagen para historias).
 const routeGreen = Color(0xFF7ED957);
 
+/// Escala de la ruta por ritmo o altura: un solo tono, de claro (lento, bajo) a oscuro (rápido,
+/// alto), para que se lea también sin distinguir colores. Comprobada sobre el fondo del mapa.
+const routeRamp = [Color(0xFF6AA6EA), Color(0xFF3D8CE2), Color(0xFF1F6CC8), Color(0xFF124E99), Color(0xFF0A2F63)];
+
 IconData disciplineIcon(Discipline d) => switch (d) {
   Discipline.running => Icons.directions_run,
   Discipline.cycling => Icons.directions_bike,
   Discipline.trekking => Icons.hiking,
+  Discipline.other => Icons.sports_outlined,
 };
+
+IconData sportIcon(OtherSport s) => switch (s) {
+  OtherSport.elliptical => Icons.directions_walk,
+  OtherSport.rowing => Icons.rowing,
+  OtherSport.stairs => Icons.stairs_outlined,
+  OtherSport.swimming => Icons.pool,
+  OtherSport.football => Icons.sports_soccer,
+  OtherSport.basketball => Icons.sports_basketball,
+  OtherSport.volleyball => Icons.sports_volleyball,
+  OtherSport.tennis || OtherSport.padel => Icons.sports_tennis,
+  OtherSport.dance => Icons.music_note,
+  OtherSport.martialArts => Icons.sports_martial_arts,
+  OtherSport.jumpRope => Icons.sports_gymnastics,
+  OtherSport.walking => Icons.directions_walk,
+  OtherSport.another => Icons.sports_outlined,
+};
+
+/// Ícono de una actividad: el de su disciplina o el del deporte anotado.
+IconData activityIcon(CardioActivity a) => a.discipline == Discipline.other ? sportIcon(a.sport ?? OtherSport.another) : disciplineIcon(a.discipline);
 
 String formatKm(double meters) => '${formatNumber(meters / 1000, maxFractionDigits: 2)} km';
 
@@ -54,11 +80,24 @@ class Metric {
   final IconData? icon;
 }
 
-/// Métricas de una actividad guardada, en el orden que importa para cada disciplina.
-List<Metric> activityMetrics(Discipline d, CardioStats s, {int? kcal}) {
-  final calories = kcal == null ? null : Metric(l10n.common.calories, '$kcal kcal', icon: Icons.local_fire_department_outlined);
+/// Métricas de una actividad guardada, en el orden que importa para cada disciplina. A mano solo
+/// se sabe lo que la persona anotó.
+List<Metric> activityMetrics(Discipline d, CardioStats s, {int? kcal, bool manual = false}) {
+  final calories = kcal == null || !shown.kcal ? null : Metric(l10n.common.calories, '$kcal kcal', icon: Icons.local_fire_department_outlined);
+  if (manual || d == Discipline.other) {
+    return [
+      Metric(l10n.cardio.totalTime, formatClockDuration(s.durationS), icon: Icons.schedule),
+      if (s.distanceM > 0) Metric(l10n.common.distance, formatKm(s.distanceM), icon: Icons.straighten),
+      if (s.distanceM > 0)
+        d == Discipline.cycling
+            ? Metric(l10n.cardio.averageSpeed, formatSpeed(s.avgSpeedMs), icon: Icons.speed)
+            : Metric(l10n.cardio.averagePace, formatPace(s.paceSPerKm), icon: Icons.speed),
+      if (s.gainM > 0) Metric(l10n.cardio.elevationGain, formatMeters(s.gainM), icon: Icons.trending_up),
+      ?calories,
+    ];
+  }
   return switch (d) {
-    Discipline.running => [
+    Discipline.running || Discipline.other => [
       Metric(l10n.common.distance, formatKm(s.distanceM), icon: Icons.straighten),
       Metric(l10n.cardio.averagePace, formatPace(s.paceSPerKm), icon: Icons.speed),
       Metric(l10n.cardio.movingTime, formatClockDuration(s.movingS), icon: Icons.timer_outlined),
@@ -87,9 +126,11 @@ List<Metric> activityMetrics(Discipline d, CardioStats s, {int? kcal}) {
   };
 }
 
-/// Las tres que van en la imagen para historias.
+/// Las tres que van en la imagen para historias y en el historial.
 List<Metric> headlineMetrics(Discipline d, CardioStats s) => switch (d) {
-  Discipline.running => [
+  // Sin distancia (una sesión anotada a mano) queda el tiempo.
+  _ when s.distanceM <= 0 => [Metric(l10n.cardio.timeLabel, formatClockDuration(s.durationS))],
+  Discipline.running || Discipline.other => [
     Metric(l10n.common.distance, formatKm(s.distanceM)),
     Metric(l10n.cardio.pace, formatPace(s.paceSPerKm)),
     Metric(l10n.cardio.timeLabel, formatClockDuration(s.movingS)),
@@ -130,7 +171,7 @@ class DisciplinePicker extends StatelessWidget {
   Widget build(BuildContext context) => AppSegmented<Discipline>(
     value: value,
     segments: {
-      for (final d in Discipline.values)
+      for (final d in Discipline.routes)
         d: compact
             ? Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -147,9 +188,15 @@ class DisciplinePicker extends StatelessWidget {
 
 /// Dibuja la ruta escalada al espacio disponible, sin mapa (miniaturas e imagen exportada).
 class RoutePainter extends CustomPainter {
-  RoutePainter(this.segments, {this.color = routeGreen, this.strokeWidth = 3, this.shadow = false});
+  RoutePainter(this.segments, {this.color = routeGreen, this.strokeWidth = 3, this.shadow = false, this.runs = const [], this.marks = const []});
 
   final List<List<LatLng>> segments;
+
+  /// Tramos con color propio; vacío = toda la ruta en `color`.
+  final List<ColorRun> runs;
+
+  /// Lugares de las fotos.
+  final List<LatLng> marks;
   final Color color;
   final double strokeWidth;
 
@@ -194,12 +241,22 @@ class RoutePainter extends CustomPainter {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
       );
     }
-    canvas.drawPath(
-      path,
-      stroke
-        ..strokeWidth = strokeWidth
-        ..color = color,
-    );
+    stroke.strokeWidth = strokeWidth;
+    if (runs.isEmpty) {
+      canvas.drawPath(path, stroke..color = color);
+    } else {
+      for (final run in runs) {
+        final part = Path()..moveTo(at(run.points.first).dx, at(run.points.first).dy);
+        for (final p in run.points.skip(1)) {
+          part.lineTo(at(p).dx, at(p).dy);
+        }
+        canvas.drawPath(part, stroke..color = routeRamp[run.level]);
+      }
+    }
+    for (final m in marks) {
+      canvas.drawCircle(at(m), strokeWidth * 2, Paint()..color = Colors.white);
+      canvas.drawCircle(at(m), strokeWidth * 1.3, Paint()..color = Colors.deepOrange);
+    }
     // Inicio y fin.
     final first = segments.firstWhere((s) => s.isNotEmpty, orElse: () => const []);
     final last = segments.lastWhere((s) => s.isNotEmpty, orElse: () => const []);
@@ -211,12 +268,19 @@ class RoutePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(RoutePainter old) => old.segments != segments || old.color != color || old.strokeWidth != strokeWidth;
+  bool shouldRepaint(RoutePainter old) => old.segments != segments || old.color != color || old.strokeWidth != strokeWidth || old.runs != runs || old.marks != marks;
 }
+
+/// Una foto en el mapa.
+typedef MapPhoto = ({LatLng at, ImageProvider image, String label, VoidCallback onTap});
 
 /// Mapa con la ruta en verde. Sin teselas (o sin internet) se ve solo la línea.
 class RouteMap extends ConsumerStatefulWidget {
-  const RouteMap({super.key, required this.segments, this.current, this.follow = false, this.height = 260});
+  const RouteMap({super.key, required this.segments, this.current, this.follow = false, this.height = 260, this.colored, this.photos = const []});
+
+  /// La ruta por ritmo o altura; null = en verde.
+  final ColoredRoute? colored;
+  final List<MapPhoto> photos;
 
   final List<List<LatLng>> segments;
 
@@ -274,7 +338,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
       return Container(
         height: height,
         decoration: ShapeDecoration(color: c.card, shape: smoothShape(20)),
-        child: CustomPaint(painter: RoutePainter(segments, strokeWidth: 4), size: Size.infinite),
+        child: CustomPaint(painter: RoutePainter(segments, strokeWidth: 4, runs: widget.colored?.runs ?? const [], marks: [for (final p in widget.photos) p.at]), size: Size.infinite),
       );
     }
 
@@ -300,13 +364,47 @@ class _RouteMapState extends ConsumerState<RouteMap> {
           options: options,
           children: [
             fm.TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'cl.asistentedeportivo.asistenteDeportivo'),
-            fm.PolylineLayer(
-              polylines: [
-                for (final s in segments)
-                  if (s.length > 1)
-                    fm.Polyline(points: [for (final p in s) conv(p)], color: routeGreen, strokeWidth: 5, borderColor: Colors.black26, borderStrokeWidth: 1.5),
-              ],
-            ),
+            if (widget.colored case final colored?)
+              fm.PolylineLayer(
+                polylines: [
+                  // Un solo borde por debajo: con uno por tramo se verían los cortes.
+                  for (final s in segments)
+                    if (s.length > 1) fm.Polyline(points: [for (final p in s) conv(p)], color: Colors.white, strokeWidth: 8),
+                  for (final run in colored.runs) fm.Polyline(points: [for (final p in run.points) conv(p)], color: routeRamp[run.level], strokeWidth: 5),
+                ],
+              )
+            else
+              fm.PolylineLayer(
+                polylines: [
+                  for (final s in segments)
+                    if (s.length > 1)
+                      fm.Polyline(points: [for (final p in s) conv(p)], color: routeGreen, strokeWidth: 5, borderColor: Colors.black26, borderStrokeWidth: 1.5),
+                ],
+              ),
+            if (widget.photos.isNotEmpty)
+              fm.MarkerLayer(
+                markers: [
+                  for (final p in widget.photos)
+                    fm.Marker(
+                      point: conv(p.at),
+                      width: 44,
+                      height: 44,
+                      child: Semantics(
+                        button: true,
+                        label: p.label,
+                        excludeSemantics: true,
+                        onTap: p.onTap,
+                        child: GestureDetector(
+                          onTap: p.onTap,
+                          child: Container(
+                            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3), boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4)]),
+                            child: ClipOval(child: Image(image: ResizeImage(p.image, width: 132), fit: BoxFit.cover)),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             if (current != null)
               fm.MarkerLayer(
                 markers: [

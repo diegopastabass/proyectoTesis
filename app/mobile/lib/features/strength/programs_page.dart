@@ -6,6 +6,8 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/strength/plan.dart';
 import '../../core/strength/programs.dart';
+import '../../core/suggestions/profile.dart';
+import '../../core/suggestions/weekly_plan.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 
@@ -21,9 +23,21 @@ class ProgramsPage extends ConsumerStatefulWidget {
 }
 
 class _ProgramsPageState extends ConsumerState<ProgramsPage> {
-  var _answers = const ProgramAnswers();
+  /// Lo que se cambió aquí; mientras no se toque nada, vale lo del perfil (R23.10).
+  ProgramAnswers? _changed;
 
-  void _set(ProgramAnswers a) => setState(() => _answers = a);
+  void _set(ProgramAnswers a) => setState(() => _changed = a);
+
+  /// Las respuestas del perfil, llevadas a las opciones que ofrece esta pantalla.
+  static ProgramAnswers _fromProfile(AthleteProfile p) {
+    final a = programAnswersFor(p, classify(p));
+    const minutes = [45, 60, 90];
+    return a.copyWith(
+      days: a.days.clamp(2, 6),
+      cardioDays: a.cardioDays.clamp(0, 6),
+      minutes: minutes.reduce((best, m) => (m - a.minutes).abs() < (best - a.minutes).abs() ? m : best),
+    );
+  }
 
   Future<void> _adopt(Program p) async {
     final weekdays = defaultWeekdays(p.days);
@@ -44,7 +58,8 @@ class _ProgramsPageState extends ConsumerState<ProgramsPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final a = _answers;
+    final profile = ref.watch(athleteProfileProvider).value;
+    final a = _changed ?? (profile == null ? const ProgramAnswers() : _fromProfile(profile));
     final matches = recommendPrograms(a);
     final tips = concurrentTips(a);
     final current = ref.watch(trainingPlanProvider).value?.programId;
@@ -67,7 +82,7 @@ class _ProgramsPageState extends ConsumerState<ProgramsPage> {
       children: [
         PageHeader(title: l10n.plan.programsTitle, onBack: () => context.canPop() ? context.pop() : context.go('/fuerza')),
         Text(
-          l10n.plan.programsIntro,
+          profile == null ? l10n.plan.programsIntro : l10n.gym.fromProfile,
           style: TextStyle(fontSize: 13, color: c.muted, height: 1.4),
         ),
         question(

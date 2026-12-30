@@ -165,7 +165,7 @@ class AwardsActions {
   String get _today => _ref.read(todayProvider);
 
   Future<void> _options(AwardOptions Function(AwardOptions o) change) async {
-    final current = await _ref.read(settingsDocProvider(SettingsDoc.awards).future);
+    final current = await readSettingsDoc(_ref, SettingsDoc.awards);
     await saveSettingsDoc(_ref, SettingsDoc.awards, change(AwardOptions.fromMap(current)).toMap());
   }
 
@@ -179,7 +179,7 @@ class AwardsActions {
   Future<void> markSeen(Ranks ranks) => _options((o) => o.withSeen(ranks.snapshot));
 
   Future<void> _feels(void Function(Map<String, dynamic> m) change) async {
-    final m = {...await _ref.read(settingsDocProvider(SettingsDoc.recovery).future)};
+    final m = {...await readSettingsDoc(_ref, SettingsDoc.recovery)};
     change(m);
     await saveSettingsDoc(_ref, SettingsDoc.recovery, m);
   }

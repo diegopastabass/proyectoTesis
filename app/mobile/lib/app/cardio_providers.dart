@@ -6,15 +6,22 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/activity/models.dart';
 import '../core/cardio/activity.dart';
+import '../core/cardio/coach.dart';
+import '../core/cardio/efforts.dart';
 import '../core/cardio/fueling.dart';
+import '../core/cardio/geo.dart';
+import '../core/cardio/motion.dart';
+import '../core/cardio/route_plan.dart';
 import '../core/cardio/track.dart';
 import '../core/common/normalize.dart';
 import '../data/local/cardio_store.dart';
+import '../data/local/route_photos.dart';
 import '../l10n/l10n.dart';
 import '../platform/capability.dart';
 import '../platform/platform_providers.dart';
@@ -34,6 +41,20 @@ final cardioStoreProvider = Provider<CardioLocalStore?>((ref) {
   return uid == null ? null : ref.watch(cardioStoreFactoryProvider)(uid);
 });
 
+/// Crea el almacén de fotos de las rutas de cada usuario (en main.dart, archivos).
+final routePhotoStoreFactoryProvider = Provider<RoutePhotoStore Function(String uid)>((ref) {
+  final stores = <String, RoutePhotoStore>{};
+  return (uid) => stores.putIfAbsent(uid, MemoryRoutePhotoStore.new);
+});
+
+final routePhotoStoreProvider = Provider<RoutePhotoStore?>((ref) {
+  final uid = ref.watch(sessionUserProvider)?.uid;
+  return uid == null ? null : ref.watch(routePhotoStoreFactoryProvider)(uid);
+});
+
+/// Hora con que se graba (las pruebas la adelantan).
+final recordingClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
 /// Muestra el mapa de fondo (teselas de OpenStreetMap). Las pruebas lo apagan para no usar red.
 final mapTilesProvider = Provider<bool>((ref) => true);
 
@@ -52,35 +73,75 @@ class CardioActivitiesController extends AsyncNotifier<List<CardioActivity>> {
     final lifecycle = AppLifecycleListener(onResume: () => unawaited(sync()));
     ref.onDispose(lifecycle.dispose);
     final list = await store.activities();
-    Future.microtask(sync);
+    Future.microtask(() async {
+      await sync();
+      await _fillEfforts();
+    });
     return list;
+  }
+
+  /// Mejores tiempos de las rutas que no los tienen: las guardadas antes de que la app los
+  /// calculara y las que cambiaron de disciplina. Se sacan de la ruta, así que cada teléfono los
+  /// calcula y no hay nada que respaldar.
+  Future<void> _fillEfforts() async {
+    try {
+      final store = ref.mounted ? _store : null;
+      if (store == null) return;
+      final found = <String, ({Discipline discipline, Map<int, int> efforts})>{};
+      for (final a in await store.activities()) {
+        if (a.efforts != null || a.manual) continue;
+        final track = await store.track(a.id);
+        if (track != null) found[a.id] = (discipline: a.discipline, efforts: bestEfforts(a.discipline, track));
+      }
+      if (found.isEmpty) return;
+      // Si cambió de disciplina mientras se calculaba, esos tiempos ya no le sirven.
+      await store.update(found.keys, (a) => a.discipline == found[a.id]!.discipline ? a.copyWith(efforts: found[a.id]!.efforts) : a);
+      await _reload();
+    } on Object catch (e) {
+      debugPrint('Mejores tiempos: $e');
+    }
   }
 
   Future<void> _reload() async {
     // El respaldo puede terminar con la app ya cerrada.
     final store = ref.mounted ? _store : null;
     if (store == null) return;
+    // Si la primera lectura aún no termina, su lista (anterior a este cambio) no debe quedar encima.
+    if (state.isLoading) await future;
     final list = await store.activities();
     if (ref.mounted) state = AsyncData(list);
   }
 
   Future<CardioTrack?> track(String id) async => _store?.track(id);
 
-  Future<void> add(CardioActivity activity, CardioTrack track) async {
+  /// Sin ruta si se anotó a mano.
+  Future<void> add(CardioActivity activity, [CardioTrack? track]) async {
     await _store?.put(activity.copyWith(syncState: SyncState.pending), track);
     await _reload();
     unawaited(sync());
   }
 
-  /// Cambia título, descripción o disciplina.
+  /// Cambia título, descripción, disciplina, esfuerzo o equipo.
   Future<void> edit(CardioActivity activity) async {
     await _store?.put(activity.copyWith(updatedAt: DateTime.now().millisecondsSinceEpoch, syncState: SyncState.pending));
+    if (activity.efforts == null) await _fillEfforts();
+    await _reload();
+    unawaited(sync());
+  }
+
+  /// Quita un equipo borrado de las actividades que lo usaban.
+  Future<void> clearGear(String gearId) async {
+    final ids = [for (final a in await _store?.activities() ?? const <CardioActivity>[]) if (a.gearId == gearId) a.id];
+    if (ids.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await _store?.update(ids, (a) => a.copyWith(clearGear: true, updatedAt: now, syncState: SyncState.pending));
     await _reload();
     unawaited(sync());
   }
 
   Future<void> remove(String id) async {
     await _store?.remove(id);
+    await ref.read(routePhotoStoreProvider)?.clear(id);
     await _reload();
     unawaited(sync());
   }
@@ -107,6 +168,8 @@ class CardioActivitiesController extends AsyncNotifier<List<CardioActivity>> {
   }
 
   Future<void> _syncOnce() async {
+    // La app puede cerrarse justo antes de que toque respaldar.
+    if (!ref.mounted) return;
     final store = _store;
     final uid = ref.read(sessionUserProvider)?.uid;
     if (store == null || uid == null) return;
@@ -168,10 +231,11 @@ final gpsWarmupProvider = StreamProvider.autoDispose<GeoPoint>((ref) async* {
   if (!ref.watch(appForegroundProvider)) return;
   final status = await ref.watch(locationStatusProvider.future);
   if (!status.usable) return;
-  yield* ref.watch(locationServiceProvider).track(distanceFilterMeters: recordingDistanceFilter, background: true);
+  yield* ref.watch(locationServiceProvider).track(distanceFilterMeters: 0, background: true);
 });
 
-/// Metros entre puntos de la ruta (también en el calentamiento, ver [gpsWarmupProvider]).
+/// Metros entre los puntos que se guardan. El GPS entrega uno por segundo: los demás solo
+/// sirven para saber si la persona se detuvo (ver [MotionDetector]).
 const recordingDistanceFilter = 3.0;
 
 /// Grabación en curso y última posición recibida. `version` cambia con cada punto.
@@ -205,9 +269,16 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
   StreamSubscription<GeoPoint>? _gps;
   StreamSubscription<FuelAction>? _liveActions;
   Timer? _persist;
+  Timer? _second;
   int _version = 0;
   GeoPoint? _fix;
   RouteActivityState? _lastLive;
+  final _motion = MotionDetector(Discipline.running);
+  final _summaries = SummaryClock();
+
+  /// Puntos que llegan durante una pausa automática: al volver a moverse, los del arranque
+  /// entran a la ruta.
+  final _held = <TrackPoint>[];
 
   static const _persistEvery = Duration(seconds: 10);
 
@@ -229,9 +300,10 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
   Future<void> _restore(CardioLocalStore store) async {
     final r = await store.readRecording();
     if (r == null || state != null) return;
-    final tracking = !r.paused;
+    // Una pausa automática sigue atenta al GPS para reanudarse sola.
+    final tracking = !r.paused || r.autoPaused;
     // Lo recorrido mientras la app estaba cerrada no tiene puntos: tramo nuevo.
-    if (tracking) r.breakSegment();
+    if (!r.paused) r.breakSegment();
     _emit(r, tracking: tracking);
     if (tracking) _listen();
     await _drainActions();
@@ -240,7 +312,7 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
 
   Recording? get _r => state?.recording;
 
-  int get _now => DateTime.now().millisecondsSinceEpoch;
+  int get _now => ref.read(recordingClockProvider)().millisecondsSinceEpoch;
 
   void _emit(Recording r, {bool? tracking}) {
     state = RecordingSnapshot(recording: r, version: ++_version, fix: _fix, tracking: tracking ?? state?.tracking ?? true);
@@ -249,13 +321,14 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
 
   void _listen() {
     _gps?.cancel();
-    _gps = ref.read(locationServiceProvider).track(distanceFilterMeters: recordingDistanceFilter, background: true).listen((g) {
-      final r = _r;
-      if (r == null) return;
-      _fix = g;
-      r.add(_toPoint(g));
-      _emit(r);
-    }, onError: (Object e) => debugPrint('GPS: $e'));
+    _motion.reset();
+    _summaries.reset();
+    _held.clear();
+    _gps = ref.read(locationServiceProvider).track(distanceFilterMeters: 0, background: true).listen(_onPoint, onError: (Object e) => debugPrint('GPS: $e'));
+    _second?.cancel();
+    _second = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (_step()) _emit(_r!);
+    });
     _persist?.cancel();
     _persist = Timer.periodic(_persistEvery, (_) {
       unawaited(_save());
@@ -263,9 +336,85 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
     });
   }
 
+  void _onPoint(GeoPoint g) {
+    final r = _r;
+    if (r == null) return;
+    _fix = g;
+    final p = _toPoint(g);
+    _motion
+      ..discipline = r.discipline
+      ..add(p);
+    if (r.autoPaused) {
+      _held.add(p);
+      if (_motion.movedAt case final at?) _autoResume(r, at);
+    } else if (!r.paused) {
+      _addPoint(r, p);
+    }
+    _step();
+    _emit(r);
+  }
+
+  void _addPoint(Recording r, TrackPoint p) {
+    final last = r.metrics.last;
+    if (last != null && haversine(last.lat, last.lng, p.lat, p.lng) < recordingDistanceFilter) return;
+    r.add(p);
+  }
+
+  /// Lo que cambia con el tiempo aunque no lleguen puntos: la pausa automática, los pasos de los
+  /// intervalos, la meta y la voz. true si algo cambió.
+  bool _step() {
+    final r = _r;
+    if (r == null || !(state?.tracking ?? false)) return false;
+    final now = _now;
+    if (!r.paused && ref.read(autoPauseProvider(r.discipline))) {
+      if (_motion.stoppedAt(now) case final at?) {
+        r.pause(at, auto: true);
+        _held.clear();
+        _say(l10n.route.sayPaused);
+        unawaited(_save());
+        _syncOutside();
+        return true;
+      }
+    }
+    final news = advancePlan(r, now);
+    final prefs = ref.read(voicePrefsProvider);
+    // Se consulta siempre, aunque la voz esté apagada, para llevar la cuenta.
+    final summary = _summaries.due(prefs, r, now);
+    if (news.isEmpty && !summary) return false;
+    if (news.isNotEmpty) {
+      HapticFeedback.heavyImpact();
+      unawaited(_save());
+    }
+    // Si la app estuvo cerrada y pasaron varios pasos, solo importa el actual.
+    _say([
+      if (news.isNotEmpty) spokenNews(news.last, r, now),
+      if (summary && prefs.enabled) spokenNews(const SummaryNews(), r, now),
+    ].join(' '));
+    return true;
+  }
+
+  void _autoResume(Recording r, int at) {
+    r.resume(math.max(at, r.pausedAt ?? at));
+    for (final p in _held) {
+      if (p.t >= at) _addPoint(r, p);
+    }
+    _held.clear();
+    _say(l10n.route.sayResumed);
+    unawaited(_save());
+    _syncOutside();
+  }
+
+  /// Lo dice en voz alta, si la voz está activada. La música baja mientras tanto y no se corta.
+  void _say(String text) {
+    if (text.isEmpty || !ref.read(voicePrefsProvider).enabled) return;
+    unawaited(ref.read(deviceServiceProvider).speak(text, language: voiceLanguage(ref.read(languageProvider))).catchError((Object e) => debugPrint('Voz: $e')));
+  }
+
   void _stopGps() {
     _gps?.cancel();
     _gps = null;
+    _second?.cancel();
+    _second = null;
     _persist?.cancel();
     _persist = null;
   }
@@ -273,7 +422,7 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
   Future<void> _save() async => ref.read(cardioStoreProvider)?.writeRecording(_r);
 
   /// Empieza a grabar de inmediato; si es la primera vez, pide el permiso de ubicación.
-  Future<CapabilityStatus> start(Discipline discipline, {FuelPlan? fuel}) async {
+  Future<CapabilityStatus> start(Discipline discipline, {FuelPlan? fuel, RoutePlan? plan}) async {
     if (state != null) return CapabilityStatus.granted;
     var status = await ref.read(locationStatusProvider.future);
     if (status == CapabilityStatus.notDetermined) {
@@ -282,7 +431,9 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
     }
     if (!status.usable) return status;
     final now = _now;
-    final r = Recording(id: newActivityId(now), discipline: discipline, startedAt: now)..fuel = fuel == null ? null : FuelSession(plan: fuel);
+    final r = Recording(id: newActivityId(now), discipline: discipline, startedAt: now)
+      ..fuel = fuel == null ? null : FuelSession(plan: fuel)
+      ..plan = plan;
     // Lo que quedó de una ruta anterior no corresponde a esta.
     await ref.read(notificationServiceProvider).drainFuelActions();
     await ref.read(routeActivityServiceProvider).drain();
@@ -290,6 +441,7 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
     _listen();
     unawaited(_save());
     _syncOutside();
+    if (r.step case final step?) _say(l10n.route.sayStep(step, plan!.reps));
     return status;
   }
 
@@ -306,6 +458,8 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
     final r = _r;
     if (r == null) return;
     r.resume(_now);
+    // Aún puede estar quieta: se vuelve a contar desde aquí antes de pausar sola.
+    _motion.reset();
     if (_gps == null) _listen();
     _emit(r, tracking: true);
     unawaited(_save());
@@ -318,6 +472,42 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
     r.discipline = d;
     _emit(r);
     unawaited(_save());
+  }
+
+  // --- Vueltas, meta y fotos ---
+
+  /// Marca una vuelta o, con intervalos, pasa al paso siguiente. null en pausa.
+  Lap? markLap() {
+    final r = _r;
+    if (r == null || r.paused) return null;
+    final inPlan = r.step != null;
+    final lap = r.mark(_now);
+    if (inPlan) {
+      _say(r.step == null ? l10n.route.sayPlanDone : l10n.route.sayStep(r.step!, r.plan!.reps));
+    } else {
+      _say(l10n.route.sayLap(r.marks.length, lap));
+    }
+    _emit(r);
+    unawaited(_save());
+    return lap;
+  }
+
+  /// Pone, cambia o (con null) quita la meta con la salida empezada.
+  void setPlan(RoutePlan? plan) {
+    final r = _r;
+    if (r == null) return;
+    r.setPlan(plan, _now);
+    if (r.step case final step?) _say(l10n.route.sayStep(step, plan!.reps));
+    _emit(r);
+    unawaited(_save());
+  }
+
+  /// Guarda una foto en el punto actual de la ruta.
+  Future<void> addPhoto(Uint8List bytes) async {
+    final r = _r;
+    if (r == null) return;
+    await ref.read(routePhotoStoreProvider)?.add(r.id, math.max(0, (_now - r.startedAt) ~/ 1000), bytes);
+    ref.invalidate(routePhotosProvider(r.id));
   }
 
   // --- Alimentación en ruta ---
@@ -470,21 +660,27 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
 
   /// Guarda la actividad. Con `fueling`, se guarda lo comido y, si `logFuel`, se
   /// suma al registro de comidas del día de la ruta.
-  Future<CardioActivity?> save({String? title, String description = '', int? rpe, FuelRecord? fueling, bool logFuel = false}) async {
+  Future<CardioActivity?> save({String? title, String description = '', int? rpe, FuelRecord? fueling, bool logFuel = false, String? gearId}) async {
     final r = _r;
     if (r == null) return null;
     final record = fueling?.copyWith(logged: logFuel && fueling.totalUnits > 0);
-    final done = finishRecording(r, now: r.pausedAt ?? _now, title: title, description: description, rpe: rpe, fueling: record);
+    final done = finishRecording(r, now: r.pausedAt ?? _now, title: title, description: description, rpe: rpe, fueling: record, gearId: gearId);
     await ref.read(cardioActivitiesProvider.notifier).add(done.activity, done.track);
     if (record != null && record.logged) {
       final entry = fuelDiaryEntry(record, activityId: done.activity.id, title: done.activity.title);
       if (entry != null) await ref.read(nutritionActionsProvider).addEntries(done.activity.date, [entry]);
     }
-    await discard();
+    await _clear();
     return done.activity;
   }
 
+  /// Descarta la grabación con sus fotos.
   Future<void> discard() async {
+    if (_r case final r?) await ref.read(routePhotoStoreProvider)?.clear(r.id);
+    await _clear();
+  }
+
+  Future<void> _clear() async {
     _stopGps();
     state = null;
     unawaited(ref.read(notificationServiceProvider).scheduleFuel(const []).catchError((Object _) {}));
@@ -492,6 +688,71 @@ class RecordingController extends Notifier<RecordingSnapshot?> {
     await ref.read(cardioStoreProvider)?.writeRecording(null);
   }
 }
+
+/// Idioma con que habla el iPhone.
+String voiceLanguage(AppLanguage language) => language == AppLanguage.es ? 'es-CL' : 'en-US';
+
+/// Avisos por voz durante la ruta (R26.3), en el teléfono.
+class VoicePrefsController extends Notifier<VoicePrefs> {
+  @override
+  VoicePrefs build() => VoicePrefs.fromJson(ref.read(localStoreProvider).cardioVoice);
+
+  void set(VoicePrefs prefs) {
+    state = prefs;
+    ref.read(localStoreProvider).setCardioVoice(prefs.toJson());
+  }
+}
+
+final voicePrefsProvider = NotifierProvider<VoicePrefsController, VoicePrefs>(VoicePrefsController.new);
+
+/// Pausar sola la grabación (R26.1). En el cerro viene apagada: detenerse es parte de la ruta.
+class AutoPauseController extends Notifier<bool> {
+  AutoPauseController(this.discipline);
+
+  final Discipline discipline;
+
+  @override
+  bool build() => ref.read(localStoreProvider).autoPause(discipline.name) ?? discipline != Discipline.trekking;
+
+  void set(bool on) {
+    state = on;
+    ref.read(localStoreProvider).setAutoPause(discipline.name, on);
+  }
+}
+
+final autoPauseProvider = NotifierProvider.family<AutoPauseController, bool, Discipline>(AutoPauseController.new);
+
+/// Meta elegida para la próxima salida de cada disciplina. Vale una vez: al empezar se gasta, y
+/// queda como «la última» para repetirla.
+class NextPlanController extends Notifier<RoutePlan?> {
+  NextPlanController(this.discipline);
+
+  final Discipline discipline;
+
+  @override
+  RoutePlan? build() => null;
+
+  void set(RoutePlan? plan) {
+    state = plan;
+    if (plan != null) ref.read(localStoreProvider).setLastRoutePlan(discipline.name, jsonEncode(plan.toMap()));
+  }
+
+  /// La última que se usó.
+  RoutePlan? get last {
+    final raw = ref.read(localStoreProvider).lastRoutePlan(discipline.name);
+    if (raw == null) return null;
+    try {
+      return RoutePlan.tryParse(jsonDecode(raw));
+    } on FormatException {
+      return null;
+    }
+  }
+}
+
+final nextPlanProvider = NotifierProvider.family<NextPlanController, RoutePlan?, Discipline>(NextPlanController.new);
+
+/// Fotos de una ruta.
+final routePhotosProvider = FutureProvider.autoDispose.family<List<RoutePhoto>, String>((ref, id) async => await ref.watch(routePhotoStoreProvider)?.list(id) ?? const []);
 
 /// Mostrar la ruta en curso en la pantalla bloqueada y la isla dinámica (activado por defecto).
 class RouteLiveActivityController extends Notifier<bool> {
