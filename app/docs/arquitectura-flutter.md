@@ -29,7 +29,7 @@ core/  (lógica pura en Dart: sin Flutter, sin Firebase, sin HealthKit)
 - **Backend intercambiable.** `--dart-define BACKEND=memory|emulator|firebase`. El modo memoria permite usar la app sin red (demostraciones, pruebas de usabilidad y pruebas automáticas).
 - **Riverpod** para el estado: los streams de Firestore se exponen como `StreamProvider`, se combinan en `nutritionDataProvider` / `strengthDataProvider`, y en las pruebas se sobrescribe `backendProvider`.
 - **Sesión de fuerza en el dispositivo** (`SharedPreferences`), como `localStorage` en la web: sobrevive a cerrar la app.
-- **iOS 15+**, exigido por Firebase. Swift Package Manager activado (Flutter 3.47).
+- **iOS 16+** (Firebase exige iOS 15). Swift Package Manager activado (Flutter 3.47).
 
 ## 2.1 Diseño (patrones de iOS)
 

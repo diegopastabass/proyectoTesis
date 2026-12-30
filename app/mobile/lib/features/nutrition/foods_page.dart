@@ -9,8 +9,6 @@ import '../../ui/macros.dart';
 import '../../ui/widgets.dart';
 import 'food_form_page.dart';
 
-const _maxRows = 150;
-
 /// Catálogo público de alimentos, con búsqueda por nombre o código.
 class FoodsPage extends ConsumerStatefulWidget {
   const FoodsPage({super.key});
@@ -36,7 +34,7 @@ class _FoodsPageState extends ConsumerState<FoodsPage> {
     final digits = q.replaceAll(RegExp(r'\s'), '');
     if (RegExp(r'^\d{4,}$').hasMatch(digits)) return data.foods.where((f) => f.barcode?.contains(digits) ?? false).toList();
     final byId = data.ctx.foods;
-    return [for (final cand in data.foodMatcher.search(q, limit: _maxRows)) ?byId[cand.id]];
+    return [for (final cand in data.foodMatcher.search(q, limit: 150)) ?byId[cand.id]];
   }
 
   Future<void> _import() async {
@@ -73,75 +71,101 @@ class _FoodsPageState extends ConsumerState<FoodsPage> {
       data,
       builder: (d) {
         final list = _filter(d);
-        return PageBody(gap: 12, children: [
-          Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _query,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'Buscar en ${d.foods.length} alimentos o por código…'),
+        return PageBody(
+          gap: 12,
+          rowCount: list.length,
+          rowBuilder: (_, i) => Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 12 : 0),
+            child: _FoodRow(list[i], own: list[i].createdBy == uid, first: i == 0, last: i == list.length - 1),
+          ),
+          children: [
+            Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _query,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'Buscar en ${d.foods.length} alimentos o por código…'),
+                ),
               ),
-            ),
-            const SizedBox(width: 6),
-            IconButton.filledTonal(
-              tooltip: importLabel,
-              onPressed: _importing || pending == 0 ? null : _import,
-              icon: const Icon(Icons.cloud_download_outlined),
-            ),
-            IconButton.filled(
-              tooltip: 'Nuevo alimento',
-              onPressed: () => openFoodForm(context, initialName: _query.text.trim()),
-              icon: const Icon(Icons.add),
-            ),
-          ]),
-          if (d.foods.isEmpty)
-            const AppCard(
-              child: EmptyState(
-                icon: Icons.inventory_2_outlined,
-                title: 'El catálogo está vacío',
-                message: 'Importa el catálogo base con el botón de descarga o crea tu primer alimento.',
+              const SizedBox(width: 6),
+              IconButton.filledTonal(
+                tooltip: importLabel,
+                onPressed: _importing || pending == 0 ? null : _import,
+                icon: const Icon(Icons.cloud_download_outlined),
               ),
-            ),
-          if (list.isNotEmpty)
-            CardList(children: [
-              for (final f in list.take(_maxRows))
-                InkWell(
-                  onTap: f.createdBy == uid ? () => openFoodForm(context, food: f) : null,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Row(children: [
-                            Flexible(child: Text(f.name, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.fg))),
-                            if (f.brand != null)
-                              Flexible(child: Text(' · ${f.brand}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.faint))),
-                            if (f.barcode != null) ...[const SizedBox(width: 4), Icon(Icons.qr_code_2, size: 14, color: c.faint)],
-                            if (f.verified) ...[const SizedBox(width: 4), Icon(Icons.verified, size: 14, color: c.primary)],
-                            if (f.source.type == FoodSourceType.user) ...[
-                              const SizedBox(width: 4),
-                              Icon(Icons.person_outline, size: 14, color: f.createdBy == uid ? c.primary : c.faint),
-                            ],
-                          ]),
-                          const SizedBox(height: 2),
-                          Wrap(spacing: 8, children: [
-                            Text('100 g', style: TextStyle(fontSize: 11, color: c.faint)),
-                            MacroInline(f.per100g, fontSize: 11),
-                          ]),
-                          if (f.portions.isNotEmpty)
-                            Text(f.portions.map((p) => '${p.name} ${plain(p.grams)} g').join(', '),
-                                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: c.faint)),
-                        ]),
-                      ),
-                      if (f.createdBy == uid) Icon(Icons.edit_outlined, size: 18, color: c.muted),
-                    ]),
-                  ),
+              IconButton.filled(
+                tooltip: 'Nuevo alimento',
+                onPressed: () => openFoodForm(context, initialName: _query.text.trim()),
+                icon: const Icon(Icons.add),
+              ),
+            ]),
+            if (d.foods.isEmpty)
+              const AppCard(
+                child: EmptyState(
+                  icon: Icons.inventory_2_outlined,
+                  title: 'El catálogo está vacío',
+                  message: 'Importa el catálogo base con el botón de descarga o crea tu primer alimento.',
+                ),
+              ),
+            if (_query.text.trim().isNotEmpty && list.isEmpty)
+              Text('Sin resultados para "${_query.text.trim()}".', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _FoodRow extends StatelessWidget {
+  const _FoodRow(this.food, {required this.own, required this.first, required this.last});
+
+  final Food food;
+
+  /// Lo creó este usuario: se puede editar.
+  final bool own;
+  final bool first;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final f = food;
+    return CardRow(
+      first: first,
+      last: last,
+      onTap: own ? () => openFoodForm(context, food: f) : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(child: Text(f.name, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.fg))),
+                if (f.brand != null) Flexible(child: Text(' · ${f.brand}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.faint))),
+                if (f.barcode != null) ...[const SizedBox(width: 4), Icon(Icons.qr_code_2, size: 14, color: c.faint)],
+                if (f.verified) ...[const SizedBox(width: 4), Icon(Icons.verified, size: 14, color: c.primary)],
+                if (f.source.type == FoodSourceType.user) ...[
+                  const SizedBox(width: 4),
+                  Icon(Icons.person_outline, size: 14, color: own ? c.primary : c.faint),
+                ],
+              ]),
+              const SizedBox(height: 2),
+              Wrap(spacing: 8, children: [
+                Text('100 g', style: TextStyle(fontSize: 11, color: c.faint)),
+                MacroInline(f.per100g, fontSize: 11, fiberMissing: f.fiberMissing),
+              ]),
+              if (f.portions.isNotEmpty)
+                Text(
+                  f.portions.map((p) => '${p.name} ${plainEs(p.grams)} g').join(', '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: c.faint),
                 ),
             ]),
-          if (_query.text.trim().isNotEmpty && list.isEmpty)
-            Text('Sin resultados para "${_query.text.trim()}".', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
-        ]);
-      },
+          ),
+          if (own) Icon(Icons.edit_outlined, size: 18, color: c.muted),
+        ]),
+      ),
     );
   }
 }

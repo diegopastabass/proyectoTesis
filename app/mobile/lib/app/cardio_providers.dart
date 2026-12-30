@@ -54,8 +54,11 @@ class CardioActivitiesController extends AsyncNotifier<List<CardioActivity>> {
   }
 
   Future<void> _reload() async {
-    final store = _store;
-    if (store != null) state = AsyncData(await store.activities());
+    // El respaldo puede terminar con la app ya cerrada.
+    final store = ref.mounted ? _store : null;
+    if (store == null) return;
+    final list = await store.activities();
+    if (ref.mounted) state = AsyncData(list);
   }
 
   Future<CardioTrack?> track(String id) async => _store?.track(id);

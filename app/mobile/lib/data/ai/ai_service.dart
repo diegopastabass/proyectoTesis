@@ -31,7 +31,8 @@ class AiException implements Exception {
 
   /// Mensaje para el usuario.
   String get message => switch (kind) {
-    AiErrorKind.notConfigured => 'El asistente no está configurado: falta la clave de la API de Gemini o no es válida.',
+    // La causa es la clave de Gemini (falta, venció o no es válida): se corrige en `env/gemini.json`.
+    AiErrorKind.notConfigured => 'El asistente no está disponible en esta versión de la app. Puedes registrar a mano.',
     AiErrorKind.quota => 'Se acabaron las consultas gratuitas al asistente por ahora (se renuevan cada día). Puedes registrar a mano.',
     AiErrorKind.network => 'No hay conexión con el asistente. Revisa tu internet o registra a mano.',
     AiErrorKind.blocked => 'El asistente no pudo procesar esta foto o texto. Prueba con otra o registra a mano.',

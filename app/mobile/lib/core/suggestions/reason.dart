@@ -107,7 +107,7 @@ abstract final class Sources {
         mifflin => 'Mifflin et al., 1990',
         adherence => 'Rhodes et al., 2017 (adherencia a la fuerza)',
         personalization => 'Tong et al., 2021 (personalización)',
-        design => 'Regla del prototipo, a ajustar con las pruebas',
+        design => 'Regla propia de la app',
         _ => source,
       };
 }

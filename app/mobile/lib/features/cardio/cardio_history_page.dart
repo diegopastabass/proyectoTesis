@@ -26,6 +26,8 @@ class CardioHistoryPage extends ConsumerWidget {
         return RefreshIndicator.adaptive(
           onRefresh: () => ref.read(cardioActivitiesProvider.notifier).sync(),
           child: PageBody(
+            rowCount: list.length,
+            rowBuilder: (_, i) => Padding(padding: const EdgeInsets.only(top: 16), child: ActivityTile(activity: list[i])),
             children: [
               TileGrid(
                 columns: 3,
@@ -56,7 +58,6 @@ class CardioHistoryPage extends ConsumerWidget {
                     message: 'Toca Iniciar en Grabar: la app registra distancia, ritmo y desnivel con el GPS del teléfono.',
                   ),
                 ),
-              for (final a in list) ActivityTile(activity: a),
             ],
           ),
         );

@@ -86,7 +86,7 @@ class _ComposePostPageState extends ConsumerState<ComposePostPage> {
               : [
                   SimStat('Calorías', '${recipe.perServing.kcal.round()} kcal'),
                   SimStat('Proteína', '${recipe.perServing.protein.round()} g'),
-                  SimStat('Porciones', plain(recipe.servings)),
+                  SimStat('Porciones', plainEs(recipe.servings)),
                 ],
         ));
     showToast(context, 'Publicación compartida');
@@ -102,7 +102,7 @@ class _ComposePostPageState extends ConsumerState<ComposePostPage> {
     final (recordTitle, recordDetail) = switch (_kind) {
       SimPostKind.recipe => recipes.isEmpty
           ? ('Aún no tienes recetas', 'Crea una en Nutrición › Recetas')
-          : (recipes.first.name, '${plain(recipes.first.servings)} ${recipes.first.servings == 1 ? 'porción' : 'porciones'} · ${recipes.first.ingredients.length} ingredientes'),
+          : (recipes.first.name, '${plainEs(recipes.first.servings)} ${recipes.first.servings == 1 ? 'porción' : 'porciones'} · ${recipes.first.ingredients.length} ingredientes'),
       SimPostKind.route => routes.isEmpty ? ('Sin rutas registradas', '') : (routes.first.title, capitalize(weekdayDate(routes.first.date))),
       SimPostKind.meal => ('Almuerzo de hoy', 'Pechuga de pollo y arroz'),
       _ => workouts.isEmpty ? ('Sin sesiones registradas', '') : (workouts.first.name, capitalize(weekdayDate(workouts.first.date))),

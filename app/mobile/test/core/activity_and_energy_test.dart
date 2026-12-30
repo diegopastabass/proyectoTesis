@@ -168,6 +168,15 @@ void main() {
     });
   });
 
+  group('límites de los datos corporales', () {
+    test('son los mismos en el cuestionario y en el perfil', () {
+      expect((BodyLimits.age.has(13), BodyLimits.age.has(14), BodyLimits.age.has(100), BodyLimits.age.has(101)), (false, true, true, false));
+      expect((BodyLimits.heightCm.has(119.9), BodyLimits.heightCm.has(120), BodyLimits.heightCm.has(230.5)), (false, true, false));
+      expect((BodyLimits.weightKg.has(29.9), BodyLimits.weightKg.has(300)), (false, true));
+      expect('${BodyLimits.heightCm}', '120 y 230');
+    });
+  });
+
   group('gasto calórico', () {
     test('Mifflin-St Jeor y edad', () {
       expect(mifflinStJeor(kg: 80, heightCm: 180, age: 30, sex: Sex.male), 1780);

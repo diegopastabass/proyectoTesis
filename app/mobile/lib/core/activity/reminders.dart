@@ -31,6 +31,7 @@ class ReminderSettings {
     this.streak = false,
     this.streakAt = 21 * 60,
     this.fatigue = true,
+    this.configured = false,
   });
 
   factory ReminderSettings.fromJson(Map<String, dynamic> j) => ReminderSettings(
@@ -43,6 +44,7 @@ class ReminderSettings {
         streak: j['streak'] == true,
         streakAt: (j['streakAt'] as num?)?.toInt() ?? 21 * 60,
         fatigue: j['fatigue'] != false,
+        configured: true,
       );
 
   /// Comidas con recordatorio y su hora.
@@ -55,13 +57,21 @@ class ReminderSettings {
   /// Avisar las alertas de fatiga cruzada el día de la sesión (activado por defecto).
   final bool fatigue;
 
-  bool get any => meals.isNotEmpty || training || streak || fatigue;
+  /// El usuario ya eligió sus avisos en este teléfono (aunque los haya apagado todos).
+  final bool configured;
+
+  /// Hay algo que avisar.
+  bool get any => reminds || fatigue;
+
+  /// Algún recordatorio para registrar o entrenar (las alertas de fatiga vienen activadas).
+  bool get reminds => meals.isNotEmpty || training || streak;
 
   /// Lo que se activa con un toque: almuerzo y cena, entrenamiento y racha.
   static const suggested = ReminderSettings(
     meals: {MealSlot.almuerzo: 15 * 60, MealSlot.cena: 21 * 60 + 30},
     training: true,
     streak: true,
+    configured: true,
   );
 
   ReminderSettings copyWith({Map<MealSlot, int>? meals, bool? training, int? trainingAt, bool? streak, int? streakAt, bool? fatigue}) => ReminderSettings(
@@ -71,6 +81,7 @@ class ReminderSettings {
         streak: streak ?? this.streak,
         streakAt: streakAt ?? this.streakAt,
         fatigue: fatigue ?? this.fatigue,
+        configured: true,
       );
 
   ReminderSettings withMeal(MealSlot slot, int? minutes) =>

@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/ai/ai_models.dart';
@@ -26,6 +27,7 @@ import '../../core/nutrition/resolve.dart';
 import '../../data/ai/ai_service.dart';
 import '../../data/simulated/sim_data.dart' show SimStat;
 import '../../ui/format.dart';
+import '../../ui/macros.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
 import '../strength/exercise_widgets.dart';
@@ -107,8 +109,8 @@ class _AiOff extends StatelessWidget {
         InfoNote(
           icon: Icons.auto_awesome,
           color: c.warning,
-          title: 'El asistente no está configurado',
-          text: 'Falta la clave de la API de Gemini en env/gemini.json (ver el README de la app). Mientras tanto puedes $manual.',
+          title: 'El asistente no está disponible',
+          text: 'Esta versión de la app no lo incluye. Puedes $manual.',
         ),
         FilledButton(onPressed: () => context.go(manualRoute), child: Text(capitalize(manual))),
       ],
@@ -159,10 +161,19 @@ class _TypeHere extends StatelessWidget {
 // Revisión de una comida estimada (CU-07 y CU-16)
 // ---------------------------------------------------------------------------
 
+/// Día y comida elegidos en Registrar: lo que diga el asistente se guarda ahí.
+typedef MealTarget = ({String? date, MealSlot? meal});
+
+/// La lista de Registrar, con el mismo día y la misma comida.
+String _logRoute(MealTarget target) => Uri(path: '/registrar', queryParameters: {'d': ?target.date, 'm': ?target.meal?.name}).toString();
+
 class _MealReview extends ConsumerStatefulWidget {
-  const _MealReview({required this.items, required this.via, this.leading, this.note});
+  const _MealReview({required this.items, required this.via, required this.target, this.leading, this.note});
 
   final List<EstimatedItem> items;
+
+  /// Lo que se propone al abrir; se puede cambiar aquí mismo antes de guardar.
+  final MealTarget target;
 
   /// Cómo se registró (queda en el diario: "IA: foto", "IA: texto").
   final String via;
@@ -177,7 +188,8 @@ class _MealReview extends ConsumerStatefulWidget {
 
 class _MealReviewState extends ConsumerState<_MealReview> {
   late List<EstimatedItem> _items = [...widget.items];
-  MealSlot _meal = mealForNow();
+  late String _date = isDateKey(widget.target.date) ? widget.target.date! : todayKey();
+  late MealSlot _meal = widget.target.meal ?? mealForNow();
   bool _saving = false;
 
   ResolveContext? get _ctx => ref.read(nutritionDataProvider).value?.ctx;
@@ -191,12 +203,12 @@ class _MealReviewState extends ConsumerState<_MealReview> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    final date = todayKey();
+    final date = _date;
     final entries = [for (final e in _items) e.toEntry(_meal, via: widget.via)];
     final ok = await runGuarded(context, () => ref.read(nutritionActionsProvider).addEntries(date, entries), success: 'Comida guardada en tu diario');
     if (!mounted) return;
     setState(() => _saving = false);
-    if (ok) context.go('/?d=$date');
+    if (ok) context.openDiary(date);
   }
 
   @override
@@ -257,6 +269,11 @@ class _MealReviewState extends ConsumerState<_MealReview> {
               header: const CardHeader('Alimentos detectados', icon: Icons.restaurant),
               children: [for (var i = 0; i < _items.length; i++) _itemTile(i, c)],
             ),
+          Text(
+            '¿Cuándo lo comiste?',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong),
+          ),
+          DateNav(date: _date, onChanged: (d) => setState(() => _date = d)),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -335,10 +352,13 @@ class _MealReviewState extends ConsumerState<_MealReview> {
 // ---------------------------------------------------------------------------
 
 class AiPhotoPage extends ConsumerStatefulWidget {
-  const AiPhotoPage({super.key, this.estado});
+  const AiPhotoPage({super.key, this.estado, this.target = (date: null, meal: null)});
 
   /// 'analizando' o 'revision': empieza con la foto de ejemplo (capturas del documento).
   final String? estado;
+
+  /// Dónde se guarda lo que reconozca.
+  final MealTarget target;
 
   @override
   ConsumerState<AiPhotoPage> createState() => _AiPhotoPageState();
@@ -410,7 +430,7 @@ class _AiPhotoPageState extends ConsumerState<AiPhotoPage> {
     if (ai.mode == AiMode.off) {
       return Scaffold(
         appBar: AppBar(title: const Text('Comida con foto')),
-        body: const _AiOff(manual: 'registrar la comida con tu lista', manualRoute: '/registrar'),
+        body: _AiOff(manual: 'registrar la comida con tu lista', manualRoute: _logRoute(widget.target)),
       );
     }
     final data = ref.watch(nutritionDataProvider).value;
@@ -418,6 +438,7 @@ class _AiPhotoPageState extends ConsumerState<AiPhotoPage> {
       return _MealReview(
         items: [for (final f in _meal!.items) estimateFromAi(f, data.ctx)],
         via: 'IA: foto',
+        target: widget.target,
         note: _meal!.note ?? (_meal!.items.isEmpty ? 'El asistente no encontró alimentos en la foto.' : null),
         leading: _photoView(),
       );
@@ -462,7 +483,12 @@ class _AiPhotoPageState extends ConsumerState<AiPhotoPage> {
               ),
             ),
             const _PrivacyNote(what: 'La foto'),
-            if (_error != null) OutlinedButton(onPressed: () => context.go('/registrar'), child: const Text('Registrar con mi lista')),
+            // Se vuelve a la lista como quedó (o se abre, si se llegó por otro camino).
+            if (_error != null)
+              OutlinedButton(
+                onPressed: () => context.canPop() ? context.pop() : context.go(_logRoute(widget.target)),
+                child: const Text('Registrar con mi lista'),
+              ),
           ],
         ),
       },
@@ -475,13 +501,16 @@ class _AiPhotoPageState extends ConsumerState<AiPhotoPage> {
 // ---------------------------------------------------------------------------
 
 class AiMealTextPage extends ConsumerStatefulWidget {
-  const AiMealTextPage({super.key, this.estado, this.initialText});
+  const AiMealTextPage({super.key, this.estado, this.initialText, this.target = (date: null, meal: null)});
 
   /// 'revision': empieza con un ejemplo ya estimado (capturas del documento).
   final String? estado;
 
   /// Texto que viene de la lista ("lo que las reglas no entendieron").
   final String? initialText;
+
+  /// Dónde se guarda lo que estime.
+  final MealTarget target;
 
   @override
   ConsumerState<AiMealTextPage> createState() => _AiMealTextPageState();
@@ -551,13 +580,14 @@ class _AiMealTextPageState extends ConsumerState<AiMealTextPage> {
     if (ai.mode == AiMode.off) {
       return Scaffold(
         appBar: AppBar(title: const Text('Contar mi comida')),
-        body: const _AiOff(manual: 'registrar la comida con tu lista', manualRoute: '/registrar'),
+        body: _AiOff(manual: 'registrar la comida con tu lista', manualRoute: _logRoute(widget.target)),
       );
     }
     if (_step == _Step.review && _items != null) {
       return _MealReview(
         items: _items!,
         via: 'IA: texto',
+        target: widget.target,
         note: _note,
         leading: AppCard(
           padding: const EdgeInsets.all(12),
@@ -620,6 +650,22 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
   List<ImportedExercise>? _items;
   Object? _error;
 
+  /// Cuándo fue: el día que dice el texto ("ayer") o hoy, y la hora de término si no
+  /// fue recién (minutos desde medianoche).
+  String _day = todayKey();
+  int? _minutes;
+  bool _dayFromText = false;
+
+  /// Hora de término (ms); null = recién, y termina al guardar.
+  int? get _endedAt {
+    final now = DateTime.now();
+    if (_minutes == null && _day == todayKey(now)) return null;
+    final d = fromDateKey(_day);
+    final minutes = _minutes ?? now.hour * 60 + now.minute;
+    final end = DateTime(d.year, d.month, d.day, minutes ~/ 60, minutes % 60);
+    return (end.isAfter(now) ? now : end).millisecondsSinceEpoch;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -648,6 +694,9 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
       if (!mounted) return;
       setState(() {
         _items = matchExercises(parsed, index);
+        final said = mentionedDay(_text.text, todayKey());
+        _day = said ?? todayKey();
+        _dayFromText = said != null;
         _step = _Step.review;
       });
     } on Object catch (e) {
@@ -665,6 +714,12 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
     if (e != null && mounted) setState(() => _items![i] = _items![i].pick(e));
   }
 
+  Future<void> _pickHour() async {
+    final now = DateTime.now();
+    final m = await pickTime(context, minutes: _minutes ?? now.hour * 60 + now.minute, title: '¿A qué hora terminaste?');
+    if (m != null && mounted) setState(() => _minutes = m);
+  }
+
   Future<void> _continue() async {
     final items = _items!;
     if (ref.read(activeWorkoutProvider) != null &&
@@ -672,7 +727,7 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
       return;
     }
     if (!mounted) return;
-    ref.read(activeWorkoutProvider.notifier).set(workoutFromImport(items, now: DateTime.now().millisecondsSinceEpoch));
+    ref.read(activeWorkoutProvider.notifier).set(workoutFromImport(items, now: DateTime.now().millisecondsSinceEpoch, endedAt: _endedAt));
     showToast(context, 'Revisa las series y toca Terminar para guardar');
     context.go('/fuerza/entrenar');
   }
@@ -760,6 +815,44 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
                 color: c.warning,
                 title: unknown == 1 ? 'Falta confirmar un ejercicio' : 'Faltan confirmar $unknown ejercicios',
                 text: unknown == 1 ? 'No reconocimos un ejercicio en la lista. Elígelo para poder guardar.' : 'No reconocimos algunos ejercicios en la lista. Elígelos para poder guardar.',
+              ),
+            if (items != null && items.isNotEmpty)
+              AppCard(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '¿Cuándo entrenaste?',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong),
+                    ),
+                    if (_dayFromText) Text('El día salió de tu texto. Cámbialo si no es ese.', style: TextStyle(fontSize: 12, color: c.muted)),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        DateNav(
+                          date: _day,
+                          // Una sesión contada ya pasó: no hay días futuros.
+                          onChanged: (d) {
+                            if (d.compareTo(todayKey()) <= 0) setState(() => _day = d);
+                          },
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _pickHour,
+                          icon: const Icon(Icons.schedule, size: 18),
+                          label: Text(switch (_endedAt) {
+                            final end? => 'Terminé a las ${clockAt(end)}',
+                            null => 'Terminé recién',
+                          }),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             for (var i = 0; i < (items?.length ?? 0); i++) _ExerciseCard(item: items![i], onPick: () => _pick(i)),
             Text(

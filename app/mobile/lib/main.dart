@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app/app.dart';
 import 'app/cardio_providers.dart';
 import 'app/config.dart';
+import 'app/failures.dart';
 import 'app/providers.dart';
 import 'data/backend_factory.dart';
 import 'data/local/cardio_store.dart';
@@ -32,6 +33,8 @@ Future<void> main() async {
   // En modo demostración (y en la web) quedan en memoria, como el resto de los datos.
   final support = backend.kind == BackendKind.memory || kIsWeb ? null : await getApplicationSupportDirectory();
   runApp(ProviderScope(
+    observers: [failedProviders],
+    retry: retryQuickly,
     overrides: [
       appConfigProvider.overrideWithValue(config),
       captureProvider.overrideWithValue(capture),

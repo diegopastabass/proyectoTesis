@@ -85,7 +85,7 @@ String formatDuration(int min) {
 /// "55 kg × 5", "45 lb × 10" o "12 reps".
 String formatSet({double? kg, double? reps, WeightUnit unit = WeightUnit.kg}) {
   if (reps == null) return '—';
-  return kg != null && kg > 0 ? '${formatWeight(kg, unit)} × ${plain(reps)}' : '${plain(reps)} reps';
+  return kg != null && kg > 0 ? '${formatWeight(kg, unit)} × ${plainEs(reps)}' : '${plainEs(reps)} reps';
 }
 
 /// Descanso: "1:30", "45 s" o "Sin descanso".
@@ -93,6 +93,12 @@ String formatRest(int seconds) {
   if (seconds <= 0) return 'Sin descanso';
   if (seconds < 60) return '$seconds s';
   return formatElapsed(Duration(seconds: seconds));
+}
+
+/// Hora del día de un momento en ms: "19:42".
+String clockAt(int ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 }
 
 /// Cronómetro mm:ss (o h:mm:ss).

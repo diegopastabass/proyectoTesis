@@ -1,5 +1,6 @@
 /// Lista de rutinas como una lista de canciones: tocar una la empieza, deslizar
-/// hacia la izquierda la edita y hacia la derecha la elimina (con "Deshacer").
+/// hacia la derecha la edita y hacia la izquierda la elimina (con "Deshacer"),
+/// como en las listas de iPhone.
 /// El menú ⋮ tiene las mismas acciones y otras (y es el camino con VoiceOver).
 ///
 /// Van ordenadas por la probabilidad de hacerlas hoy (ver core/strength/routine_rank).
@@ -63,16 +64,47 @@ class _RoutineListState extends ConsumerState<RoutineList> {
   /// deslizado no puede seguir en pantalla.
   final _gone = <String>{};
 
-  void _seen() => ref.read(localFlagProvider(UiFlag.routineGesturesSeen).notifier).set(true);
+  /// La ayuda de los gestos se ve solo la primera vez que se entra con rutinas en la
+  /// lista. Queda como vista apenas se muestra (no hace falta tocar nada) y se va al
+  /// usar la lista o al cambiar de pestaña.
+  late bool _guide = !ref.read(localFlagProvider(UiFlag.routineGesturesSeen));
+  bool _guideShown = false;
+
+  void _markGuideShown() {
+    if (_guideShown) return;
+    _guideShown = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(localFlagProvider(UiFlag.routineGesturesSeen).notifier).set(true);
+    });
+  }
+
+  void _hideGuide() {
+    if (_guide) setState(() => _guide = false);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Con otra pestaña a la vista, la animación de esta queda apagada.
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (_guideShown && !visible) _guide = false;
+  }
+
+  void _start(Routine r) {
+    _hideGuide();
+    startWorkout(context, ref, r);
+  }
 
   void _edit(Routine r) {
-    _seen();
+    _hideGuide();
     context.push('/fuerza/rutinas/${r.id}');
   }
 
   void _delete(Routine r) {
-    _seen();
-    setState(() => _gone.add(r.id));
+    setState(() {
+      _guide = false;
+      _gone.add(r.id);
+    });
     void back() {
       if (mounted) setState(() => _gone.remove(r.id));
     }
@@ -83,7 +115,7 @@ class _RoutineListState extends ConsumerState<RoutineList> {
   void _act(_Action a, Routine r) {
     switch (a) {
       case _Action.start:
-        startWorkout(context, ref, r);
+        _start(r);
       case _Action.edit:
         _edit(r);
       case _Action.duplicate:
@@ -105,9 +137,10 @@ class _RoutineListState extends ConsumerState<RoutineList> {
         if (prev == null || w.date.compareTo(prev) > 0) lastByRoutine[w.routineId!] = w.date;
       }
     }
-    final guide = !ref.watch(localFlagProvider(UiFlag.routineGesturesSeen));
+    final guide = _guide && ranks.isNotEmpty;
+    if (guide) _markGuideShown();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (guide && ranks.isNotEmpty) _GestureGuide(onDone: _seen),
+      if (guide) _GestureGuide(onDone: _hideGuide),
       for (final (i, rank) in ranks.indexed)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -124,7 +157,7 @@ class _RoutineListState extends ConsumerState<RoutineList> {
                 return '${names.take(3).join(', ')}${names.length > 3 ? ' y ${names.length - 3} más' : ''}';
               }(),
               last: lastByRoutine[rank.routine.id],
-              onTap: () => startWorkout(context, ref, rank.routine),
+              onTap: () => _start(rank.routine),
               onAction: (a) => _act(a, rank.routine),
             ),
           ),
@@ -168,8 +201,8 @@ class _GestureGuide extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Tus rutinas, como una lista de canciones', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.fgStrong)),
           row(Icons.touch_app_outlined, c.primary, 'Toca', 'una rutina para empezarla.'),
-          row(Icons.swipe_left_alt, c.primary, 'Desliza a la izquierda', 'para editarla.'),
-          row(Icons.swipe_right_alt, c.danger, 'Desliza a la derecha', 'para eliminarla (puedes deshacerlo).'),
+          row(Icons.swipe_right_alt, c.primary, 'Desliza a la derecha', 'para editarla.'),
+          row(Icons.swipe_left_alt, c.danger, 'Desliza a la izquierda', 'para eliminarla (puedes deshacerlo).'),
           row(Icons.more_vert, c.muted, 'El menú ⋮', 'tiene lo mismo y más, como duplicar.'),
           const SizedBox(height: 4),
           Text('Arriba queda la que sueles hacer este día de la semana.', style: TextStyle(fontSize: 11, color: c.faint)),
@@ -180,7 +213,7 @@ class _GestureGuide extends StatelessWidget {
   }
 }
 
-/// Fila deslizable: a la izquierda edita (y vuelve a su lugar), a la derecha elimina.
+/// Fila deslizable: a la derecha edita (y vuelve a su lugar), a la izquierda elimina.
 /// Con `peek`, se asoma una vez a cada lado para enseñar el gesto.
 class _SwipeRow extends StatefulWidget {
   const _SwipeRow({super.key, required this.child, required this.onEdit, required this.onDelete, this.peek = false});
@@ -200,12 +233,12 @@ class _SwipeRowState extends State<_SwipeRow> with SingleTickerProviderStateMixi
 
   late final _peek = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
   late final Animation<double> _offset = TweenSequence<double>([
-    TweenSequenceItem(tween: Tween(begin: 0.0, end: -_peekDistance).chain(CurveTween(curve: Curves.easeOutCubic)), weight: 2),
-    TweenSequenceItem(tween: ConstantTween(-_peekDistance), weight: 1.5),
-    TweenSequenceItem(tween: Tween(begin: -_peekDistance, end: 0.0).chain(CurveTween(curve: Curves.easeInOutCubic)), weight: 2),
     TweenSequenceItem(tween: Tween(begin: 0.0, end: _peekDistance).chain(CurveTween(curve: Curves.easeOutCubic)), weight: 2),
     TweenSequenceItem(tween: ConstantTween(_peekDistance), weight: 1.5),
     TweenSequenceItem(tween: Tween(begin: _peekDistance, end: 0.0).chain(CurveTween(curve: Curves.easeInOutCubic)), weight: 2),
+    TweenSequenceItem(tween: Tween(begin: 0.0, end: -_peekDistance).chain(CurveTween(curve: Curves.easeOutCubic)), weight: 2),
+    TweenSequenceItem(tween: ConstantTween(-_peekDistance), weight: 1.5),
+    TweenSequenceItem(tween: Tween(begin: -_peekDistance, end: 0.0).chain(CurveTween(curve: Curves.easeInOutCubic)), weight: 2),
   ]).animate(_peek);
 
   @override
@@ -250,18 +283,18 @@ class _SwipeRowState extends State<_SwipeRow> with SingleTickerProviderStateMixi
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final delete = _side(c.danger, Icons.delete_outline, 'Eliminar', Alignment.centerLeft);
-    final edit = _side(c.primary, Icons.edit_outlined, 'Editar', Alignment.centerRight);
+    final delete = _side(c.danger, Icons.delete_outline, 'Eliminar', Alignment.centerRight);
+    final edit = _side(c.primary, Icons.edit_outlined, 'Editar', Alignment.centerLeft);
     final row = Dismissible(
       key: ValueKey(('deslizar', widget.key)),
-      // Hacia la derecha (deja ver el lado izquierdo): eliminar.
-      background: delete,
-      // Hacia la izquierda: editar.
-      secondaryBackground: edit,
-      dismissThresholds: const {DismissDirection.startToEnd: 0.4, DismissDirection.endToStart: 0.3},
+      // Hacia la derecha (deja ver el lado izquierdo): editar.
+      background: edit,
+      // Hacia la izquierda: eliminar, con un recorrido más largo.
+      secondaryBackground: delete,
+      dismissThresholds: const {DismissDirection.startToEnd: 0.3, DismissDirection.endToStart: 0.4},
       confirmDismiss: (direction) async {
         HapticFeedback.mediumImpact();
-        if (direction == DismissDirection.endToStart) {
+        if (direction == DismissDirection.startToEnd) {
           // Editar no saca la fila de la lista: vuelve a su lugar y se abre el editor.
           widget.onEdit();
           return false;
@@ -283,7 +316,7 @@ class _SwipeRowState extends State<_SwipeRow> with SingleTickerProviderStateMixi
         builder: (context, child) {
           final dx = _offset.value;
           return Stack(children: [
-            Positioned.fill(child: Opacity(opacity: dx == 0 ? 0 : 1, child: dx < 0 ? edit : delete)),
+            Positioned.fill(child: Opacity(opacity: dx == 0 ? 0 : 1, child: dx < 0 ? delete : edit)),
             Transform.translate(offset: Offset(dx, 0), child: child),
           ]);
         },

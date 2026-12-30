@@ -39,10 +39,14 @@ WorkoutTotals workoutTotals(NewWorkout w) {
   );
 }
 
-/// 1RM estimado con la fórmula de Epley: kg × (1 + reps / 30). Con 1 repetición
-/// es el mismo peso. Sobre 12 repeticiones la estimación pierde precisión.
+/// Repeticiones hasta las que se estima el 1RM. Con más, la fórmula lo infla:
+/// 70 kg × 25 parecería más fuerza que 100 kg × 5.
+const maxRepsFor1RM = 10;
+
+/// 1RM estimado con la fórmula de Epley: kg × (1 + reps / 30). Con 1 repetición es
+/// el mismo peso. 0 = no se puede estimar (sin peso o con más de [maxRepsFor1RM]).
 double estimate1RM(double kg, double reps) {
-  if (kg <= 0 || reps <= 0) return 0;
+  if (kg <= 0 || reps <= 0 || reps > maxRepsFor1RM) return 0;
   return reps == 1 ? kg : kg * (1 + reps / 30);
 }
 
@@ -72,6 +76,8 @@ class ExerciseSession {
   /// Repeticiones hechas con ese mayor peso (la mejor serie).
   final double repsAtMax;
   final double maxReps;
+
+  /// 0 si ninguna serie permite estimarlo (ver [estimate1RM]).
   final double best1RM;
   final double volume;
   final int sets;
@@ -102,21 +108,54 @@ ExerciseSession summarizeExercise(Workout w, WorkoutExercise e) {
   );
 }
 
-/// Historial de un ejercicio, de la sesión más antigua a la más reciente.
+/// El ejercicio dentro de una sesión, con todas sus series en orden aunque se haya
+/// anotado en dos partes (al inicio y al final, por ejemplo). null si no tiene series.
+WorkoutExercise? exerciseInWorkout(NewWorkout w, String exerciseId) {
+  final blocks = [for (final e in w.exercises) if (e.exerciseId == exerciseId && e.sets.isNotEmpty) e];
+  if (blocks.length < 2) return blocks.firstOrNull;
+  final last = blocks.last;
+  return WorkoutExercise(
+    exerciseId: exerciseId,
+    name: last.name,
+    sets: [for (final b in blocks) ...b.sets],
+    restSec: last.restSec,
+    unit: last.unit,
+    group: last.group,
+  );
+}
+
+/// Historial de un ejercicio, de la sesión más antigua a la más reciente: un punto por sesión.
 List<ExerciseSession> exerciseHistory(List<Workout> workouts, String exerciseId) => [
       for (final w in sortWorkouts(workouts))
-        for (final e in w.exercises)
-          if (e.exerciseId == exerciseId && e.sets.isNotEmpty) summarizeExercise(w, e),
+        if (exerciseInWorkout(w, exerciseId) case final e?) summarizeExercise(w, e),
     ];
 
-/// Las series de la sesión más reciente (antes de `before`, si se indica) que incluyó el ejercicio.
+/// Sesión anterior con la que tiene sentido comparar el volumen: la misma rutina o,
+/// si fue libre, la última que comparta la mayoría de los ejercicios (el nombre no
+/// basta: dos «Entrenamiento libre» pueden no tener nada en común).
+Workout? comparableWorkout(Workout w, List<Workout> workouts) {
+  final own = {for (final e in w.exercises) e.exerciseId};
+  bool similar(Workout x) {
+    if (w.routineId != null) return x.routineId == w.routineId;
+    final other = {for (final e in x.exercises) e.exerciseId};
+    return own.intersection(other).length * 2 > math.max(own.length, other.length);
+  }
+
+  Workout? best;
+  for (final x in workouts) {
+    if (x.id != w.id && x.startedAt < w.startedAt && (best == null || x.startedAt > best.startedAt) && similar(x)) best = x;
+  }
+  return best;
+}
+
+/// Las series de la sesión más reciente (antes de `before`, si se indica) que incluyó
+/// el ejercicio, juntas aunque se hayan anotado en dos partes.
 List<StrengthSet>? lastSetsFor(List<Workout> workouts, String exerciseId, {int? before}) {
   int? bestAt;
   List<StrengthSet>? best;
   for (final w in workouts) {
-    if (before != null && w.startedAt >= before) continue;
-    final e = w.exercises.where((x) => x.exerciseId == exerciseId && x.sets.isNotEmpty).firstOrNull;
-    if (e != null && (bestAt == null || w.startedAt > bestAt)) {
+    if (before != null && w.startedAt >= before || bestAt != null && w.startedAt <= bestAt) continue;
+    if (exerciseInWorkout(w, exerciseId) case final e?) {
       bestAt = w.startedAt;
       best = e.sets;
     }
@@ -184,7 +223,9 @@ class ExerciseFrequency {
 List<ExerciseFrequency> exerciseFrequency(List<Workout> workouts) {
   final map = <String, ExerciseFrequency>{};
   for (final w in workouts) {
-    for (final e in w.exercises) {
+    // Una vez por sesión, aunque el ejercicio esté en dos partes.
+    final once = {for (final e in w.exercises) e.exerciseId: e};
+    for (final e in once.values) {
       final cur = map[e.exerciseId] ??= ExerciseFrequency(exerciseId: e.exerciseId, name: e.name);
       cur.sessions++;
       if (w.startedAt >= cur.lastAt) {

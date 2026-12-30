@@ -37,7 +37,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
 
   Future<void> _start() async {
     if (ref.read(recordingProvider) != null) {
-      context.go('/cardio/grabar');
+      context.push('/cardio/grabar');
       return;
     }
     setState(() => _starting = true);
@@ -47,7 +47,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
     if (!mounted) return;
     setState(() => _starting = false);
     if (status.usable) {
-      context.go('/cardio/grabar');
+      context.push('/cardio/grabar');
     } else {
       showToast(context, 'Sin permiso de ubicación no se puede grabar la ruta. Actívalo en Ajustes de iOS.', error: true);
     }
@@ -57,8 +57,11 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final status = ref.watch(locationStatusProvider).value;
-    final fix = ref.watch(gpsWarmupProvider).value;
     final recording = ref.watch(recordingProvider);
+    // El GPS solo busca señal con la pestaña a la vista y sin una grabación en curso
+    // (que ya lo usa).
+    final warmup = recording == null && TickerMode.valuesOf(context).enabled;
+    final fix = warmup ? ref.watch(gpsWarmupProvider).value : recording?.fix;
     final recent = ref.watch(cardioActivitiesProvider).value ?? const [];
 
     final (gpsText, gpsColor) = switch (status) {
@@ -76,7 +79,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
           AppCard(
             borderColor: c.primary.withValues(alpha: 0.5),
             padding: const EdgeInsets.all(12),
-            onTap: () => context.go(recording.tracking ? '/cardio/grabar' : '/cardio/guardar'),
+            onTap: () => context.push(recording.tracking ? '/cardio/grabar' : '/cardio/guardar'),
             child: Row(
               children: [
                 GradientIcon(disciplineIcon(recording.recording.discipline)),

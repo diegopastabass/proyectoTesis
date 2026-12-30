@@ -67,6 +67,21 @@ class ActivityDetailPage extends ConsumerWidget {
     if (ok && context.mounted) context.go('/cardio/historial');
   }
 
+  /// Cambia la disciplina al instante, con "Deshacer": es fácil tocarla sin querer.
+  Future<void> _changeDiscipline(BuildContext context, CardioActivity a, Discipline d) async {
+    if (d == a.discipline) return;
+    // El aviso puede durar más que esta pantalla: no depende de ella.
+    final container = ProviderScope.containerOf(context, listen: false);
+    Future<void> change(Discipline to) async {
+      final now = container.read(cardioActivitiesProvider).value?.where((x) => x.id == a.id).firstOrNull;
+      if (now != null) await container.read(cardioActivitiesProvider.notifier).edit(now.copyWith(discipline: to));
+    }
+
+    if (await runGuarded(context, () => change(d)) && context.mounted) {
+      showUndo(context, 'Ahora es ${d.label.toLowerCase()}', () => change(a.discipline).ignore(), icon: Icons.swap_horiz);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
@@ -107,7 +122,7 @@ class ActivityDetailPage extends ConsumerWidget {
             Center(
               child: DisciplinePicker(
                 value: a.discipline,
-                onChanged: (d) => runGuarded(context, () => ref.read(cardioActivitiesProvider.notifier).edit(a.copyWith(discipline: d))),
+                onChanged: (d) => _changeDiscipline(context, a, d),
               ),
             ),
             if (a.description.isNotEmpty) Text(a.description, style: TextStyle(fontSize: 14, color: c.fg, height: 1.4)),

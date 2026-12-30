@@ -33,7 +33,7 @@ Portion? _defaultPortion(Food food) {
   return food.portions.firstOrNull;
 }
 
-String _fmt(double n) => n == n.truncateToDouble() ? plain(n) : plain(round1(n));
+String _fmt(double n) => n == n.truncateToDouble() ? plainEs(n) : plainEs(round1(n));
 
 /// Convierte la cantidad escrita a gramos usando las porciones del alimento.
 Amount foodAmount(ParsedItem item, Food food) {
@@ -62,15 +62,15 @@ Amount foodAmount(ParsedItem item, Food food) {
       if (item.size != null && !samePortionName(portion.name, item.size!.label)) assumed = true;
     } else if (unit != null && genericMl[unit] != null) {
       grams = q * genericMl[unit]! * density;
-      label = '${_fmt(q)} × ${unit.label} (${plain(genericMl[unit]!)} ml)';
+      label = '${_fmt(q)} × ${unit.label} (${plainEs(genericMl[unit]!)} ml)';
       assumed = true;
     } else if (unit != null && genericG[unit] != null) {
       grams = q * genericG[unit]!;
-      label = '${_fmt(q)} × ${unit.label} (${plain(genericG[unit]!)} g)';
+      label = '${_fmt(q)} × ${unit.label} (${plainEs(genericG[unit]!)} g)';
       assumed = true;
     } else {
       grams = _fallbackGrams;
-      label = '${plain(_fallbackGrams)} g (supuesto)';
+      label = '${plainEs(_fallbackGrams)} g (supuesto)';
       assumed = true;
     }
   }

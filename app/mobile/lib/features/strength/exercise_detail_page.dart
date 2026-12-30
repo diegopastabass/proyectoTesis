@@ -21,7 +21,7 @@ import 'unit_history_widgets.dart';
 import '../../data/ai/ai_service.dart';
 
 enum _Metric {
-  e1rm('1RM est.', 'Fuerza máxima estimada de tu mejor serie (fórmula de Epley)'),
+  e1rm('1RM est.', 'Fuerza máxima estimada con tus series de hasta 10 repeticiones (fórmula de Epley)'),
   maxKg('Peso máx.', 'Mayor peso de la sesión'),
   volume('Volumen', 'Peso × repeticiones de las series efectivas'),
   reps('Reps máx.', 'Más repeticiones en una serie');
@@ -78,7 +78,13 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
     final c = context.colors;
     final history = exerciseHistory(widget.workouts, widget.id);
     final weighted = history.any((h) => h.maxKg > 0);
-    final metric = _metric ?? (weighted ? _Metric.e1rm : _Metric.reps);
+    // Solo con series largas no hay 1RM que estimar.
+    final hasE1rm = history.any((h) => h.best1RM > 0);
+    final metric = _metric ?? (hasE1rm ? _Metric.e1rm : (weighted ? _Metric.maxKg : _Metric.reps));
+    final points = [
+      for (final h in history)
+        if (metric != _Metric.e1rm || h.best1RM > 0) h,
+    ];
     final exercise = widget.exercise;
     // La unidad en que se anotó la última vez (la de la máquina) o la preferida.
     final unit = unitForExercise(widget.id, widget.workouts, fallback: ref.watch(weightUnitProvider));
@@ -132,8 +138,8 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
         TileGrid(children: [
           if (weighted && bestKg != null)
             StatTile(icon: Icons.emoji_events_outlined, label: 'Mejor serie', value: formatSet(kg: bestKg.maxKg, reps: bestKg.repsAtMax, unit: unit)),
-          if (weighted) StatTile(icon: Icons.scale_outlined, label: '1RM estimado', value: formatWeight(round1(best1RM), unit)),
-          StatTile(icon: Icons.repeat, label: 'Más repeticiones', value: plain(bestReps)),
+          if (hasE1rm) StatTile(icon: Icons.scale_outlined, label: '1RM estimado', value: formatWeight(round1(best1RM), unit)),
+          StatTile(icon: Icons.repeat, label: 'Más repeticiones', value: plainEs(bestReps)),
           if (weighted) StatTile(icon: Icons.scale_outlined, label: 'Mayor volumen', value: formatVolume(bestVolume, unit)),
         ]),
         AppCard(
@@ -143,7 +149,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
             const SizedBox(height: 8),
             ChoicePills<_Metric>(
               scrollable: true,
-              options: _Metric.values.where((m) => weighted || m == _Metric.reps).toList(),
+              options: _Metric.values.where((m) => m == _Metric.reps || (m == _Metric.e1rm ? hasE1rm : weighted)).toList(),
               selected: metric,
               onSelected: (m) => setState(() => _metric = m),
               label: (m) => m.label,
@@ -151,7 +157,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
             const SizedBox(height: 8),
             TrendChart<ExerciseSession>(
               key: ValueKey(metric),
-              points: [for (final h in history) TrendPoint(date: h.date, value: metric.value(h, unit), data: h)],
+              points: [for (final h in points) TrendPoint(date: h.date, value: metric.value(h, unit), data: h)],
               unit: metric.unitLabel(unit),
               label: '${metric.label} de ${widget.name}',
               format: metric == _Metric.volume ? (n) => formatNumber(jsRound(n), maxFractionDigits: 0) : formatKg,
@@ -165,7 +171,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
               detail: (s) => 'Mejor serie ${formatSet(kg: s.maxKg, reps: s.repsAtMax, unit: unit)} · ${s.sets} series',
               onSelect: (s) => context.push('/fuerza/historial/${s.workoutId}'),
             ),
-            if (history.length == 1)
+            if (points.length == 1)
               Text('Con una segunda sesión verás la curva.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: c.faint)),
             Text('${metric.hint}.', style: TextStyle(fontSize: 11, color: c.faint)),
           ]),

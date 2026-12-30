@@ -10,7 +10,10 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/failures.dart';
 import '../app/theme.dart';
+
+export '../app/failures.dart' show errorMessage;
 
 /// Se achica al presionar (en el mismo instante del toque, no al soltar) y vuelve
 /// con un resorte. La animación parte siempre del valor actual: se puede volver a
@@ -139,6 +142,10 @@ class AppCard extends StatelessWidget {
   }
 }
 
+/// El texto del iPhone está bastante más grande que lo normal (Ajustes › Accesibilidad):
+/// lo que va lado a lado se apila para que no se corte.
+bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) >= 15;
+
 /// Encabezado dentro de una tarjeta ("Historial", "Tus avances"…).
 class CardHeader extends StatelessWidget {
   const CardHeader(this.text, {super.key, this.trailing, this.icon});
@@ -150,13 +157,14 @@ class CardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final title = Row(children: [
+      if (icon != null) ...[Icon(icon, size: 17, color: c.primary), const SizedBox(width: 8)],
+      Expanded(child: Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: c.fgStrong))),
+      if (!largeText(context)) ?trailing,
+    ]);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
-      child: Row(children: [
-        if (icon != null) ...[Icon(icon, size: 17, color: c.primary), const SizedBox(width: 8)],
-        Expanded(child: Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: c.fgStrong))),
-        ?trailing,
-      ]),
+      child: trailing == null || !largeText(context) ? title : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: 4), trailing!]),
     );
   }
 }
@@ -244,30 +252,33 @@ class LoadingView extends StatelessWidget {
       );
 }
 
-class ErrorView extends StatelessWidget {
+/// Datos que no se pudieron cargar, con un botón para pedirlos de nuevo. Lo escrito en
+/// la pantalla no se toca.
+class ErrorView extends ConsumerWidget {
   const ErrorView(this.error, {super.key});
 
   final Object error;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
       decoration: ShapeDecoration(color: c.danger.withValues(alpha: 0.12), shape: smoothShape(16)),
-      child: Row(children: [
-        Icon(Icons.error_outline, size: 18, color: c.danger),
-        const SizedBox(width: 10),
-        Expanded(child: Text(errorMessage(error), style: TextStyle(fontSize: 13, color: c.danger))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.error_outline, size: 18, color: c.danger),
+          const SizedBox(width: 10),
+          Expanded(child: Text(errorMessage(error), style: TextStyle(fontSize: 13, height: 1.35, color: c.danger))),
+        ]),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(onPressed: () => failedProviders.retry(ref), icon: const Icon(Icons.refresh, size: 18), label: const Text('Reintentar')),
+        ),
       ]),
     );
   }
-}
-
-String errorMessage(Object e) {
-  final text = e.toString();
-  return text.startsWith('Exception: ') ? text.substring(11) : text;
 }
 
 /// Muestra datos asíncronos con estados de carga y error uniformes, con fundido entre ellos.
@@ -296,37 +307,88 @@ double? captureScrollOffset;
 /// Deja espacio para las barras translúcidas (el contenido pasa por debajo) y los
 /// bloques aparecen escalonados la primera vez.
 class PageBody extends StatelessWidget {
-  const PageBody({super.key, required this.children, this.gap = 16, this.bottomPadding = 24});
+  const PageBody({super.key, required this.children, this.gap = 16, this.bottomPadding = 24, this.rowCount = 0, this.rowBuilder});
 
   final List<Widget> children;
   final double gap;
   final double bottomPadding;
 
+  /// Filas que siguen a `children` y se arman solo al acercarse a ellas: para historiales
+  /// y catálogos, que pueden tener cientos. Cada una trae su propia separación.
+  final int rowCount;
+  final IndexedWidgetBuilder? rowBuilder;
+
   @override
   Widget build(BuildContext context) {
     // Bordes seguros y barras flotantes (Scaffold los entrega como padding).
     final inset = MediaQuery.paddingOf(context);
-    return ListView(
+    final top = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) SizedBox(height: gap),
+          Entrance(index: i, child: children[i]),
+        ],
+      ],
+    );
+    return ListView.builder(
       controller: captureScrollOffset == null ? null : ScrollController(initialScrollOffset: captureScrollOffset!),
       padding: EdgeInsets.fromLTRB(16 + inset.left, 12 + inset.top, 16 + inset.right, bottomPadding + inset.bottom),
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0) SizedBox(height: gap),
-                  Entrance(index: i, child: children[i]),
-                ],
-              ],
-            ),
-          ),
+      itemCount: 1 + rowCount,
+      itemBuilder: (context, i) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          // El inicio se conserva al alejarse: puede tener un buscador en uso.
+          child: i > 0 ? rowBuilder!(context, i - 1) : (rowCount == 0 ? top : _KeepAlive(child: top)),
         ),
-      ],
+      ),
+    );
+  }
+}
+
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+/// Fila de una tarjeta larga que se arma por partes (ver [PageBody.rowBuilder]): se ve
+/// como [CardList], con las esquinas redondeadas en la primera y en la última.
+class CardRow extends StatelessWidget {
+  const CardRow({super.key, required this.child, required this.first, required this.last, this.onTap});
+
+  final Widget child;
+  final bool first;
+  final bool last;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    Radius corner(bool round) => round ? const Radius.circular(20) : Radius.zero;
+    return Material(
+      color: context.colors.card,
+      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.vertical(top: corner(first), bottom: corner(last))),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (!first) const Divider(indent: 14),
+        onTap == null ? child : InkWell(onTap: onTap, child: child),
+      ]),
     );
   }
 }
@@ -343,7 +405,8 @@ class PageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Row(children: [
+    final stacked = actions.isNotEmpty && largeText(context);
+    final row = Row(children: [
       if (onBack != null)
         IconButton(
           onPressed: onBack,
@@ -357,7 +420,12 @@ class PageHeader extends StatelessWidget {
           if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 13, color: c.muted)),
         ]),
       ),
-      ...actions,
+      if (!stacked) ...actions,
+    ]);
+    if (!stacked) return row;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      row,
+      Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, runSpacing: 4, children: actions),
     ]);
   }
 }
@@ -516,7 +584,8 @@ class AppSegmented<T extends Object> extends StatelessWidget {
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: e.key == value ? c.fgStrong : c.muted),
             child: IconTheme.merge(
               data: IconThemeData(size: 18, color: e.key == value ? c.primary : c.muted),
-              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6), child: e.value),
+              // Con el texto grande, cada opción se achica hasta caber en su parte.
+              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6), child: FittedBox(fit: BoxFit.scaleDown, child: e.value)),
             ),
           ),
       },

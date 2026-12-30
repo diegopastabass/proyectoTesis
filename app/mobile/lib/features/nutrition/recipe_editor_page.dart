@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/numbers.dart';
@@ -55,15 +58,26 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
 
   late final _name = TextEditingController(text: widget.recipe?.name ?? (_filled ? 'Avena con plátano y leche' : ''));
   late final _aliases = TextEditingController(text: widget.recipe?.aliases.join(', ') ?? '');
-  late final _servings = TextEditingController(text: plain(widget.recipe?.servings ?? 1));
+  late final _servings = TextEditingController(text: plainEs(widget.recipe?.servings ?? 1));
   late final List<_Row> _rows = [
-    for (final i in widget.recipe?.ingredients ?? const <RecipeIngredient>[]) _Row(i.foodId, plain(i.grams)),
+    for (final i in widget.recipe?.ingredients ?? const <RecipeIngredient>[]) _Row(i.foodId, plainEs(i.grams)),
     if (_filled) ...[_Row('avena-hojuelas', '60'), _Row('leche-semidescremada', '250'), _Row('platano', '100')],
   ];
 
   /// Alimentos creados aquí que aún no llegan al catálogo.
   final Map<String, Food> _created = {};
   bool _saving = false;
+
+  /// Todo lo que se puede cambiar, como texto: si es igual a lo inicial, no hay nada que perder.
+  String _snapshot() => jsonEncode([_name.text.trim(), _aliases.text.trim(), _servings.text.trim(), for (final r in _rows) [r.foodId, r.grams.text.trim()]]);
+
+  late final String _initial = _snapshot();
+
+  @override
+  void initState() {
+    super.initState();
+    _initial; // se toma al abrir, antes de cualquier cambio
+  }
 
   @override
   void dispose() {
@@ -127,7 +141,9 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(section: '/recetas', dirty: !_saving && _snapshot() != _initial, child: _body(context));
+
+  Widget _body(BuildContext context) {
     final c = context.colors;
     final foods = {...widget.data.ctx.foods, ..._created};
     final ingredients = [for (final r in _rows) RecipeIngredient(foodId: r.foodId, grams: numOr(r.grams.text, 0).clamp(0, double.infinity).toDouble())];
@@ -145,7 +161,7 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
     return PageBody(gap: 12, children: [
       PageHeader(
         title: widget.recipe != null ? 'Editar receta' : 'Nueva receta',
-        onBack: () => context.go('/recetas'),
+        onBack: () => Navigator.of(context).maybePop(),
         actions: [
           if (widget.recipe != null)
             IconButton(tooltip: 'Eliminar receta', onPressed: _delete, icon: Icon(Icons.delete_outline, color: c.danger)),
@@ -168,7 +184,7 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
             NumberField(controller: _servings, label: 'Porciones', width: 96, onChanged: (_) => setState(() {})),
           ]),
           const SizedBox(height: 8),
-          TextField(controller: _aliases, decoration: const InputDecoration(labelText: 'Alias, separados por coma', hintText: 'pollo al limon')),
+          TextField(controller: _aliases, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Alias, separados por coma', hintText: 'pollo al limon')),
         ]),
       ),
       AppCard(
@@ -188,7 +204,8 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(foods[row.foodId]?.name ?? 'Alimento eliminado',
                         overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: foods[row.foodId] != null ? c.fg : c.danger)),
-                    if (foods[row.foodId] case final food?) MacroInline(macrosForGrams(food.per100g, numOr(row.grams.text, 0)), fontSize: 11),
+                    if (foods[row.foodId] case final food?)
+                      MacroInline(macrosForGrams(food.per100g, numOr(row.grams.text, 0)), fontSize: 11, fiberMissing: food.fiberMissing),
                   ]),
                 ),
                 NumberField(controller: row.grams, width: 70, dense: true, textAlign: TextAlign.right, onChanged: (_) => setState(() {})),
@@ -212,7 +229,7 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
               padding: const EdgeInsets.all(12),
               child: Column(children: [
                 Row(children: [
-                  Expanded(child: Text('Total · ${plain(totals.totalGrams)} g', style: TextStyle(fontSize: 12, color: c.muted))),
+                  Expanded(child: Text('Total · ${plainEs(totals.totalGrams)} g', style: TextStyle(fontSize: 12, color: c.muted))),
                   MacroInline(totals.totals, fontSize: 11),
                 ]),
                 const SizedBox(height: 4),

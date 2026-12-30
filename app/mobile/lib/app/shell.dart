@@ -9,6 +9,7 @@ import '../features/cardio/recording_pill.dart';
 import '../features/strength/active_workout_pill.dart';
 import '../ui/widgets.dart';
 import 'modules.dart';
+import 'navigation.dart';
 import 'providers.dart';
 import 'theme.dart';
 
@@ -17,16 +18,41 @@ const tabBarHeight = 52.0;
 
 /// Marco de la app: selector de módulos arriba y pestañas del módulo abajo. Ambas
 /// barras son translúcidas y el contenido pasa por debajo, desenfocado.
-class AppShell extends ConsumerWidget {
-  const AppShell({super.key, required this.location, required this.child});
+class AppShell extends ConsumerStatefulWidget {
+  const AppShell({super.key, required this.location, required this.shell});
 
   final String location;
-  final Widget child;
+
+  /// Las pestañas, cada una con su propia pila de pantallas.
+  final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  /// Última pestaña vista de cada módulo: al volver al módulo se retoma ahí.
+  final _last = <ModuleId, int>{};
+
+  /// Abre una pestaña como quedó. La que ya está abierta vuelve a su inicio, y si eso
+  /// cierra un editor con cambios, pregunta antes.
+  Future<void> _open(int index) async {
+    final again = index == widget.shell.currentIndex;
+    if (again && ref.read(openEditorsProvider).dirtyIn(allSections[index].path) && !await confirmLeave(context)) return;
+    if (mounted) widget.shell.goBranch(index, initialLocation: again);
+  }
+
+  void _openModule(AppModule m, {required bool current}) => _open(current ? _first(m) : _last[m.id] ?? _first(m));
+
+  int _first(AppModule m) => allSections.indexOf(m.sections.first);
+
+  @override
+  Widget build(BuildContext context) {
+    final location = widget.location;
     final c = context.colors;
     final module = moduleForPath(location);
+    final open = allSections[widget.shell.currentIndex];
+    _last[modules.firstWhere((m) => m.sections.contains(open)).id] = widget.shell.currentIndex;
     final sections = module.sections;
     final selected = sections.indexWhere((s) => s.matches(location));
     final user = ref.watch(sessionUserProvider);
@@ -53,7 +79,13 @@ class AppShell extends ConsumerWidget {
           const SizedBox(width: 8),
           // En pantallas angostas (iPhone SE) el selector se achica en vez de desbordarse.
           Expanded(
-            child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, child: _ModuleSwitcher(current: module))),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _ModuleSwitcher(current: module, onSelect: (m) => _openModule(m, current: m.id == module.id)),
+              ),
+            ),
           ),
         ]),
         actions: [
@@ -76,7 +108,7 @@ class AppShell extends ConsumerWidget {
         ],
       ),
       body: Stack(children: [
-        Positioned.fill(child: child),
+        Positioned.fill(child: widget.shell),
         Positioned(
           left: 0,
           right: 0,
@@ -90,7 +122,7 @@ class AppShell extends ConsumerWidget {
       ]),
       bottomNavigationBar: sections.isEmpty
           ? null
-          : _TabBar(sections: sections, selected: selected < 0 ? 0 : selected, onSelect: (i) => context.go(sections[i].path)),
+          : _TabBar(sections: sections, selected: selected < 0 ? 0 : selected, onSelect: (i) => _open(allSections.indexOf(sections[i]))),
     );
   }
 }
@@ -308,9 +340,10 @@ class _BackendBadge extends StatelessWidget {
 }
 
 class _ModuleSwitcher extends ConsumerWidget {
-  const _ModuleSwitcher({required this.current});
+  const _ModuleSwitcher({required this.current, required this.onSelect});
 
   final AppModule current;
+  final ValueChanged<AppModule> onSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -328,7 +361,7 @@ class _ModuleSwitcher extends ConsumerWidget {
             child: GestureDetector(
               onTap: () {
                 if (m.id != current.id) HapticFeedback.selectionClick();
-                context.go(m.path);
+                onSelect(m);
               },
               child: Pressable(
                 scale: 0.92,

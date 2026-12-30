@@ -42,7 +42,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
   Future<void> _finish() async {
     HapticFeedback.mediumImpact();
     await ref.read(recordingProvider.notifier).stop();
-    if (mounted) context.go('/cardio/guardar');
+    if (mounted) context.pushReplacement('/cardio/guardar');
   }
 
   @override
@@ -94,7 +94,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
               padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
               child: Row(
                 children: [
-                  IconButton(tooltip: 'Minimizar (sigue grabando)', onPressed: () => context.go('/cardio'), icon: const Icon(Icons.keyboard_arrow_down)),
+                  IconButton(tooltip: 'Minimizar (sigue grabando)', onPressed: () => context.canPop() ? context.pop() : context.go('/cardio'), icon: const Icon(Icons.keyboard_arrow_down)),
                   Expanded(
                     child: Center(
                       child: DisciplinePicker(value: r.discipline, onChanged: ctrl.setDiscipline, compact: true),

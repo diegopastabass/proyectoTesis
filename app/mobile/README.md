@@ -119,7 +119,13 @@ flutter test
 ```
 
 - `test/core/`: port de las pruebas de la web (`src/core/__tests__`). La lógica de Dart da los mismos resultados que la de TypeScript.
-- `test/app_smoke_test.dart`: arranca la app con el backend en memoria a tamaño de iPhone, recorre todas las pantallas y hace los flujos de registrar una lista y terminar un entrenamiento. Falla ante cualquier excepción o desborde de diseño.
+- `test/app_smoke_test.dart`: arranca la app con el backend en memoria a tamaño de iPhone y recorre todas las pantallas. Falla ante cualquier excepción o desborde de diseño, y ante textos escritos para quien desarrolla.
+- `test/app_nutrition_test.dart`, `test/app_strength_test.dart` y `test/app_cardio_test.dart`: los flujos de cada sección, como registrar una lista, terminar un entrenamiento o grabar una ruta. Comparten los ayudantes de `test/support/app_harness.dart`.
+- `test/text_scale_test.dart`: las pantallas reales con el texto al 135 % y al 200 % (Ajustes de iOS › Texto más grande).
+- `test/theme_test.dart`: el contraste de los textos en claro y en oscuro.
+- `test/failures_test.dart`: los mensajes de error y los reintentos.
+
+Los archivos corren en paralelo con `flutter test --concurrency=6`. No conviene abrir dos `flutter test` a la vez: comparten `build/unit_test_assets`.
 
 Sin Xcode también se puede revisar la interfaz en el navegador (no es el objetivo de la app, pero sirve para mirar pantallas):
 

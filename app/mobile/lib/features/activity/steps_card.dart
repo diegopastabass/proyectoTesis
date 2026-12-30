@@ -127,7 +127,7 @@ class _StepsWeek extends StatelessWidget {
         const SizedBox(height: 8),
         // HealthKit no avisa si se negó el permiso: solo devuelve 0.
         Text(
-          '¿Ves 0 pasos? Revisa en la app Salud › tu perfil › Apps › Asistente que esté permitido leer "Pasos".',
+          '¿Ves 0 pasos? Revisa en la app Salud › tu perfil › Apps › NutriApp que esté permitido leer "Pasos".',
           style: TextStyle(fontSize: 11, color: c.warning, height: 1.4),
         ),
       ],

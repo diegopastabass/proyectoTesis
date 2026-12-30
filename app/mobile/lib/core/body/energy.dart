@@ -32,6 +32,27 @@ enum ActivityLevel {
   final double factor;
 }
 
+/// Rango de valores que se acepta en un formulario.
+class Limits {
+  const Limits(this.min, this.max);
+
+  final int min;
+  final int max;
+
+  bool has(num v) => v >= min && v <= max;
+
+  /// "120 y 230", para decir "entre 120 y 230 cm".
+  @override
+  String toString() => '$min y $max';
+}
+
+/// Límites de los datos corporales, los mismos en el cuestionario y en el perfil.
+abstract final class BodyLimits {
+  static const age = Limits(14, 100);
+  static const heightCm = Limits(120, 230);
+  static const weightKg = Limits(30, 300);
+}
+
 /// Datos corporales para estimar el gasto (campo `body` del perfil).
 class BodyProfile {
   const BodyProfile({this.heightCm, this.birthDate, this.sex, this.activity = ActivityLevel.moderate});

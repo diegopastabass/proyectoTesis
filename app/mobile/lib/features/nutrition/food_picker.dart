@@ -88,8 +88,8 @@ class _FoodPickerState extends State<_FoodPicker> {
                 leading: cand.kind == EntryKind.recipe ? Icon(Icons.menu_book_outlined, color: c.primary) : null,
                 title: Text(cand.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: food != null
-                    ? MacroInline(food.per100g, fontSize: 11)
-                    : (recipe != null ? MacroInline(recipe.perServing, fontSize: 11) : null),
+                    ? MacroInline(food.per100g, fontSize: 11, fiberMissing: food.fiberMissing)
+                    : (recipe != null ? MacroInline(recipe.perServing, fontSize: 11, fiberMissing: widget.ctx.lacksFiber(cand.kind, cand.id)) : null),
                 trailing: Text('${food != null ? '/100 g' : 'porción'} · ${(cand.confidence * 100).round()}%',
                     style: TextStyle(fontSize: 10, color: c.faint)),
               );

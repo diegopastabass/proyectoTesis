@@ -99,6 +99,9 @@ const modules = [
   ),
 ];
 
+/// Todas las pestañas, en el orden de sus ramas (ver router.dart).
+final allSections = [for (final m in modules) ...m.sections];
+
 AppModule moduleById(ModuleId id) => modules.firstWhere((m) => m.id == id);
 
 /// Las rutas de nutrición viven en la raíz; los demás módulos, bajo su propio prefijo.

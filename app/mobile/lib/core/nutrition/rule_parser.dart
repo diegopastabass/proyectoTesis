@@ -45,6 +45,20 @@ const _bareNumberGramsThreshold = 20;
 List<String> splitItems(String text) =>
     text.split(_splitter).map((s) => s.replaceFirst(_bullet, '').trim()).where((s) => s.isNotEmpty).toList();
 
+/// El texto sin el primer ítem igual a `raw` (con su separador), para que algo
+/// quitado de la lista no vuelva al analizar otra vez.
+String withoutItem(String text, String raw) {
+  final cuts = _splitter.allMatches(text).toList();
+  for (var i = 0; i <= cuts.length; i++) {
+    final start = i == 0 ? 0 : cuts[i - 1].end;
+    final end = i == cuts.length ? text.length : cuts[i].start;
+    if (text.substring(start, end).replaceFirst(_bullet, '').trim() != raw) continue;
+    // El último ítem se lleva el separador de antes; los demás, el de después.
+    return i < cuts.length ? text.replaceRange(start, cuts[i].end, '') : text.substring(0, i == 0 ? 0 : cuts[i - 1].start);
+  }
+  return text;
+}
+
 double? _fractionValue(String token) {
   final f = _fraction.firstMatch(token);
   if (f == null || int.parse(f[2]!) == 0) return null;

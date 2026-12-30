@@ -256,6 +256,85 @@ void main() {
     });
   });
 
+  group('analizar otra vez', () {
+    test('conserva los gramos y el alimento que corrigió el usuario', () {
+      final ctx = context();
+      final first = resolveText('arroz 100g\nhuevos x3', ctx);
+      final edited = [withGrams(first[0], 250, ctx), first[1]];
+      final again = reanalyze('arroz 100g\nhuevos x3\natún 150g', edited, ctx);
+      expect(again.map((i) => (i.match?.id, i.grams)), [('arroz-blanco-cocido', 250), ('huevo-entero', 150), ('atun-lata-agua', 150)]);
+      expect(again[0].macros.kcal, 325);
+    });
+
+    test('si la línea cambió, manda el texto nuevo', () {
+      final ctx = context();
+      final edited = [withGrams(resolveText('arroz 100g', ctx).single, 250, ctx)];
+      expect(reanalyze('arroz 80g', edited, ctx).single.grams, 80);
+    });
+
+    test('no quita lo agregado con un toque o escaneado', () {
+      final ctx = context();
+      final quick = resolveItem(parseLine('palta 50 g')!, ctx, 'quick-1');
+      final scanned = resolveItem(parseLine('leche 200 ml')!, ctx, 'scan-1');
+      final again = reanalyze('arroz 100g', [...resolveText('arroz 100g', ctx), quick, scanned], ctx);
+      expect(again.map((i) => i.key.split('-').first), ['linea', 'quick', 'scan']);
+      expect(reanalyze('', again, ctx).map((i) => i.key), ['quick-1', 'scan-1'], reason: 'sin texto solo se van sus líneas');
+    });
+
+    test('dos líneas iguales guardan cada una su corrección', () {
+      final ctx = context();
+      final first = resolveText('pan 50g\npan 50g', ctx);
+      final again = reanalyze('pan 50g\npan 50g', [first[0], withGrams(first[1], 90, ctx)], ctx);
+      expect(again.map((i) => i.grams), [50, 90]);
+    });
+
+    test('quitar un ítem borra solo su línea del texto', () {
+      expect(withoutItem('Arroz 100g\nHuevos x3\nAtún 150g', 'Huevos x3'), 'Arroz 100g\nAtún 150g');
+      expect(withoutItem('Arroz 100g; Huevos x3, Atún 150g', 'Huevos x3'), 'Arroz 100g; Atún 150g');
+      expect(withoutItem('Arroz 100g', 'Arroz 100g').trim(), isEmpty);
+      expect(withoutItem('Arroz 100g', 'Palta'), 'Arroz 100g');
+    });
+  });
+
+  group('fibra sin dato', () {
+    const food = Food(id: 'avena-hojuelas', name: 'Avena', per100g: Macros(kcal: 379, protein: 13.2, carbs: 67.7, fat: 6.5), createdBy: 'otra', fiberMissing: true);
+
+    test('la toma del catálogo base aunque el alimento lo haya creado otra cuenta', () {
+      final fixed = withSeedFiber([food], foods).single;
+      expect((fixed.per100g.fiber, fixed.fiberMissing), (foodsById['avena-hojuelas']!.per100g.fiber, false));
+      final item = resolveText('avena 50g', ResolveContext.build([fixed], const [])).single;
+      expect(item.macros.fiber, closeTo(5.1, 0.05));
+    });
+
+    test('no toca lo que ya tiene fibra ni lo que no está en el catálogo base', () {
+      const own = Food(id: 'pan-casero', name: 'Pan casero', per100g: Macros(kcal: 260), createdBy: 'test', fiberMissing: true);
+      final edited = foodsById['avena-hojuelas']!.withFiber(3);
+      expect(withSeedFiber([own, edited], foods), [own, edited]);
+    });
+
+    test('una ficha o etiqueta sin fibra queda sin dato, no en 0', () {
+      final off = mapOffProduct('7802900123456', {'nutriments': {'energy-kcal_100g': 60, 'proteins_100g': 3, 'carbohydrates_100g': 5, 'fat_100g': 3}});
+      expect(off.fiberMissing, isTrue);
+      const input = FoodInput(name: 'Yogur', per100g: Macros(kcal: 60), fiberMissing: true);
+      expect((input.toMap()['per100g'] as Map).keys, isNot(contains('fiber')));
+      expect((const FoodInput(name: 'Yogur', per100g: Macros(kcal: 60)).toMap()['per100g'] as Map)['fiber'], 0);
+    });
+
+    test('una receta con un ingrediente sin dato tampoco lo sabe', () {
+      final recipe = makeRecipe();
+      final known = context([recipe]);
+      expect(known.lacksFiber(EntryKind.recipe, 'r1'), isFalse);
+      final rice = foodsById['arroz-blanco-cocido']!;
+      final unknown = ResolveContext.build([
+        for (final f in foods)
+          if (f.id != rice.id) f,
+        Food(id: rice.id, name: rice.name, per100g: rice.per100g, createdBy: 'test', fiberMissing: true),
+      ], [recipe]);
+      expect(unknown.lacksFiber(EntryKind.recipe, 'r1'), isTrue);
+      expect(unknown.lacksFiber(EntryKind.food, 'pechuga-pollo-cocida'), isFalse);
+    });
+  });
+
   group('códigos de barras', () {
     test('deja solo dígitos y completa UPC-A a 13', () {
       expect(normalizeBarcode(' 8410109 109832 '), '8410109109832');

@@ -79,12 +79,7 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
     final data = widget.data;
     final totals = workoutTotals(w);
     final insights = workoutInsights(w, data.workouts);
-    // Misma rutina (o mismo nombre si fue libre), la vez anterior.
-    final previous = (data.workouts
-            .where((x) => x.startedAt < w.startedAt && (w.routineId != null ? x.routineId == w.routineId : x.name == w.name))
-            .toList()
-          ..sort((a, b) => b.startedAt.compareTo(a.startedAt)))
-        .firstOrNull;
+    final previous = comparableWorkout(w, data.workouts);
     final prevVolume = previous == null ? null : workoutVolume(previous);
     final delta = prevVolume != null && prevVolume > 0 ? jsRound((totals.volume / prevVolume - 1) * 100) : null;
     final routine = w.routineId == null ? null : data.routines.where((r) => r.id == w.routineId).firstOrNull;

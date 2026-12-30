@@ -76,18 +76,7 @@ class _DayTargetsPageState extends ConsumerState<DayTargetsPage> {
         ),
         AppCard(
           padding: const EdgeInsets.all(16),
-          child: Row(children: [
-            ScoreRing(score: score.total, empty: totals.kcal == 0),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(children: [
-                for (final k in MacroKey.values) ...[
-                  if (k != MacroKey.kcal) const SizedBox(height: 10),
-                  MacroBar(macro: k, value: totals[k], range: goals.range(k), score: score.perMacro[k]!),
-                ],
-              ]),
-            ),
-          ]),
+          child: DaySummary(totals: totals, goals: goals, score: score, empty: totals.kcal == 0),
         ),
         TileGrid(children: [
           StatTile(icon: Icons.local_fire_department_outlined, label: 'Te faltan', value: '$kcalLeft kcal'),

@@ -108,8 +108,8 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
           AppCard(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text('Peso', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong))),
+              OverflowBar(alignment: MainAxisAlignment.spaceBetween, overflowSpacing: 6, children: [
+                Text('Peso', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
                 if (entries.length > 1)
                   ChoicePills<_Period>(
                     options: _Period.values,
@@ -305,7 +305,7 @@ class _GoalForm extends ConsumerStatefulWidget {
 
 class _GoalFormState extends ConsumerState<_GoalForm> {
   late GoalType _type = widget.goal?.type ?? GoalType.lose;
-  late final _target = TextEditingController(text: widget.goal?.targetKg == null ? '' : plain(widget.goal!.targetKg!));
+  late final _target = TextEditingController(text: widget.goal?.targetKg == null ? '' : plainEs(widget.goal!.targetKg!));
   late String _startDate = widget.goal?.startDate ?? todayKey();
   bool _saving = false;
 
@@ -358,7 +358,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
             child: NumberField(
               controller: _target,
               label: 'Peso objetivo (kg)${_type == GoalType.maintain ? ' · opcional' : ''}',
-              hint: current != null ? plain(current) : 'ej: 78',
+              hint: current != null ? plainEs(current) : 'ej: 78',
               error: targetInvalid,
               onChanged: (_) => setState(() {}),
             ),
@@ -374,7 +374,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
         ]),
         if (targetInvalid) ...[
           const SizedBox(height: 6),
-          Text('El peso debe estar entre ${plain(_minKg)} y ${plain(_maxKg)} kg.', style: TextStyle(fontSize: 12, color: c.danger)),
+          Text('El peso debe estar entre ${plainEs(_minKg)} y ${plainEs(_maxKg)} kg.', style: TextStyle(fontSize: 12, color: c.danger)),
         ],
         if (wrongDirection) ...[
           const SizedBox(height: 6),
@@ -550,7 +550,7 @@ class _WeightFormState extends ConsumerState<_WeightForm> {
           NumberField(
             controller: _kgField,
             width: 100,
-            hint: last != null ? plain(last.kg) : 'kg',
+            hint: last != null ? plainEs(last.kg) : 'kg',
             error: _invalid,
             onChanged: (_) => setState(() => _invalid = false),
             onSubmitted: (_) => _submit(existing),
@@ -564,7 +564,7 @@ class _WeightFormState extends ConsumerState<_WeightForm> {
         ]),
         if (_invalid) ...[
           const SizedBox(height: 6),
-          Text('Ingresa un peso entre ${plain(_minKg)} y ${plain(_maxKg)} kg.', style: TextStyle(fontSize: 12, color: c.danger)),
+          Text('Ingresa un peso entre ${plainEs(_minKg)} y ${plainEs(_maxKg)} kg.', style: TextStyle(fontSize: 12, color: c.danger)),
         ],
         if (existing != null && !_invalid) ...[
           const SizedBox(height: 6),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
@@ -20,55 +21,42 @@ import 'water_card.dart';
 
 /// Diario del día: puntaje, macros contra objetivos y comidas registradas.
 class DiaryPage extends ConsumerStatefulWidget {
-  const DiaryPage({super.key, this.initialDate});
+  const DiaryPage({super.key, this.initialDate, this.request});
 
   final String? initialDate;
+
+  /// Salto que pidió ese día (ver `newRequest`).
+  final int? request;
 
   @override
   ConsumerState<DiaryPage> createState() => _DiaryPageState();
 }
 
 class _DiaryPageState extends ConsumerState<DiaryPage> {
-  late String _date = isDateKey(widget.initialDate) ? widget.initialDate! : todayKey();
-
-  /// Si se miraba "hoy" al salir de la app, al volver al día siguiente se pasa al
-  /// nuevo hoy: si no, lo que se registra en la mañana quedaba anotado en el día anterior.
-  String? _todayWhenHidden;
-  late final AppLifecycleListener _lifecycle;
-
-  @override
-  void initState() {
-    super.initState();
-    _lifecycle = AppLifecycleListener(
-      onHide: () => _todayWhenHidden = _date == todayKey() ? _date : null,
-      onShow: () {
-        final today = todayKey();
-        if (_todayWhenHidden != null && _todayWhenHidden != today && mounted) setState(() => _date = today);
-        _todayWhenHidden = null;
-      },
-    );
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
+  late String _date = isDateKey(widget.initialDate) ? widget.initialDate! : ref.read(todayProvider);
 
   @override
   void didUpdateWidget(DiaryPage old) {
     super.didUpdateWidget(old);
-    if (widget.initialDate != old.initialDate && isDateKey(widget.initialDate)) _date = widget.initialDate!;
+    final asked = widget.request != old.request || widget.initialDate != old.initialDate;
+    if (asked && isDateKey(widget.initialDate)) _date = widget.initialDate!;
   }
 
   @override
   Widget build(BuildContext context) {
+    // Si se miraba "hoy", al cambiar el día se pasa al nuevo hoy: si no, lo que se
+    // registra en la mañana quedaba anotado en el día anterior.
+    ref.listen(todayProvider, (before, today) {
+      if (_date == before) setState(() => _date = today);
+    });
     final c = context.colors;
     final goals = ref.watch(dayGoalsProvider(_date)) ?? defaultGoals;
     final bonus = ref.watch(routeBonusKcalProvider(_date));
     final entries = ref.watch(dayEntriesProvider(_date));
     final list = entries.value;
     final totals = sumMacros((list ?? const <DiaryEntry>[]).map((e) => e.macros));
+    final ctx = ref.watch(nutritionDataProvider).value?.ctx;
+    final withoutFiber = ctx == null ? 0 : (list ?? const <DiaryEntry>[]).where((e) => ctx.lacksFiber(e.kind, e.refId)).length;
     final score = dailyScore(totals, goals);
     final isEmpty = list != null && list.isEmpty;
     final previous = addDays(_date, -1);
@@ -88,24 +76,23 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
         ),
         IconButton.filled(
           tooltip: 'Registrar comida',
-          onPressed: () => context.go('/registrar?d=$_date'),
+          onPressed: () => context.openLog(date: _date),
           icon: const Icon(Icons.playlist_add),
         ),
       ]),
       AppCard(
         padding: const EdgeInsets.all(16),
-        child: Row(children: [
-          ScoreRing(score: score.total, empty: isEmpty),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(children: [
-              for (final k in MacroKey.values) ...[
-                if (k != MacroKey.kcal) const SizedBox(height: 10),
-                MacroBar(macro: k, value: totals[k], range: goals.range(k), score: score.perMacro[k]!),
-              ],
-            ]),
-          ),
-        ]),
+        child: DaySummary(
+          totals: totals,
+          goals: goals,
+          score: score,
+          empty: isEmpty,
+          note: switch (withoutFiber) {
+            0 => null,
+            1 => 'Un alimento no trae su fibra: puede ser más.',
+            _ => '$withoutFiber alimentos no traen su fibra: puede ser más.',
+          },
+        ),
       ),
       if (bonus > 0) RouteBonusNote(date: _date, kcal: bonus),
       if (ref.watch(previewEnabledProvider) && _date == todayKey())
@@ -358,7 +345,7 @@ class _MealCard extends StatelessWidget {
                     Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.fg)),
                     const SizedBox(height: 2),
                     Wrap(spacing: 8, children: [
-                      Text('${e.servings != null ? '${plain(e.servings!)} porc. · ' : ''}${e.grams.round()} g',
+                      Text('${e.servings != null ? '${plainEs(e.servings!)} porc. · ' : ''}${e.grams.round()} g',
                           style: TextStyle(fontSize: 12, color: c.faint, fontFeatures: tabular)),
                       MacroInline(e.macros),
                     ]),

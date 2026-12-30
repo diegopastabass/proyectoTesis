@@ -100,5 +100,5 @@ Future<({int? rpe})?> askSessionRpe(BuildContext context, {required String title
   );
 }
 
-/// "420 UA" (unidades arbitrarias de carga).
-String formatLoad(double load) => '${load.round()} UA';
+/// "420 pts": puntos de carga (esfuerzo × minutos).
+String formatLoad(double load) => '${load.round()} pts';

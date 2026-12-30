@@ -182,7 +182,7 @@ class StrengthHomePage extends ConsumerWidget {
                     Flexible(
                       child: Text('${active.name} · ', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
                     ),
-                    ElapsedText(active.startedAt, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
+                    SessionClock(active, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
                   ]),
                 ]),
               ),

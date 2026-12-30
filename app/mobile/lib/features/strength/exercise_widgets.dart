@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/strength/catalog.dart';
@@ -413,7 +413,7 @@ Future<void> showExerciseInfo(BuildContext context, Exercise exercise) {
             child: OutlinedButton.icon(
               onPressed: () {
                 Navigator.pop(sheet);
-                context.push('/fuerza/ejercicios/${Uri.encodeComponent(exercise.id)}');
+                context.openSection('/fuerza/ejercicios/${Uri.encodeComponent(exercise.id)}');
               },
               icon: const Icon(Icons.show_chart),
               label: const Text('Progreso'),

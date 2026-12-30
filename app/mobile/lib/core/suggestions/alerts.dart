@@ -56,9 +56,10 @@ class FatigueAlert {
     this.suggestion,
     this.session,
     this.sessionDate,
+    this.since,
   });
 
-  /// Estable mientras la situación sea la misma: sirve para no repetir una alerta respondida.
+  /// Identifica a la alerta en su aviso y en las respuestas (ver [isAnswered]).
   final String id;
   final AlertKind kind;
   final Severity severity;
@@ -72,6 +73,9 @@ class FatigueAlert {
   /// Sesión planificada a la que se refiere (fatiga cruzada).
   final PlannedSession? session;
   final String? sessionDate;
+
+  /// Día en que empezó la situación, en las alertas que siguen vigentes varios días.
+  final String? since;
 
   /// Texto corto para la notificación.
   String get notificationBody => suggestion == null ? text : '$title. $suggestion';
@@ -108,6 +112,38 @@ class AlertContext {
 
   /// Razón ATL/CTL desde la que se avisa.
   final double ratioThreshold;
+}
+
+/// Días seguidos sin la causa que hacen falta para darla por terminada: que la razón
+/// baje un día del umbral y vuelva a pasarlo es la misma situación.
+const _calmDays = 3;
+
+/// Hasta dónde se busca hacia atrás el inicio de una situación.
+const _maxEpisodeDays = 60;
+
+/// Primer día de la situación que sigue vigente hoy: retrocede mientras `active` se cumpla.
+String _episodeStart(String today, bool Function(String date) active) {
+  var since = today;
+  var calm = 0;
+  for (var i = 1; i <= _maxEpisodeDays && calm < _calmDays; i++) {
+    final date = addDays(today, -i);
+    if (active(date)) {
+      since = date;
+      calm = 0;
+    } else {
+      calm++;
+    }
+  }
+  return since;
+}
+
+/// ¿El usuario ya respondió esta alerta? Una que se descarta no vuelve mientras dure
+/// su causa, aunque al día siguiente las cifras sean un poco distintas.
+bool isAnswered(FatigueAlert alert, Iterable<SuggestionResponse> responses) {
+  final since = alert.since;
+  // El aumento de carga es también la causa de la fatiga cruzada: responder una vale por ambas.
+  final kinds = {alert.kind.name, if (alert.kind == AlertKind.loadSpike) AlertKind.crossFatigue.name};
+  return responses.any((r) => r.id == alert.id || since != null && kinds.contains(r.kind) && r.date.compareTo(since) >= 0);
 }
 
 String _ratio(double r) => r.toStringAsFixed(2).replaceAll('.', ',');
@@ -212,9 +248,12 @@ List<FatigueAlert> _loadAlerts(AlertContext c, Reason? energy) {
       ),
     ];
   }
+  final ratios = {for (final d in series.days) d.date: d.total.ratio ?? 0};
+  final since = _episodeStart(today, (date) => (ratios[date] ?? 0) > c.ratioThreshold);
   return [
     FatigueAlert(
-      id: 'carga-$today',
+      id: 'carga-$since',
+      since: since,
       kind: AlertKind.loadSpike,
       severity: estimated ? Severity.info : Severity.warning,
       title: 'Subiste bastante tu carga esta semana',
@@ -327,10 +366,10 @@ String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring
   return (avg: jsRound(used.fold<double>(0, (a, d) => a + d.kcal) / used.length), days: used.length);
 }
 
-({int avg, int tdee, int pct})? _deficit(AlertContext c) {
+({int avg, int tdee, int pct})? _deficit(AlertContext c, String date) {
   final tdee = c.dailyExpenditure;
   if (tdee == null || tdee <= 0) return null;
-  final intake = recentIntake(c.days, toDateKey(c.now));
+  final intake = recentIntake(c.days, date);
   if (intake == null || intake.days < minIntakeDays) return null;
   final share = 1 - intake.avg / tdee;
   if (share <= lowEnergyShare) return null;
@@ -339,18 +378,21 @@ String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring
 
 /// Todas las alertas vigentes, de la más importante a la menos.
 List<FatigueAlert> fatigueAlerts(AlertContext c) {
-  final deficit = _deficit(c);
+  final today = toDateKey(c.now);
+  final deficit = _deficit(c, today);
   final energyReason = deficit == null
       ? null
       : Reason('Además, esta semana comiste en promedio un ${deficit.pct} % menos de lo que gastas: un déficit grande puede retrasar tu recuperación.',
           source: Sources.design);
   final load = _loadAlerts(c, energyReason);
+  final deficitSince = deficit != null && load.isEmpty ? _episodeStart(today, (date) => _deficit(c, date) != null) : null;
   final out = <FatigueAlert>[
     ...load,
     ..._gapAlerts(c),
-    if (deficit != null && load.isEmpty)
+    if (deficit != null && deficitSince != null)
       FatigueAlert(
-        id: 'energia-${toDateKey(c.now)}',
+        id: 'energia-$deficitSince',
+        since: deficitSince,
         kind: AlertKind.lowEnergy,
         severity: Severity.info,
         title: 'Estás comiendo bastante menos de lo que gastas',

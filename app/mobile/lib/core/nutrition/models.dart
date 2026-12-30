@@ -34,6 +34,8 @@ class Macros {
         MacroKey.fiber => fiber,
       };
 
+  Macros withFiber(double fiber) => Macros(kcal: kcal, protein: protein, carbs: carbs, fat: fat, fiber: fiber);
+
   Map<String, double> toMap() => {for (final k in MacroKey.values) k.name: this[k]};
 
   @override
@@ -120,7 +122,8 @@ class Food {
   final bool verified;
   final String createdBy;
 
-  /// true si el documento guardado aún no tiene el campo de fibra (datos anteriores).
+  /// No se sabe cuánta fibra tiene: la ficha no la trae o se guardó antes de existir
+  /// ese dato. En `per100g` queda en 0, y las pantallas lo muestran como "sin dato".
   final bool fiberMissing;
 
   Food copyWith({String? id, FoodInput? input, bool? fiberMissing}) => Food(
@@ -135,7 +138,22 @@ class Food {
         source: source,
         verified: verified,
         createdBy: createdBy,
-        fiberMissing: fiberMissing ?? this.fiberMissing,
+        fiberMissing: fiberMissing ?? input?.fiberMissing ?? this.fiberMissing,
+      );
+
+  /// El mismo alimento, ya con su fibra por 100 g.
+  Food withFiber(double fiber) => Food(
+        id: id,
+        name: name,
+        aliases: aliases,
+        brand: brand,
+        barcode: barcode,
+        per100g: per100g.withFiber(fiber),
+        portions: portions,
+        density: density,
+        source: source,
+        verified: verified,
+        createdBy: createdBy,
       );
 }
 
@@ -149,6 +167,7 @@ class FoodInput {
     required this.per100g,
     this.portions = const [],
     this.density,
+    this.fiberMissing = false,
   });
 
   final String name;
@@ -159,12 +178,18 @@ class FoodInput {
   final List<Portion> portions;
   final double? density;
 
+  /// La etiqueta no trae la fibra: se guarda sin ese dato, no como 0.
+  final bool fiberMissing;
+
   Map<String, dynamic> toMap() => {
         'name': name,
         'aliases': aliases,
         'brand': brand,
         'barcode': barcode,
-        'per100g': per100g.toMap(),
+        'per100g': {
+          for (final e in per100g.toMap().entries)
+            if (!(fiberMissing && e.key == MacroKey.fiber.name)) e.key: e.value,
+        },
         'portions': portions.map((p) => p.toMap()).toList(),
         'density': density,
       };

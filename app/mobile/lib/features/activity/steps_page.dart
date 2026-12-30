@@ -125,7 +125,7 @@ class _StepsPageState extends ConsumerState<StepsPage> {
             ),
             if (allZero)
               Text(
-                '¿Ves 0 pasos? Revisa en la app Salud › tu perfil › Apps › Asistente que esté permitido leer "Pasos".',
+                '¿Ves 0 pasos? Revisa en la app Salud › tu perfil › Apps › NutriApp que esté permitido leer "Pasos".',
                 style: TextStyle(fontSize: 11, color: c.warning, height: 1.4),
               ),
             Text(

@@ -167,9 +167,9 @@ class SettingsPage extends ConsumerWidget {
             Expanded(
               child: Text(
                 switch (ai.mode) {
-                  AiMode.gemini => 'Conectado a Gemini (${ai.model}). Comida con foto o palabras, etiquetas, sesiones contadas e instrucciones en español.',
-                  AiMode.demo => 'Modo demostración: el asistente responde ejemplos. Para usar Gemini, agrega la clave en env/gemini.json.',
-                  AiMode.off => 'Sin configurar: falta la clave de la API de Gemini en env/gemini.json.',
+                  AiMode.gemini => 'Activo, con Gemini de Google. Lee comidas en fotos o palabras, etiquetas y sesiones contadas, y traduce instrucciones. Solo envía algo cuando se lo pides.',
+                  AiMode.demo => 'Modo demostración: el asistente responde con ejemplos, sin enviar nada.',
+                  AiMode.off => 'No está disponible en esta versión. Puedes registrar tus comidas y tus sesiones a mano.',
                 },
                 style: TextStyle(fontSize: 13, color: c.fg),
               ),
@@ -180,12 +180,14 @@ class SettingsPage extends ConsumerWidget {
         AsyncView(
           capabilities,
           builder: (map) => CardList(children: [
-            for (final entry in map.entries) _CapabilityRow(capability: entry.key, status: entry.value),
+            // Lo que la app todavía no hace no se anuncia.
+            for (final entry in map.entries)
+              if (entry.value != CapabilityStatus.notImplemented) _CapabilityRow(capability: entry.key, status: entry.value),
           ]),
         ),
         Text(
-          'Apple Salud entrega los pasos del Diario. El podómetro en vivo y la ubicación (para cardio) ya tienen su lugar '
-          'en la arquitectura (lib/platform). Los permisos se cambian en la app Salud › tu perfil › Apps, o en Ajustes de iOS.',
+          'Apple Salud entrega los pasos del Diario. Los permisos se cambian en la app Salud › tu perfil › Apps › NutriApp, '
+          'o en Ajustes de iOS.',
           style: TextStyle(fontSize: 11, color: c.faint, height: 1.4),
         ),
         const SectionTitle('Datos'),
@@ -197,7 +199,7 @@ class SettingsPage extends ConsumerWidget {
             Expanded(
               child: Text(
                 switch (backend) {
-                  BackendKind.firebase => 'Sincronizado con Firebase.',
+                  BackendKind.firebase => 'Tus registros se guardan en tu cuenta. Sin internet quedan en el teléfono y se envían al volver la conexión.',
                   BackendKind.emulator => 'Conectado al emulador local de Firebase (los datos se borran al detenerlo).',
                   BackendKind.memory => 'Modo demostración: los datos viven en memoria y se borran al cerrar la app.',
                 },
@@ -232,8 +234,7 @@ class _CapabilityRow extends ConsumerWidget {
       CapabilityStatus.granted => (capability == Capability.health ? 'Conectado' : 'Activo', c.success),
       CapabilityStatus.denied => ('Sin permiso', c.danger),
       CapabilityStatus.notDetermined => (connectable ? 'Conectar' : 'Se pide al usarla', connectable ? c.primary : c.muted),
-      CapabilityStatus.notImplemented => ('Próximamente', c.warning),
-      CapabilityStatus.unsupported => ('No disponible aquí', c.faint),
+      CapabilityStatus.notImplemented || CapabilityStatus.unsupported => ('No disponible aquí', c.faint),
     };
     final canConnect = connectable && status == CapabilityStatus.notDetermined;
     return ListTile(
@@ -245,8 +246,8 @@ class _CapabilityRow extends ConsumerWidget {
       subtitle: Text(capability.purpose, style: TextStyle(fontSize: 12, color: c.muted)),
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(6)),
-        child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: color)),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
+        child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.fgStrong)),
       ),
     );
   }

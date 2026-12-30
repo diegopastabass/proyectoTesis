@@ -7,6 +7,7 @@ import '../core/activity/reminders.dart';
 import '../platform/home_widget/home_widget_service.dart';
 import '../platform/platform_providers.dart';
 import 'cardio_providers.dart';
+import 'navigation.dart';
 import 'providers.dart';
 import 'router.dart';
 
@@ -30,6 +31,7 @@ class _NotificationHostState extends ConsumerState<NotificationHost> {
   Timer? _widgetDebounce;
   late final AppLifecycleListener _lifecycle;
   Timer? _debounce;
+  Timer? _midnight;
 
   @override
   void initState() {
@@ -39,8 +41,10 @@ class _NotificationHostState extends ConsumerState<NotificationHost> {
     service.launchRoute().then((route) {
       if (route != null) _open(route);
     }).ignore();
+    _waitMidnight();
     _lifecycle = AppLifecycleListener(onResume: () {
       ref.read(reminderClockProvider.notifier).tick();
+      _waitMidnight();
       // Los permisos pudieron cambiar en Ajustes mientras la app no estaba a la vista.
       ref.invalidate(notificationStatusProvider);
       ref.invalidate(locationStatusProvider);
@@ -59,7 +63,19 @@ class _NotificationHostState extends ConsumerState<NotificationHost> {
   }
 
   void _open(String route) {
-    if (mounted) ref.read(routerProvider).go(route);
+    if (mounted) ref.read(routerProvider).go(route, extra: newRequest());
+  }
+
+  /// Con la app abierta a la medianoche, "hoy" pasa a ser el día nuevo.
+  void _waitMidnight() {
+    _midnight?.cancel();
+    final now = DateTime.now();
+    // Un segundo después: un temporizador que se adelanta vería todavía el día anterior.
+    _midnight = Timer(DateTime(now.year, now.month, now.day + 1, 0, 0, 1).difference(now), () {
+      if (!mounted) return;
+      ref.read(reminderClockProvider.notifier).tick();
+      _waitMidnight();
+    });
   }
 
   /// Agrupa cambios seguidos (por ejemplo, al cargar los datos) en una sola programación.
@@ -74,6 +90,7 @@ class _NotificationHostState extends ConsumerState<NotificationHost> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _midnight?.cancel();
     _widgetDebounce?.cancel();
     _taps?.cancel();
     _plan?.close();

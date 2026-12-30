@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/body/energy.dart';
@@ -172,11 +173,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     super.dispose();
   }
 
-  int? get _ageValue => switch (parseNum(_age.text)) { final v? when v >= 14 && v <= 90 => v.round(), _ => null };
+  int? get _ageValue => switch (parseNum(_age.text)) { final v? when BodyLimits.age.has(v) => v.round(), _ => null };
 
-  double? get _heightValue => switch (parseNum(_height.text)) { final v? when v >= 120 && v <= 230 => v, _ => null };
+  double? get _heightValue => switch (parseNum(_height.text)) { final v? when BodyLimits.heightCm.has(v) => v, _ => null };
 
-  double? get _weightValue => switch (parseNum(_weight.text)) { final v? when v >= 30 && v <= 300 => v, _ => null };
+  double? get _weightValue => switch (parseNum(_weight.text)) { final v? when BodyLimits.weightKg.has(v) => v, _ => null };
 
   bool get _complete => switch (_step) {
         0 => _experience != null && _goal != null,
@@ -293,7 +294,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           InfoNote(
             icon: Icons.error_outline,
             color: c.danger,
-            text: _step == 2 ? 'Revisa los datos: edad entre 14 y 90 años, estatura entre 120 y 230 cm y peso entre 30 y 300 kg.' : 'Responde todas las preguntas para continuar.',
+            text: _step == 2 ? 'Revisa los datos: edad entre ${BodyLimits.age} años, estatura entre ${BodyLimits.heightCm} cm y peso entre ${BodyLimits.weightKg} kg.' : 'Responde todas las preguntas para continuar.',
           ),
       ]),
     );
@@ -397,7 +398,7 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
       ]),
       body: PageBody(children: [
         if (isCurrent)
-          InfoNote(icon: Icons.check_circle, color: c.success, title: 'Es tu plan de esta semana', text: 'Puedes moverlo o ignorarlo: es una sugerencia. Más adelante lo ajustaremos según lo que cumplas y cómo te sientas.')
+          InfoNote(icon: Icons.check_circle, color: c.success, title: 'Es tu plan de esta semana', text: 'Es una sugerencia: si un día no puedes, entrena otro.')
         else if (saved != null)
           InfoNote(icon: Icons.update, color: c.warning, title: 'Plan nuevo según tus respuestas', text: 'Si lo aceptas, reemplaza al plan que tienes ahora.'),
         AppCard(
@@ -419,7 +420,7 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
                 const SizedBox(height: 4),
                 Tooltip(
                   message: 'Esfuerzo planificado × minutos, la misma medida de la carga de entrenamiento',
-                  child: Text('Carga planificada: ${formatNumber(plan.plannedLoad, maxFractionDigits: 0)} UA por semana', style: TextStyle(fontSize: 11, color: c.faint)),
+                  child: Text('Carga planificada: ${formatNumber(plan.plannedLoad, maxFractionDigits: 0)} puntos por semana', style: TextStyle(fontSize: 11, color: c.faint)),
                 ),
               ]),
             ),
@@ -465,7 +466,7 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
         ),
         if (!isCurrent)
           TextButton.icon(
-            onPressed: () => context.push('/fuerza/programas'),
+            onPressed: () => context.openSection('/fuerza/programas'),
             icon: const Icon(Icons.swap_horiz, size: 18),
             label: const Text('Ver otros programas de fuerza'),
           ),

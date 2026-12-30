@@ -6,6 +6,10 @@
 /// la lista, como dice la tesis.
 library;
 
+import 'dart:math' as math;
+
+import '../common/date.dart';
+import '../common/normalize.dart';
 import '../common/numbers.dart';
 import '../common/units.dart';
 import '../nutrition/matcher.dart';
@@ -64,19 +68,45 @@ List<ImportedExercise> matchExercises(List<AiExercise> parsed, ExerciseIndex ind
     }(),
 ];
 
+const _weekdays = {'lunes': 1, 'martes': 2, 'miercoles': 3, 'jueves': 4, 'viernes': 5, 'sabado': 6, 'domingo': 7};
+const _daysAgo = {'un': 1, 'dos': 2, 'tres': 3, 'cuatro': 4, 'cinco': 5, 'seis': 6, 'siete': 7};
+
+final _dayBefore = RegExp(r'\b(anteayer|antier|antes de ayer)\b');
+final _yesterday = RegExp(r'\b(ayer|anoche)\b');
+final _ago = RegExp(r'\bhace (\d{1,2}|' + _daysAgo.keys.join('|') + r') dias?\b');
+final _onWeekday = RegExp(r'\b(?:el|este) (' + _weekdays.keys.join('|') + r')\b');
+
+/// Día del que habla el texto ("ayer hice sentadilla", "el lunes", "hace 3 días"), como
+/// clave de fecha. null si no lo dice: se entiende que es hoy.
+String? mentionedDay(String text, String today) {
+  final t = stripAccents(text.toLowerCase());
+  if (_dayBefore.hasMatch(t)) return addDays(today, -2);
+  if (_yesterday.hasMatch(t)) return addDays(today, -1);
+  if (_ago.firstMatch(t)?[1] case final n?) return addDays(today, -(int.tryParse(n) ?? _daysAgo[n]!));
+  if (_onWeekday.firstMatch(t)?[1] case final name?) {
+    // El último que pasó: dicho un lunes, "el lunes" es el de la semana pasada.
+    final back = (fromDateKey(today).weekday - _weekdays[name]! + 7) % 7;
+    return addDays(today, -(back == 0 ? 7 : back));
+  }
+  return null;
+}
+
 /// Texto de una serie para revisar: "80 kg × 8" o "12 reps".
 String setLabel(AiSet s, WeightUnit unit) =>
-    s.weight != null && s.weight! > 0 ? '${plainEs(s.weight!)} ${unit.symbol} × ${plain(s.reps)}' : '${plain(s.reps)} reps';
+    s.weight != null && s.weight! > 0 ? '${plainEs(s.weight!)} ${unit.symbol} × ${plainEs(s.reps)}' : '${plainEs(s.reps)} reps';
 
 /// Sesión en curso con todo lo contado ya marcado como hecho: el usuario la revisa
 /// en la pantalla de siempre y la guarda con "Terminar" (y su esfuerzo).
-ActiveWorkout workoutFromImport(List<ImportedExercise> items, {required int now, String name = 'Sesión contada'}) {
+/// `endedAt`: hora en que terminó, si no fue recién (ms).
+ActiveWorkout workoutFromImport(List<ImportedExercise> items, {required int now, int? endedAt, String name = 'Sesión contada'}) {
   final sets = items.fold<int>(0, (n, i) => n + i.source.sets.length);
+  final end = math.min(now, endedAt ?? now);
   // Duración aproximada para la carga: unos 2,5 minutos por serie con su descanso.
-  final startedAt = now - (sets * 150000).clamp(10 * 60000, 150 * 60000);
+  final startedAt = end - (sets * 150000).clamp(10 * 60000, 150 * 60000);
   return ActiveWorkout(
     name: name,
     startedAt: startedAt,
+    endsAt: endedAt == null ? null : end,
     exercises: [
       for (final i in items)
         if (i.exercise != null)
@@ -90,8 +120,9 @@ ActiveWorkout workoutFromImport(List<ImportedExercise> items, {required int now,
                   key: newKey(),
                   type: s.warmup ? SetType.warmup : SetType.normal,
                   kg: s.weight == null ? '' : plainEs(s.weight!),
-                  reps: plain(s.reps),
+                  reps: plainEs(s.reps),
                   done: true,
+                  doneAt: end,
                 ),
             ],
           ),

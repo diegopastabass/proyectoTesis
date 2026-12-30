@@ -104,6 +104,7 @@ class MemoryFoodRepository implements FoodRepository {
         density: input.density,
         source: source,
         createdBy: uid,
+        fiberMissing: input.fiberMissing,
       ),
     ];
     return id;
@@ -111,7 +112,7 @@ class MemoryFoodRepository implements FoodRepository {
 
   @override
   Future<void> updateFood(String id, FoodInput input) async {
-    _foods.value = [for (final f in _foods.value) f.id == id ? f.copyWith(input: input, fiberMissing: false) : f];
+    _foods.value = [for (final f in _foods.value) f.id == id ? f.copyWith(input: input) : f];
   }
 
   @override
@@ -119,21 +120,7 @@ class MemoryFoodRepository implements FoodRepository {
     final patched = {for (final f in fiberPatches) f.id: f};
     _foods.value = [
       for (final f in _foods.value)
-        if (patched[f.id] case final p?)
-          f.copyWith(
-            input: FoodInput(
-              name: f.name,
-              aliases: f.aliases,
-              brand: f.brand,
-              barcode: f.barcode,
-              per100g: Macros(kcal: f.per100g.kcal, protein: f.per100g.protein, carbs: f.per100g.carbs, fat: f.per100g.fat, fiber: p.per100g.fiber),
-              portions: f.portions,
-              density: f.density,
-            ),
-            fiberMissing: false,
-          )
-        else
-          f,
+        if (patched[f.id] case final p?) f.withFiber(p.per100g.fiber) else f,
       ...missing,
     ];
   }

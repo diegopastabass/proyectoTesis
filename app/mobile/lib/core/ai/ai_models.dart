@@ -74,7 +74,7 @@ class AiMeal {
 
 /// Lo que dice la tabla nutricional de un envase.
 class NutritionLabel {
-  const NutritionLabel({this.name, this.brand, this.servingGrams, this.per100g});
+  const NutritionLabel({this.name, this.brand, this.servingGrams, this.per100g, this.fiberMissing = false});
 
   factory NutritionLabel.fromJson(Map<String, dynamic> j) {
     Macros? read(Object? m) {
@@ -90,12 +90,16 @@ class NutritionLabel {
       );
     }
 
+    bool lacksFiber(Object? m) => m is! Map || _num(m['fibra']) == null;
+
     final serving = _num(j['gramosPorcion']);
     var per100 = read(j['por100g']);
+    var fiberMissing = lacksFiber(j['por100g']);
     final perServing = read(j['porPorcion']);
     // Si la etiqueta solo trae la porción, se lleva a 100 g.
     if (per100 == null && perServing != null && serving != null && serving > 0) {
       per100 = Macros.generate((k) => perServing[k] * 100 / serving);
+      fiberMissing = lacksFiber(j['porPorcion']);
     }
     return NutritionLabel(
       name: switch (_text(j['nombre'])) {
@@ -108,6 +112,7 @@ class NutritionLabel {
       },
       servingGrams: serving != null && serving > 0 ? serving : null,
       per100g: per100,
+      fiberMissing: fiberMissing,
     );
   }
 
@@ -117,6 +122,9 @@ class NutritionLabel {
 
   /// null si no se pudo leer la tabla.
   final Macros? per100g;
+
+  /// El envase no declara la fibra (en `per100g` queda en 0).
+  final bool fiberMissing;
 
   bool get readable => per100g != null;
 }

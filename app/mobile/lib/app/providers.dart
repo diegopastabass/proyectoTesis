@@ -77,6 +77,13 @@ final aiServiceProvider = Provider<AiService>((ref) {
   return ref.watch(backendProvider).kind == BackendKind.memory ? const DemoAiService() : const OffAiService();
 });
 
+/// Fecha de hoy. Cambia sola a la medianoche y al volver a abrir la app (ver
+/// `NotificationHost`): lo que se calcula con ella se rehace ese mismo momento.
+final todayProvider = Provider<String>((ref) {
+  ref.watch(reminderClockProvider);
+  return todayKey();
+});
+
 // ---------------------------------------------------------------------------
 // Sesión
 // ---------------------------------------------------------------------------
@@ -180,8 +187,9 @@ final nutritionDataProvider = Provider<AsyncValue<NutritionData>>((ref) {
   final foods = ref.watch(foodsProvider);
   final recipes = ref.watch(recipesProvider);
   final goals = ref.watch(goalsProvider);
+  final seed = ref.watch(seedFoodsProvider).value ?? const <Food>[];
   return combineAsync([foods, recipes, goals], () {
-    final f = foods.requireValue;
+    final f = withSeedFiber(foods.requireValue, seed);
     final byId = {for (final x in f) x.id: x};
     // Con el catálogo cargado, los macros de las recetas se recalculan desde sus ingredientes.
     final r = [for (final rec in recipes.requireValue) refreshRecipe(rec, byId)];
@@ -227,7 +235,7 @@ final routeBonusKcalProvider = Provider.family<int, String>((ref, date) {
 /// con los registros (ver [observedEnergy]).
 final routeWindowKcalProvider = Provider<double>((ref) {
   if (!ref.watch(routeBonusEnabledProvider)) return 0;
-  final today = todayKey();
+  final today = ref.watch(todayProvider);
   final from = addDays(today, -observedWindowDays);
   return ref.watch(routeBonusesProvider).entries.where((e) => e.key.compareTo(from) >= 0 && e.key.compareTo(today) < 0).fold(0.0, (s, e) => s + e.value.fold(0, (t, b) => t + b.kcal));
 });
@@ -586,13 +594,12 @@ final activityProvider = Provider<AsyncValue<Map<String, DayActivity>>>((ref) {
 final streakRestDaysProvider = StreamProvider<Set<int>>((ref) => _forUser(ref, ref.watch(backendProvider).profile.watchStreakRestDays));
 
 final streakProvider = Provider<AsyncValue<StreakInfo>>((ref) {
-  // Depende de la fecha de hoy: se recalcula al volver a la app (pudo cambiar el día).
-  ref.watch(reminderClockProvider);
+  final today = ref.watch(todayProvider);
   final activity = ref.watch(activityProvider);
   final rest = ref.watch(streakRestDaysProvider);
   return combineAsync(
     [activity, rest],
-    () => computeStreak([for (final d in activity.requireValue.values) if (d.counts) d.date], todayKey(), restWeekdays: rest.requireValue),
+    () => computeStreak([for (final d in activity.requireValue.values) if (d.counts) d.date], today, restWeekdays: rest.requireValue),
   );
 });
 
@@ -604,7 +611,7 @@ final pendingMilestoneProvider = Provider<int?>((ref) {
   final streak = ref.watch(streakProvider).value;
   final last = ref.watch(streakCelebrationProvider);
   if (streak == null || !last.hasValue) return null;
-  return milestoneToCelebrate(streak, last.value, todayKey());
+  return milestoneToCelebrate(streak, last.value, ref.watch(todayProvider));
 });
 
 // ---------------------------------------------------------------------------
@@ -663,7 +670,7 @@ final suggestionResponsesProvider =
 /// Gasto diario estimado: con los registros de comida y peso o, si aún no
 /// alcanzan, con la fórmula (null si faltan datos del perfil).
 final dailyExpenditureProvider = Provider<int?>((ref) {
-  final today = todayKey();
+  final today = ref.watch(todayProvider);
   final days = ref.watch(loggedDaysProvider).value ?? const [];
   final weights = ref.watch(weightsProvider).value ?? const [];
   final observed = observedEnergy(days, weights, today, routeKcal: ref.watch(routeWindowKcalProvider));
@@ -680,7 +687,7 @@ final fatigueAlertsProvider = Provider<AsyncValue<List<FatigueAlert>>>((ref) {
   final cardio = ref.watch(cardioActivitiesProvider);
   final responses = ref.watch(suggestionResponsesProvider);
   return combineAsync([workouts, cardio, responses], () {
-    final answered = responses.requireValue;
+    final answered = responses.requireValue.values;
     return [
       for (final a in fatigueAlerts(AlertContext(
         now: DateTime.now(),
@@ -691,7 +698,7 @@ final fatigueAlertsProvider = Provider<AsyncValue<List<FatigueAlert>>>((ref) {
         dailyExpenditure: ref.watch(dailyExpenditureProvider),
         ratioThreshold: ref.watch(fatigueThresholdProvider),
       )))
-        if (!answered.containsKey(a.id)) a,
+        if (!isAnswered(a, answered)) a,
     ];
   });
 });
@@ -708,7 +715,7 @@ class ReminderSettingsController extends Notifier<ReminderSettings> {
 
 final reminderSettingsProvider = NotifierProvider<ReminderSettingsController, ReminderSettings>(ReminderSettingsController.new);
 
-/// Cambia al volver a abrir la app, para recalcular los avisos con la hora actual.
+/// Cambia al volver a abrir la app y a la medianoche, para recalcular con la hora actual.
 class ReminderClock extends Notifier<int> {
   @override
   int build() => 0;
@@ -751,7 +758,7 @@ final reminderPlanProvider = Provider<List<PlannedReminder>?>((ref) {
 final homeWidgetDataProvider = Provider<HomeWidgetData?>((ref) {
   ref.watch(reminderClockProvider);
   if (ref.watch(sessionUserProvider) == null) return null;
-  final today = todayKey();
+  final today = ref.watch(todayProvider);
   final entries = ref.watch(dayEntriesProvider(today)).value;
   final streak = ref.watch(streakProvider).value;
   final goals = ref.watch(dayGoalsProvider(today));
@@ -882,12 +889,13 @@ class NutritionActions {
       density: input.density,
       source: source,
       createdBy: uid,
+      fiberMissing: input.fiberMissing,
     );
   }
 
   Future<Food> updateFood(Food food, FoodInput input) async {
     await _b.foods.updateFood(food.id, input);
-    return food.copyWith(input: input, fiberMissing: false);
+    return food.copyWith(input: input);
   }
 
   /// Importa la semilla y completa la fibra de los alimentos propios que no la tenían.

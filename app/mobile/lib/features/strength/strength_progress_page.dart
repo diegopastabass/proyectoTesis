@@ -133,7 +133,8 @@ class _StrengthProgressPageState extends ConsumerState<StrengthProgressPage> {
             () {
               final history = exerciseHistory(workouts, f.exerciseId);
               final best = history.reduce((b, h) => h.maxKg > b.maxKg || (h.maxKg == b.maxKg && h.repsAtMax > b.repsAtMax) ? h : b);
-              final gain = history.last.best1RM - history.first.best1RM;
+              final estimates = [for (final h in history) if (h.best1RM > 0) h.best1RM];
+              final gain = estimates.length < 2 ? 0.0 : estimates.last - estimates.first;
               final exUnit = unitForExercise(f.exerciseId, workouts, fallback: unit);
               return ListTile(
                 onTap: () => context.push('/fuerza/ejercicios/${Uri.encodeComponent(f.exerciseId)}'),
@@ -144,9 +145,9 @@ class _StrengthProgressPageState extends ConsumerState<StrengthProgressPage> {
                   style: TextStyle(fontSize: 12, color: c.faint),
                 ),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (history.length > 1 && gain != 0)
+                  if (gain != 0)
                     Tooltip(
-                      message: 'Cambio del 1RM estimado desde la primera sesión',
+                      message: 'Cambio del 1RM estimado desde la primera vez',
                       child: Text('${gain > 0 ? '+' : '−'}${formatWeight(round1(gain.abs()), exUnit)}',
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: gain > 0 ? c.success : c.faint)),
                     ),

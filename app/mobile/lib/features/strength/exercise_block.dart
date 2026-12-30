@@ -323,10 +323,10 @@ class _SetTable extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: cells(
-          serie: Text('SERIE', textAlign: TextAlign.center, style: head),
-          prev: Text('ANTERIOR', style: head),
-          kg: Text(unit.symbol.toUpperCase(), textAlign: TextAlign.center, style: head),
-          reps: Text('REPS', textAlign: TextAlign.center, style: head),
+          serie: FittedBox(fit: BoxFit.scaleDown, child: Text('SERIE', style: head)),
+          prev: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('ANTERIOR', style: head)),
+          kg: FittedBox(fit: BoxFit.scaleDown, child: Text(unit.symbol.toUpperCase(), style: head)),
+          reps: FittedBox(fit: BoxFit.scaleDown, child: Text('REPS', style: head)),
           check: onToggleDone != null ? Icon(Icons.check, size: 14, color: c.faint) : null,
           options: const SizedBox(),
         ),

@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/cardio_providers.dart';
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/ai/ai_models.dart';
@@ -23,6 +24,7 @@ import '../../core/training/load.dart';
 import '../../data/ai/ai_service.dart';
 import '../../ui/format.dart';
 import '../../ui/sim_widgets.dart';
+import '../../ui/rpe.dart' show formatLoad;
 import '../../ui/widgets.dart';
 
 (String, String, Color) _zoneText(RatioZone z, AppColors c) => switch (z) {
@@ -107,10 +109,14 @@ class TrainingLoadPage extends ConsumerWidget {
         if (series.days.isNotEmpty) _AiFatigueCard(brief: brief),
         for (final a in alerts) AlertCard(alert: a),
         TileGrid(columns: 3, children: [
-          StatTile(icon: Icons.fitness_center, label: 'Fuerza', value: '${view.strength.week.round()}', caption: 'UA en 7 días'),
-          StatTile(icon: Icons.directions_run, label: 'Cardio', value: '${view.cardio.week.round()}', caption: 'UA en 7 días'),
-          StatTile(icon: Icons.bolt, label: 'Total', value: '${(view.strength.week + view.cardio.week).round()}', caption: 'UA en 7 días'),
+          StatTile(icon: Icons.fitness_center, label: 'Fuerza', value: '${view.strength.week.round()}', caption: 'pts en 7 días'),
+          StatTile(icon: Icons.directions_run, label: 'Cardio', value: '${view.cardio.week.round()}', caption: 'pts en 7 días'),
+          StatTile(icon: Icons.bolt, label: 'Total', value: '${(view.strength.week + view.cardio.week).round()}', caption: 'pts en 7 días'),
         ]),
+        Text(
+          'Los puntos de carga (pts) son tu esfuerzo, de 1 a 10, por los minutos de cada sesión. Así fuerza y cardio se suman en la misma medida.',
+          style: TextStyle(fontSize: 11, height: 1.4, color: c.faint),
+        ),
         if (reliable) _SourcesCard(view: view),
         AppCard(
           padding: const EdgeInsets.all(14),
@@ -170,7 +176,7 @@ class TrainingLoadPage extends ConsumerWidget {
               onSelected: (v) => ref.read(fatigueThresholdProvider.notifier).set(v),
             ),
             const SizedBox(height: 8),
-            Text('1,3 es el límite de lo habitual según Gabbett (2016); el valor se ajustará con las pruebas del prototipo.', style: TextStyle(fontSize: 11, color: c.faint)),
+            Text('1,3 es el límite de lo habitual según Gabbett (2016).', style: TextStyle(fontSize: 11, color: c.faint)),
           ]),
         ),
       ]);
@@ -187,7 +193,8 @@ String _signature(String s) {
   return h.toRadixString(16);
 }
 
-/// Explicación de la semana escrita por el asistente con las cifras del motor.
+/// Explicación de la semana escrita por el asistente con las cifras del motor. Se pide
+/// con un toque: abrir la pantalla no envía nada.
 class _AiFatigueCard extends ConsumerStatefulWidget {
   const _AiFatigueCard({required this.brief});
 
@@ -201,6 +208,8 @@ class _AiFatigueCardState extends ConsumerState<_AiFatigueCard> {
   FatigueSummary? _summary;
   Object? _error;
   bool _loading = false;
+
+  /// Datos con que se escribió la explicación: con otros ya no vale.
   String? _shownFor;
 
   String get _sig => _signature(jsonEncode(widget.brief));
@@ -208,35 +217,30 @@ class _AiFatigueCardState extends ConsumerState<_AiFatigueCard> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrAsk());
+    _loadSaved();
   }
 
   @override
   void didUpdateWidget(_AiFatigueCard old) {
     super.didUpdateWidget(old);
-    // Llegó un dato nuevo (otra sesión, otra alerta): se vuelve a explicar.
-    if (_shownFor != null && _shownFor != _sig && !_loading) WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrAsk());
+    if (_shownFor != _sig && !_loading) _loadSaved();
   }
 
-  void _loadOrAsk() {
-    if (!mounted) return;
-    final sig = _sig;
+  /// Muestra la última explicación si se escribió con estos mismos datos.
+  void _loadSaved() {
+    _summary = null;
+    _shownFor = null;
+    _error = null;
     final raw = ref.read(localStoreProvider).fatigueSummary;
-    if (raw != null) {
-      try {
-        final j = jsonDecode(raw) as Map<String, dynamic>;
-        if (j['firma'] == sig) {
-          setState(() {
-            _summary = FatigueSummary.fromJson((j['resumen'] as Map).cast<String, dynamic>());
-            _shownFor = sig;
-          });
-          return;
-        }
-      } on Object {
-        // Guardado con otro formato: se pide de nuevo.
-      }
+    if (raw == null) return;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      if (j['firma'] != _sig) return;
+      _summary = FatigueSummary.fromJson((j['resumen'] as Map).cast<String, dynamic>());
+      _shownFor = _sig;
+    } on Object {
+      // Guardado con otro formato: se pide de nuevo.
     }
-    if (ref.read(aiServiceProvider).mode != AiMode.off) _ask();
   }
 
   Future<void> _ask() async {
@@ -277,7 +281,7 @@ class _AiFatigueCardState extends ConsumerState<_AiFatigueCard> {
           const GradientIcon(Icons.auto_awesome, size: 30),
           const SizedBox(width: 10),
           Expanded(child: Text('Lo que dice el asistente', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong))),
-          IconButton(tooltip: 'Volver a explicar', onPressed: _loading ? null : _ask, icon: Icon(Icons.refresh, size: 20, color: c.muted)),
+          if (s != null) IconButton(tooltip: 'Volver a explicar', onPressed: _loading ? null : _ask, icon: Icon(Icons.refresh, size: 20, color: c.muted)),
         ]),
         const SizedBox(height: 8),
         if (_loading && s == null)
@@ -286,9 +290,22 @@ class _AiFatigueCardState extends ConsumerState<_AiFatigueCard> {
             const SizedBox(width: 10),
             Expanded(child: Text('Leyendo tu semana…', style: TextStyle(fontSize: 13, color: c.muted))),
           ])
-        else if (_error != null && s == null)
-          Text(_error is AiException ? (_error! as AiException).message : 'No se pudo preparar la explicación.', style: TextStyle(fontSize: 13, color: c.danger))
-        else if (s != null) ...[
+        else if (s == null) ...[
+          Text(
+            switch (_error) {
+              null => 'Puede explicarte con palabras simples de dónde viene tu carga y qué te conviene hacer.',
+              final AiException e => e.message,
+              _ => 'No se pudo preparar la explicación.',
+            },
+            style: TextStyle(fontSize: 13, height: 1.35, color: _error == null ? c.muted : c.danger),
+          ),
+          const SizedBox(height: 10),
+          FilledButton.tonalIcon(
+            onPressed: _ask,
+            icon: Icon(_error == null ? Icons.auto_awesome : Icons.refresh, size: 18),
+            label: Text(_error == null ? 'Explicar mi semana' : 'Reintentar'),
+          ),
+        ] else ...[
           if (s.headline.isNotEmpty) Text(s.headline, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.25, color: c.fgStrong)),
           if (s.summary.isNotEmpty) ...[const SizedBox(height: 4), Text(s.summary, style: TextStyle(fontSize: 14, height: 1.4, color: c.fg))],
           for (final p in s.points)
@@ -314,9 +331,11 @@ class _AiFatigueCardState extends ConsumerState<_AiFatigueCard> {
         ],
         const SizedBox(height: 8),
         Text(
-          ai.mode == AiMode.demo
-              ? 'Modo demostración: texto de ejemplo con tus cifras.'
-              : 'Escrito por Gemini con las cifras de esta pantalla (sin tus datos personales). Las cifras y las alertas son las del motor de la app; es apoyo, no un diagnóstico.',
+          switch (ai.mode) {
+            AiMode.demo => 'Modo demostración: texto de ejemplo con tus cifras.',
+            _ when s == null => 'Al pedirla, se envían a Gemini (Google) las cifras de esta pantalla, sin tu nombre ni otros datos personales.',
+            _ => 'Escrito por Gemini con las cifras de esta pantalla (sin tus datos personales). Las cifras y las alertas son las de la app; es apoyo, no un diagnóstico.',
+          },
           style: TextStyle(fontSize: 11, color: c.faint, height: 1.35),
         ),
       ]),
@@ -351,7 +370,7 @@ class _SourcesCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Reciente ${d.state.atl.round()} · habitual ${d.state.ctl.round()} UA por día${r == null ? '' : ' · razón ${_ratioText(r)}'}',
+            'Reciente ${d.state.atl.round()} · habitual ${d.state.ctl.round()} pts por día${r == null ? '' : ' · razón ${_ratioText(r)}'}',
             style: TextStyle(fontSize: 12, color: c.faint, fontFeatures: tabular),
           ),
         ]),
@@ -469,14 +488,14 @@ class _SessionsCard extends StatelessWidget {
       for (final s in sessions)
         ListTile(
           dense: true,
-          onTap: () => context.push(s.route),
+          onTap: () => context.openSection(s.route),
           leading: Icon(s.load.kind == LoadKind.strength ? Icons.fitness_center : Icons.directions_run, size: 20, color: s.load.kind == LoadKind.strength ? c.primary : c.kcal),
           title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.fgStrong)),
           subtitle: Text(
             '${capitalize(relativeDay(s.load.date))} · ${s.load.minutes.round()} min · RPE ${s.load.rpe}${s.load.estimated ? ' estimado' : ''}',
             style: TextStyle(fontSize: 12, color: s.load.estimated ? c.warning : c.muted),
           ),
-          trailing: Text('${s.load.load.round()} UA', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: tabular)),
+          trailing: Text(formatLoad(s.load.load), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: tabular)),
         ),
       if (view.mostlyEstimated)
         Padding(
@@ -608,7 +627,7 @@ class _FatigueAlertPageState extends ConsumerState<FatigueAlertPage> {
         appBar: AppBar(title: const Text('Alerta de fatiga')),
         body: PageBody(children: [
           const AppCard(child: EmptyState(icon: Icons.check_circle_outline, title: 'Esta alerta ya no está vigente', message: 'La respondiste o cambiaron tus datos.')),
-          FilledButton(onPressed: () => context.go('/carga'), child: const Text('Ver mi carga')),
+          FilledButton(onPressed: () => context.go('/fuerza/carga'), child: const Text('Ver mi carga')),
         ]),
       );
     }
@@ -618,7 +637,7 @@ class _FatigueAlertPageState extends ConsumerState<FatigueAlertPage> {
     return Scaffold(
       appBar: AppBar(title: Text(alert.kind == AlertKind.crossFatigue ? 'Alerta de fatiga' : 'Aviso')),
       bottomNavigationBar: _response != null
-          ? BottomActions(children: [FilledButton(onPressed: () => context.canPop() ? context.pop() : context.go('/carga'), child: const Text('Volver a mi resumen'))])
+          ? BottomActions(children: [FilledButton(onPressed: () => context.canPop() ? context.pop() : context.go('/fuerza/carga'), child: const Text('Volver a mi resumen'))])
           : BottomActions(children: [
               if (hasPlanChoice) ...[
                 FilledButton(onPressed: () => _respond(alert, ResponseKind.followed), child: const Text('Seguir la sugerencia')),

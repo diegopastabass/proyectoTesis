@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/cardio_providers.dart';
 import '../../app/sim_providers.dart';
 import '../../app/modules.dart';
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/activity/calendar.dart';
@@ -128,7 +129,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
               restDays: ref.watch(streakRestDaysProvider).value ?? const {},
               onRestDays: (days) => runGuarded(context, () => ref.read(nutritionActionsProvider).saveStreakRestDays(days)),
             ),
-            if (!ref.watch(reminderSettingsProvider).any)
+            if (!ref.watch(reminderSettingsProvider).configured)
               AppCard(
                 padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
                 onTap: () => context.push('/notificaciones'),
@@ -191,7 +192,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 Navigator.pop(sheet);
-                context.go('/?d=$date');
+                context.openDiary(date);
               },
             ),
             for (final w in workouts)

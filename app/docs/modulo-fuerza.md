@@ -69,6 +69,7 @@
 - Arriba se ven el **cronómetro**, el **peso total** acumulado y las series hechas.
 - La sesión se guarda en el dispositivo mientras dura: **sobrevive a recargar o cerrar la pestaña**. Desde otras pantallas del módulo aparece un botón flotante para volver a ella.
 - **Terminar** (arriba y al final de la lista, donde se llega tras la última serie) guarda solo las series marcadas (avisa si quedan sin marcar). **Descartar** pide confirmación.
+- **Sesión que quedó abierta** (30-12-2026): si pasaron 30 minutos o más desde la última serie, al terminar la app pregunta a qué hora fue. Tras 6 horas sin marcar nada la da por olvidada: en vez del cronómetro dice desde cuándo está abierta (`isForgotten` en `core/strength/session.dart`).
 
 ### 2.2.1 Kilos y libras (app iOS, 09-11-2026)
 
@@ -110,7 +111,7 @@ Antes, al terminar el descanso llegaba una notificación que desaparecía en seg
 
 ### 2.3 Al terminar: resumen y avances
 
-- **Peso total levantado** de la sesión: suma de kg × repeticiones de todas las series efectivas (el calentamiento no cuenta, para no inflar el número). Se compara con la última vez que hiciste la misma rutina (+/− %).
+- **Peso total levantado** de la sesión: suma de kg × repeticiones de todas las series efectivas (el calentamiento no cuenta, para no inflar el número). Se compara con la última vez que hiciste la misma rutina (+/− %). Una sesión libre se compara con la última que comparta más de la mitad de los ejercicios (`comparableWorkout`).
 - Series, repeticiones y duración.
 - **Tus avances**: mensajes de motivación calculados comparando solo con sesiones anteriores. Se muestran hasta 6, ordenados por relevancia:
 
@@ -132,7 +133,7 @@ Antes, al terminar el descanso llegaba una notificación que desaparecía en seg
 ### 2.4 Progreso
 
 1. **Peso total por sesión:** curva del volumen de cada sesión, filtrable por rutina (por defecto la más frecuente; también "Todas"). Tocar un punto abre esa sesión.
-2. **Curva por ejercicio** (ficha del ejercicio), con cuatro métricas: **1RM estimado** (fórmula de Epley: kg × (1 + reps/30)), **peso máximo**, **volumen** y **repeticiones máximas** (la única en ejercicios sin peso). Incluye mejores marcas e historial.
+2. **Curva por ejercicio** (ficha del ejercicio), con cuatro métricas: **1RM estimado** (fórmula de Epley: kg × (1 + reps/30), solo con series de hasta 10 repeticiones), **peso máximo**, **volumen** y **repeticiones máximas** (la única en ejercicios sin peso). Incluye mejores marcas e historial.
 3. **Mapa de calor tipo calendario** (semanas de lunes a domingo) que muestra qué días entrenaste: gris sin entrenar, verde claro 1 sesión, verde 2 o más. Se adapta al ancho (≈ 4 meses en el teléfono, ~9 en escritorio). Tocar un día abre esa sesión.
 4. **Indicadores:** días entrenados este mes, racha de semanas seguidas (la semana actual no corta la racha si aún no entrenas) y total de sesiones.
 5. En la lista de ejercicios: sesiones, mejor serie y cambio del 1RM estimado desde la primera vez.

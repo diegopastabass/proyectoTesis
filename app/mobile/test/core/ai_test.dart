@@ -123,6 +123,14 @@ void main() {
     });
   });
 
+  group('etiqueta', () {
+    test('distingue una fibra en 0 de una que el envase no declara', () {
+      NutritionLabel read(Map<String, dynamic> per100) => NutritionLabel.fromJson({'nombre': 'Yogur', 'por100g': per100});
+      expect(read({'kcal': 62, 'proteina': 10, 'fibra': 0}).fiberMissing, isFalse);
+      expect(read({'kcal': 62, 'proteina': 10}).fiberMissing, isTrue);
+    });
+  });
+
   group('sesión contada', () {
     final index = ExerciseIndex(const [
       Exercise(id: 'Barbell_Squat', name: 'Sentadilla con barra', nameEn: 'Barbell Squat', primary: ['quadriceps']),
@@ -153,6 +161,27 @@ void main() {
       final saved = finishWorkout(w, 10000000, (id) => id);
       expect(saved.exercises[1].sets.single.kg, closeTo(61.2, 0.1));
       expect(saved.exercises.first.sets.first.type, SetType.normal);
+    });
+
+    test('entiende el día que se menciona', () {
+      const wednesday = '2026-12-30';
+      expect(mentionedDay('Ayer hice sentadilla 4x8', wednesday), '2026-12-29');
+      expect(mentionedDay('anteayer, banca 60 kg', wednesday), '2026-12-28');
+      expect(mentionedDay('hace 3 días hice pierna', wednesday), '2026-12-27');
+      expect(mentionedDay('El lunes hice espalda', wednesday), '2026-12-28');
+      expect(mentionedDay('el miércoles entrené pecho', wednesday), '2026-12-23', reason: 'dicho un miércoles, es el de la semana pasada');
+      expect(mentionedDay('sentadilla 4x8 con 80', wednesday), isNull);
+      expect(mentionedDay('press militar de rayer 3x10', wednesday), isNull, reason: 'solo palabras completas');
+    });
+
+    test('una sesión de otro día se guarda en ese día y a su hora', () {
+      final now = DateTime(2026, 12, 30, 10).millisecondsSinceEpoch;
+      final ended = DateTime(2026, 12, 29, 19, 30).millisecondsSinceEpoch;
+      final w = workoutFromImport(matchExercises(parsed, index), now: now, endedAt: ended);
+      final saved = finishWorkout(w, now, (id) => id);
+      expect(saved.date, '2026-12-29');
+      expect(saved.finishedAt, ended);
+      expect(saved.finishedAt - saved.startedAt, 10 * 60000);
     });
   });
 

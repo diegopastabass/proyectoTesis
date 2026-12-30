@@ -101,14 +101,15 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
   late final _brand = TextEditingController(text: widget.food?.brand ?? '');
   late final _aliases = TextEditingController(text: widget.food?.aliases.join(', ') ?? '');
   late final Map<MacroKey, TextEditingController> _macros = {
-    for (final k in MacroKey.values) k: TextEditingController(text: widget.food == null ? '' : plain(widget.food!.per100g[k])),
+    for (final k in MacroKey.values)
+      k: TextEditingController(text: widget.food == null || (k == MacroKey.fiber && widget.food!.fiberMissing) ? '' : plainEs(widget.food!.per100g[k])),
   };
   late final List<_Row> _rows = () {
     final f = widget.food;
     if (f == null) return [_Row('unidad', '')];
     return [
-      for (final p in f.portions) _Row(p.name, plain(p.grams)),
-      if (f.density != null) _Row('ml', plain(f.density!)),
+      for (final p in f.portions) _Row(p.name, plainEs(p.grams)),
+      if (f.density != null) _Row('ml', plainEs(f.density!)),
     ];
   }();
   _Lookup _lookup = const _Idle();
@@ -139,12 +140,13 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
     final per100g = draft.per100g;
     if (per100g != null) {
       for (final k in MacroKey.values) {
-        if (_macros[k]!.text.trim().isEmpty) _macros[k]!.text = plain(per100g[k]);
+        if (k == MacroKey.fiber && draft.fiberMissing) continue;
+        if (_macros[k]!.text.trim().isEmpty) _macros[k]!.text = plainEs(per100g[k]);
       }
     }
     if (draft.servingGrams != null && !_rows.any((r) => _sameName(r.name, 'porción'))) {
       _rows.removeWhere((r) => r.name == 'unidad' && r.grams.text.trim().isEmpty);
-      _rows.add(_Row('porción', plain(draft.servingGrams!)));
+      _rows.add(_Row('porción', plainEs(draft.servingGrams!)));
     }
     _offSource = FoodSource(type: FoodSourceType.off, ref: draft.barcode, license: 'ODbL');
   }
@@ -173,11 +175,12 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
         if (label.name != null && _name.text.trim().isEmpty) _name.text = label.name!;
         if (label.brand != null && _brand.text.trim().isEmpty) _brand.text = label.brand!;
         for (final k in MacroKey.values) {
-          if (_macros[k]!.text.trim().isEmpty) _macros[k]!.text = plain(round1(label.per100g![k]));
+          if (k == MacroKey.fiber && label.fiberMissing) continue;
+          if (_macros[k]!.text.trim().isEmpty) _macros[k]!.text = plainEs(round1(label.per100g![k]));
         }
         if (label.servingGrams != null && !_rows.any((r) => _sameName(r.name, 'porción'))) {
           _rows.removeWhere((r) => r.name == 'unidad' && r.grams.text.trim().isEmpty);
-          _rows.add(_Row('porción', plain(label.servingGrams!)));
+          _rows.add(_Row('porción', plainEs(label.servingGrams!)));
         }
         _labelStatus = 'Etiqueta leída por el asistente. Compara los valores con el envase antes de guardar.';
       });
@@ -231,11 +234,12 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
     final p = _num(MacroKey.protein);
     final cb = _num(MacroKey.carbs);
     final f = _num(MacroKey.fat);
+    final fiberMissing = _macros[MacroKey.fiber]!.text.trim().isEmpty;
     final values = <MacroKey, double>{};
     for (final k in MacroKey.values) {
       var v = _num(k);
       if (k == MacroKey.kcal && v == null && p != null && cb != null && f != null) v = estimateKcal(p, cb, f).toDouble();
-      if (k == MacroKey.fiber && _macros[k]!.text.trim().isEmpty) v = 0;
+      if (k == MacroKey.fiber && fiberMissing) v = 0;
       if (v == null || v < 0) {
         setState(() => _error = 'Revisa el valor de ${macroMeta[k]!.label.toLowerCase()}.');
         return;
@@ -259,6 +263,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
           if (r.name != 'ml' && (parseNum(r.grams.text) ?? 0) > 0) Portion(name: r.name.trim(), grams: parseNum(r.grams.text)!),
       ],
       density: density != null && density > 0 ? density : null,
+      fiberMissing: fiberMissing,
     );
     setState(() => _saving = true);
     try {
@@ -390,7 +395,11 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
                     controller: _macros[key],
                     textAlign: TextAlign.center,
                     dense: true,
-                    hint: key == MacroKey.kcal && estimated != null ? '$estimated' : '0',
+                    hint: switch (key) {
+                      MacroKey.kcal when estimated != null => '$estimated',
+                      MacroKey.fiber => '–',
+                      _ => '0',
+                    },
                     onChanged: (_) => setState(() {}),
                   ),
                 ]),
@@ -403,7 +412,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
                 style: TextStyle(fontSize: 11, color: c.warning, height: 1.4)),
           ],
           const SizedBox(height: 6),
-          Text('La fibra es opcional. Copia los carbohidratos tal como vienen en la etiqueta (según el país o la fuente, pueden incluir o no la fibra).',
+          Text('Si la etiqueta no trae la fibra, déjala vacía: quedará sin dato, no en 0. Copia los carbohidratos tal como vienen en la etiqueta (según el país o la fuente, pueden incluir o no la fibra).',
               style: small),
         ]),
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

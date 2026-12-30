@@ -225,6 +225,8 @@ Una rutina es "pesada de pierna" si al menos un tercio de sus series efectivas s
 
 Si más de la mitad de las sesiones de la última semana tienen el RPE estimado, las alertas de carga bajan un nivel y lo dicen (RNF-03, indicador de confianza). Cada alerta tiene un id estable mientras la situación sea la misma (por ejemplo `fatiga-2026-11-10-strength`), para no repetir una ya respondida.
 
+Desde el 30-12-2026, las alertas que duran varios días (como el aumento brusco) llevan en su id el día en que empezó el episodio (`carga-2026-12-27`), que termina tras 3 días seguidos sin la causa. Así, una alerta respondida no vuelve al día siguiente (`isAnswered`), y responder una fatiga cruzada vale también para el aumento de carga que la provocó.
+
 ### Ejemplo de valor conocido
 
 `exampleAlertContext()`: seis semanas de ciclismo de 60 min (RPE 4) día por medio y fuerza martes y viernes (60 min, RPE 6), y una última semana con 150, 90, 120 y 90 min de bici (RPE 6–7). La razón queda en 2,00, la fatiga viene del cardio, mañana el plan tiene pierna, y la alerta dice: *"Vienes con harta carga y mañana toca fuerza (Pierna A)"* con la sugerencia de bajar 10–20 % el peso. Es el caso que pide la tesis para el objetivo 5 (alerta generada con datos simulados).
@@ -245,12 +247,12 @@ Si más de la mitad de las sesiones de la última semana tienen el RPE estimado,
 La pantalla `/carga` reúne todo lo de la fatiga cruzada, en este orden:
 
 1. **Estado:** la zona de la razón aguda/crónica con su valor (o "faltan datos" con menos de 28 días).
-2. **Lo que dice el asistente:** explicación en palabras escrita por Gemini con las cifras del motor ([ia-gemini.md](ia-gemini.md) §7).
+2. **Lo que dice el asistente:** explicación en palabras escrita por Gemini con las cifras del motor ([ia-gemini.md](ia-gemini.md) §7), solo cuando la persona toca **"Explicar mi semana"**.
 3. **Alertas** vigentes del motor (fase 2).
-4. **Carga de la semana** por disciplina (UA en 7 días).
+4. **Carga de la semana** por disciplina (en puntos, sumando 7 días).
 5. **De dónde viene la carga:** parte de la semana de fuerza y de cardio, con su carga reciente y habitual por día y su razón propia.
 6. **Barras de la semana**, **razón aguda/crónica en el tiempo** (banda verde de 0,8 a 1,3 y el umbral de aviso punteado) y **carga reciente frente a la habitual**.
-7. **Sesiones de la semana**, cada una con minutos, RPE (marcado si es estimado) y su carga en UA; tocarla abre la sesión. Si la mayoría tiene el RPE estimado, se sugiere anotarlo.
+7. **Sesiones de la semana**, cada una con minutos, RPE (marcado si es estimado) y su carga en puntos; tocarla abre la sesión. Si la mayoría tiene el RPE estimado, se sugiere anotarlo.
 8. **Avisar desde** (umbral configurable).
 
 Se entra desde Fuerza y desde Cardio ("Carga y fatiga cruzada"). La lógica nueva está en `lib/core/training/fatigue_view.dart` y se prueba en `test/core/steps_and_fatigue_test.dart`.

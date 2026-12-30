@@ -37,7 +37,7 @@ class RecipesPage extends ConsumerWidget {
                 leading: Icon(Icons.menu_book_outlined, color: c.primary),
                 title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Wrap(spacing: 8, children: [
-                  Text('${plain(r.servings)} porc. · ${r.ingredients.length} ingr. · por porción', style: TextStyle(fontSize: 11, color: c.faint)),
+                  Text('${plainEs(r.servings)} porc. · ${r.ingredients.length} ingr. · por porción', style: TextStyle(fontSize: 11, color: c.faint)),
                   MacroInline(r.perServing, fontSize: 11),
                 ]),
                 trailing: Icon(Icons.chevron_right, color: c.faint),

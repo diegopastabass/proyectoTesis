@@ -31,7 +31,7 @@ Se usa la escala **CR-10 de Foster** (1–10), que sirve igual para pesas y para
 
 ## 2. Carga de una sesión
 
-**Carga = RPE × minutos**, en unidades arbitrarias (UA) (método sRPE de Foster et al., 2001). Ejemplos: 60 min de pesas a 7 = 420 UA; 45 min de carrera a 8 = 360 UA.
+**Carga = RPE × minutos**, en unidades arbitrarias (UA) (método sRPE de Foster et al., 2001). La app las muestra como **puntos**. Ejemplos: 60 min de pesas a 7 = 420 UA; 45 min de carrera a 8 = 360 UA.
 
 | | Minutos | Si no hay RPE |
 |---|---|---|

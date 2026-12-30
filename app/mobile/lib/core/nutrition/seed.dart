@@ -18,6 +18,18 @@ List<Food> seedFoodsFromJson(Map<String, dynamic> json, String createdBy) {
   ];
 }
 
+/// Completa con el catálogo base la fibra de los alimentos que se guardaron antes de
+/// existir ese dato. Así cuenta al registrar, sin esperar a corregir lo guardado ni
+/// importar quién creó el alimento.
+List<Food> withSeedFiber(List<Food> foods, List<Food> seed) {
+  if (!foods.any((f) => f.fiberMissing)) return foods;
+  final base = {for (final f in seed) f.id: f.per100g.fiber};
+  return [
+    for (final f in foods)
+      if (f.fiberMissing && base.containsKey(f.id)) f.withFiber(base[f.id]!) else f,
+  ];
+}
+
 class SeedPlan {
   const SeedPlan({required this.missing, required this.fiberPatches});
 

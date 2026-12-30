@@ -38,7 +38,7 @@ String sinceText(String from, String to) {
   return 'hace $days días';
 }
 
-String _reps(double r) => plain(r);
+String _reps(double r) => plainEs(r);
 
 /// Peso guardado (kg) en la unidad en que se anotó el ejercicio: "60 kg", "135 lb".
 String _w(double kg, WeightUnit unit) =>
@@ -84,7 +84,8 @@ Insight? _exerciseInsight(String name, String id, ExerciseSession cur, List<Exer
       text: 'Más repeticiones en $name: ${_reps(cur.maxReps)} (antes ${_reps(prev.maxReps)}).',
     );
   }
-  if (cur.best1RM > 0 && cur.best1RM > best1RM + 0.05) {
+  // Sin una estimación anterior no hay con qué comparar.
+  if (best1RM > 0 && cur.best1RM > best1RM + 0.05) {
     return Insight(
       kind: InsightKind.record,
       priority: 90,
@@ -122,13 +123,11 @@ List<Insight> workoutInsights(Workout current, List<Workout> all, {int limit = 6
   final out = <Insight>[];
   final fresh = <String>[];
 
-  for (final e in current.exercises) {
-    if (e.sets.isEmpty) continue;
-    final history = [
-      for (final w in before)
-        for (final x in w.exercises)
-          if (x.exerciseId == e.exerciseId && x.sets.isNotEmpty) summarizeExercise(w, x),
-    ];
+  for (final id in {for (final e in current.exercises) e.exerciseId}) {
+    // Un mensaje por ejercicio, con todas sus series aunque estén en dos partes.
+    final e = exerciseInWorkout(current, id);
+    if (e == null) continue;
+    final history = exerciseHistory(before, id);
     if (history.isEmpty) {
       fresh.add(e.name);
       continue;
@@ -147,10 +146,8 @@ List<Insight> workoutInsights(Workout current, List<Workout> all, {int limit = 6
     ));
   }
 
-  // Volumen contra la última vez que se hizo la misma rutina.
-  final same = before
-      .where((w) => current.routineId != null ? w.routineId == current.routineId : w.name == current.name)
-      .lastOrNull;
+  // Volumen contra la última vez que se hizo la misma rutina (o una sesión parecida).
+  final same = comparableWorkout(current, before);
   if (same != null) {
     final cur = workoutVolume(current);
     final prev = workoutVolume(same);

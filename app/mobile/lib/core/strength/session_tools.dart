@@ -154,6 +154,7 @@ LiveRecord? liveRecord({required double kg, required double reps, required List<
   // Medio kilo de margen: el redondeo de libras a kg no cuenta como récord.
   if (kg > bestKg + 0.5) return LiveRecord(RecordKind.weight, kg, bestKg);
   final e1rm = estimate1RM(kg, reps);
-  if (e1rm > best1rm + 0.5) return LiveRecord(RecordKind.oneRepMax, e1rm, best1rm);
+  // Si antes solo hubo series largas no hay 1RM con qué comparar.
+  if (best1rm > 0 && e1rm > best1rm + 0.5) return LiveRecord(RecordKind.oneRepMax, e1rm, best1rm);
   return null;
 }

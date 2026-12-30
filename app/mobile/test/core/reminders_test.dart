@@ -22,6 +22,15 @@ Workout workout(String date, String? routineId) =>
 
 void main() {
   group('recordatorios', () {
+    test('las alertas de fatiga activadas no cuentan como recordatorios elegidos', () {
+      const fresh = ReminderSettings();
+      expect((fresh.any, fresh.reminds, fresh.configured), (true, false, false));
+      expect(fresh.copyWith(streak: true).configured, isTrue);
+      // Quien los apagó todos ya decidió: no se le vuelve a invitar.
+      final off = ReminderSettings.fromJson(fresh.copyWith(fatigue: false).toJson());
+      expect((off.any, off.configured), (false, true));
+    });
+
     test('hoy solo programa lo que aún no pasó ni se registró', () {
       final today = planReminders(
         all,

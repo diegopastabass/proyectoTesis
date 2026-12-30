@@ -59,7 +59,7 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
 
   void _continue() {
     ref.read(recordingProvider.notifier).resume();
-    context.go('/cardio/grabar');
+    context.pushReplacement('/cardio/grabar');
   }
 
   @override
@@ -155,18 +155,6 @@ class _SaveActivityPageState extends ConsumerState<SaveActivityPage> {
               'La ruta es muy corta (${formatMeters(stats.distanceM)}). Puedes guardarla igual o descartarla.',
               style: TextStyle(fontSize: 12, color: c.warning),
             ),
-          AppCard(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Icon(Icons.add_a_photo_outlined, color: c.faint),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text('Fotos de la ruta: en la próxima versión.', style: TextStyle(fontSize: 12, color: c.muted)),
-                ),
-              ],
-            ),
-          ),
           FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: _saving ? null : _save,

@@ -3,7 +3,7 @@ import 'models.dart';
 
 /// Borrador de alimento armado desde un producto de Open Food Facts; el usuario lo revisa.
 class OffDraft {
-  const OffDraft({required this.barcode, required this.name, this.brand, this.per100g, this.servingGrams, required this.url});
+  const OffDraft({required this.barcode, required this.name, this.brand, this.per100g, this.fiberMissing = false, this.servingGrams, required this.url});
 
   final String barcode;
   final String name;
@@ -11,6 +11,9 @@ class OffDraft {
 
   /// null cuando el producto no trae información nutricional.
   final Macros? per100g;
+
+  /// La ficha no trae la fibra (en `per100g` queda en 0).
+  final bool fiberMissing;
 
   /// Gramos de una porción según la etiqueta.
   final double? servingGrams;
@@ -34,6 +37,7 @@ OffDraft mapOffProduct(String code, Map<String, dynamic> product) {
   final protein = _num(n['proteins_100g']);
   final carbs = _num(n['carbohydrates_100g']);
   final fat = _num(n['fat_100g']);
+  final fiber = _num(n['fiber_100g']);
   final hasNutrition = [kcal, protein, carbs, fat].any((v) => v != null);
 
   return OffDraft(
@@ -46,9 +50,10 @@ OffDraft mapOffProduct(String code, Map<String, dynamic> product) {
             protein: round1(protein ?? 0),
             carbs: round1(carbs ?? 0),
             fat: round1(fat ?? 0),
-            fiber: round1(_num(n['fiber_100g']) ?? 0),
+            fiber: round1(fiber ?? 0),
           )
         : null,
+    fiberMissing: fiber == null,
     servingGrams: _num(product['serving_quantity']),
     url: 'https://world.openfoodfacts.org/product/$code',
   );

@@ -79,7 +79,7 @@ void main() {
     test('sin una sesión de la otra disciplina cerca: aumento brusco, menos grave', () {
       final base = exampleAlertContext(now);
       final noPlan = fatigueAlerts(withPlan(base, null)).first;
-      expect((noPlan.kind, noPlan.severity, noPlan.id), (AlertKind.loadSpike, Severity.warning, 'carga-2026-11-09'));
+      expect((noPlan.kind, noPlan.severity, noPlan.id), (AlertKind.loadSpike, Severity.warning, 'carga-${noPlan.since}'));
       // La fatiga viene del cardio: más cardio mañana no es "la otra disciplina".
       final sameKind = fatigueAlerts(withPlan(base, planWith([cardioOn(2, CardioIntensity.long)]))).first;
       expect(sameKind.kind, AlertKind.loadSpike);
@@ -178,6 +178,46 @@ void main() {
       final alerts = fatigueAlerts(c);
       expect(alerts.map((a) => a.kind), isNot(contains(AlertKind.lowEnergy)));
       expect(alerts.first.why.map((r) => r.text), contains(contains('40 % menos de lo que gastas')));
+    });
+  });
+
+  group('una alerta respondida no vuelve mientras dure su causa', () {
+    SuggestionResponse answer(FatigueAlert a, String date) =>
+        SuggestionResponse(id: a.id, kind: a.kind.name, response: ResponseKind.dismissed, date: date);
+    FatigueAlert? spike(DateTime at, AlertContext base) => fatigueAlerts(withPlan(base, null, at: at)).where((a) => a.kind == AlertKind.loadSpike).firstOrNull;
+
+    test('la de carga sigue descartada los días siguientes', () {
+      final base = exampleAlertContext(now);
+      final first = spike(now, base)!;
+      final later = spike(now.add(const Duration(days: 1)), base)!;
+      expect(later.since, first.since, reason: 'es la misma situación');
+      expect(isAnswered(later, [answer(first, '2026-11-09')]), isTrue);
+      expect(isAnswered(first, const []), isFalse);
+    });
+
+    test('una situación nueva sí avisa, aunque se haya descartado otra antes', () {
+      final base = exampleAlertContext(now);
+      final a = spike(now, base)!;
+      final old = SuggestionResponse(id: 'carga-2026-09-01', kind: a.kind.name, response: ResponseKind.dismissed, date: '2026-09-03');
+      expect(isAnswered(a, [old]), isFalse);
+    });
+
+    test('responder la fatiga cruzada vale también para el aumento de carga', () {
+      final base = exampleAlertContext(now);
+      final crossed = fatigueAlerts(base).first;
+      expect(crossed.kind, AlertKind.crossFatigue);
+      expect(isAnswered(spike(now, base)!, [answer(crossed, '2026-11-09')]), isTrue);
+      // Al revés no: la sesión que viene es información nueva.
+      expect(isAnswered(crossed, [answer(spike(now, base)!, '2026-11-09')]), isFalse);
+    });
+
+    test('la de comer poco tampoco vuelve al día siguiente', () {
+      List<LoggedDay> days(int n) => [for (var i = 1; i <= n; i++) LoggedDay(date: addDays('2026-11-11', -i), kcal: 1500, entries: 4)];
+      FatigueAlert at(int day) => fatigueAlerts(AlertContext(now: DateTime(2026, 11, day, 10), days: days(12), dailyExpenditure: 2500)).single;
+      final monday = at(9);
+      final tuesday = at(10);
+      expect(tuesday.since, monday.since);
+      expect(isAnswered(tuesday, [answer(monday, '2026-11-09')]), isTrue);
     });
   });
 

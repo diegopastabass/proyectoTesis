@@ -20,6 +20,7 @@ class DraftSet {
     this.kg = '',
     this.reps = '',
     this.done = false,
+    this.doneAt,
     this.targetKg,
     this.targetReps,
     this.targetRepsMax,
@@ -31,6 +32,7 @@ class DraftSet {
         kg: j['kg'] as String? ?? '',
         reps: j['reps'] as String? ?? '',
         done: j['done'] as bool? ?? false,
+        doneAt: (j['doneAt'] as num?)?.toInt(),
         targetKg: (j['targetKg'] as num?)?.toDouble(),
         targetReps: (j['targetReps'] as num?)?.toDouble(),
         targetRepsMax: (j['targetRepsMax'] as num?)?.toDouble(),
@@ -42,6 +44,9 @@ class DraftSet {
   final String reps;
   final bool done;
 
+  /// Hora en que se marcó (ms). null si no está hecha.
+  final int? doneAt;
+
   /// Valores de la rutina; sugerencia (placeholder) si no hay sesión anterior.
   final double? targetKg;
   final double? targetReps;
@@ -49,12 +54,13 @@ class DraftSet {
   /// Tope del rango de la rutina (8–12 → 12).
   final double? targetRepsMax;
 
-  DraftSet copyWith({SetType? type, String? kg, String? reps, bool? done}) => DraftSet(
+  DraftSet copyWith({SetType? type, String? kg, String? reps, bool? done, int? doneAt}) => DraftSet(
         key: key,
         type: type ?? this.type,
         kg: kg ?? this.kg,
         reps: reps ?? this.reps,
         done: done ?? this.done,
+        doneAt: (done ?? this.done) ? doneAt ?? this.doneAt : null,
         targetKg: targetKg,
         targetReps: targetReps,
         targetRepsMax: targetRepsMax,
@@ -66,6 +72,7 @@ class DraftSet {
         'kg': kg,
         'reps': reps,
         'done': done,
+        'doneAt': ?doneAt,
         'targetKg': targetKg,
         'targetReps': targetReps,
         'targetRepsMax': targetRepsMax,
@@ -151,12 +158,13 @@ class RestTimer {
 }
 
 class ActiveWorkout {
-  const ActiveWorkout({this.routineId, required this.name, required this.startedAt, this.exercises = const [], this.rest});
+  const ActiveWorkout({this.routineId, required this.name, required this.startedAt, this.endsAt, this.exercises = const [], this.rest});
 
   factory ActiveWorkout.fromJson(Map<String, dynamic> j) => ActiveWorkout(
         routineId: j['routineId'] as String?,
         name: j['name'] as String? ?? 'Entrenamiento',
         startedAt: (j['startedAt'] as num).toInt(),
+        endsAt: (j['endsAt'] as num?)?.toInt(),
         exercises: [
           for (final e in j['exercises'] as List? ?? const []) DraftExercise.fromJson((e as Map).cast<String, dynamic>()),
         ],
@@ -170,18 +178,24 @@ class ActiveWorkout {
   final String? routineId;
   final String name;
   final int startedAt;
+
+  /// Hora de término ya elegida (ms): una sesión que se cuenta después de hacerla.
+  /// null en una sesión en vivo, que termina al tocar «Terminar».
+  final int? endsAt;
   final List<DraftExercise> exercises;
   final RestTimer? rest;
 
   ActiveWorkout copyWith({String? name, List<DraftExercise>? exercises}) =>
-      ActiveWorkout(routineId: routineId, name: name ?? this.name, startedAt: startedAt, exercises: exercises ?? this.exercises, rest: rest);
+      ActiveWorkout(routineId: routineId, name: name ?? this.name, startedAt: startedAt, endsAt: endsAt, exercises: exercises ?? this.exercises, rest: rest);
 
-  ActiveWorkout withRest(RestTimer? rest) => ActiveWorkout(routineId: routineId, name: name, startedAt: startedAt, exercises: exercises, rest: rest);
+  ActiveWorkout withRest(RestTimer? rest) =>
+      ActiveWorkout(routineId: routineId, name: name, startedAt: startedAt, endsAt: endsAt, exercises: exercises, rest: rest);
 
   Map<String, dynamic> toJson() => {
         'routineId': routineId,
         'name': name,
         'startedAt': startedAt,
+        'endsAt': ?endsAt,
         'exercises': exercises.map((e) => e.toJson()).toList(),
         'restEndsAt': ?rest?.endsAt,
         'restSec': ?rest?.seconds,
@@ -358,22 +372,59 @@ String formatRepsRange(double? min, double? max) => max == null ? plainEs(min) :
 
 /// Marca o desmarca una serie. Al marcarla, los campos vacíos se completan con la
 /// sugerencia (convertida a `unit`). Devuelve null si no hay repeticiones con qué completarla.
-DraftSet? toggleDone(DraftSet set, StrengthSet? previous, {double? progressKg, WeightUnit unit = WeightUnit.kg}) {
+DraftSet? toggleDone(DraftSet set, StrengthSet? previous, {double? progressKg, WeightUnit unit = WeightUnit.kg, int? now}) {
   if (set.done) return set.copyWith(done: false);
   final hint = suggestion(set, previous, progressKg: progressKg);
   final kg = set.kg.trim().isNotEmpty ? set.kg : (hint.kg == null ? '' : plainEs(displayWeight(hint.kg!, unit)));
   final reps = set.reps.trim().isNotEmpty ? set.reps : plainEs(hint.reps);
   final r = parseAmount(reps);
   if (r == null || r <= 0) return null;
-  return set.copyWith(kg: kg, reps: reps, done: true);
+  return set.copyWith(kg: kg, reps: reps, done: true, doneAt: now);
 }
 
-/// Anterior de cada serie del ejercicio, según la última sesión con él.
-List<StrengthSet?> previousFor(DraftExercise exercise, List<Workout> workouts, int before) {
+/// Anterior de cada serie del ejercicio, según la última sesión con él. `earlier`
+/// son las series del mismo ejercicio que ya van antes en esta sesión: si se anotó
+/// en dos partes, la segunda sigue donde quedó la primera.
+List<StrengthSet?> previousFor(DraftExercise exercise, List<Workout> workouts, int before, {List<DraftSet> earlier = const []}) {
   final last = lastSetsFor(workouts, exercise.exerciseId, before: before);
-  final types = exercise.sets.map((s) => s.type).toList();
-  return [for (var i = 0; i < exercise.sets.length; i++) matchPrevious(last, types, i)];
+  final types = [for (final s in [...earlier, ...exercise.sets]) s.type];
+  return [for (var i = 0; i < exercise.sets.length; i++) matchPrevious(last, types, earlier.length + i)];
 }
+
+/// Series del mismo ejercicio en las partes anteriores de la sesión (ver [previousFor]).
+List<DraftSet> earlierSetsOf(ActiveWorkout w, int index) => [
+      for (final e in w.exercises.take(index))
+        if (e.exerciseId == w.exercises[index].exerciseId) ...e.sets,
+    ];
+
+/// Hora de la última serie marcada (ms), o null si no hay ninguna con hora.
+int? lastSetAt(ActiveWorkout w) {
+  int? last;
+  for (final s in w.exercises.expand((e) => e.sets)) {
+    if (s.done && s.doneAt != null && (last == null || s.doneAt! > last)) last = s.doneAt;
+  }
+  return last;
+}
+
+/// Sin marcar nada por este tiempo, se entiende que la sesión quedó abierta.
+const openSessionMs = 30 * 60000;
+
+/// Hora de término que conviene proponer si la sesión quedó abierta: la de la última
+/// serie. null si no hay nada que preguntar (en vivo, o contada con su hora).
+int? suggestedEnd(ActiveWorkout w, int now) {
+  final last = lastSetAt(w);
+  return w.endsAt == null && last != null && now - last >= openSessionMs ? last : null;
+}
+
+/// Sin marcar nada por este tiempo ya no es una sesión en curso, sino una olvidada:
+/// ni su cronómetro ni "terminé ahora" significan algo.
+const forgottenSessionMs = 6 * 3600000;
+
+bool isForgotten(ActiveWorkout w, int now) => w.endsAt == null && now - (lastSetAt(w) ?? w.startedAt) >= forgottenSessionMs;
+
+/// ¿El descanso en curso es el de esta serie? Lo es si fue la última en marcarse: al
+/// desmarcarla, el descanso ya no corresponde.
+bool restBelongsTo(ActiveWorkout w, DraftSet set) => w.rest != null && set.done && set.doneAt != null && set.doneAt == lastSetAt(w);
 
 int pendingSets(ActiveWorkout w) => w.exercises.fold(0, (n, e) => n + e.sets.where((s) => !s.done).length);
 
@@ -389,7 +440,8 @@ double activeVolume(ActiveWorkout w) => w.exercises.fold(
               .fold<double>(0, (v, s) => v + toKg(parseAmount(s.kg) ?? 0, e.unit) * (parseAmount(s.reps) ?? 0)),
     );
 
-/// Convierte la sesión en curso en lo que se guarda: solo series hechas y ejercicios con alguna.
+/// Convierte la sesión en curso en lo que se guarda: solo series hechas y ejercicios
+/// con alguna. Termina en `now`, salvo que la sesión ya traiga su hora de término.
 NewWorkout finishWorkout(ActiveWorkout w, int now, String Function(String exerciseId) nameOf, {int? rpe}) {
   final exercises = <WorkoutExercise>[];
   for (final e in w.exercises) {
@@ -406,7 +458,7 @@ NewWorkout finishWorkout(ActiveWorkout w, int now, String Function(String exerci
     name: w.name,
     date: toDateKey(DateTime.fromMillisecondsSinceEpoch(w.startedAt)),
     startedAt: w.startedAt,
-    finishedAt: now,
+    finishedAt: math.max(w.startedAt, w.endsAt ?? now),
     exercises: exercises,
     rpe: rpe,
   );

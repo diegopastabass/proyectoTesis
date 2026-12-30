@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/numbers.dart';
@@ -98,6 +101,23 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
   ];
   bool _saving = false;
 
+  /// Todo lo que se puede cambiar, como texto: si es igual a lo inicial, no hay nada que perder.
+  String _snapshot() => jsonEncode([
+        _name.text.trim(),
+        for (final b in _blocks) [
+          b.exerciseId, b.restSec, b.unit.name, b.group,
+          for (final s in b.sets) [s.type.name, s.kg.trim(), s.reps.trim()],
+        ],
+      ]);
+
+  late final String _initial = _snapshot();
+
+  @override
+  void initState() {
+    super.initState();
+    _initial; // se toma al abrir, antes de cualquier cambio
+  }
+
   @override
   void dispose() {
     _name.dispose();
@@ -183,13 +203,15 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(section: '/fuerza', dirty: !_saving && _snapshot() != _initial, child: _body(context));
+
+  Widget _body(BuildContext context) {
     final c = context.colors;
     final data = widget.data;
     return PageBody(gap: 12, bottomPadding: 48, children: [
       PageHeader(
         title: widget.routine != null ? 'Editar rutina' : 'Nueva rutina',
-        onBack: () => context.pop(),
+        onBack: () => Navigator.of(context).maybePop(),
         actions: [
           if (widget.routine != null) IconButton(tooltip: 'Eliminar rutina', onPressed: _delete, icon: Icon(Icons.delete_outline, color: c.danger)),
           IconButton.filledTonal(tooltip: 'Guardar y empezar', onPressed: _valid && !_saving ? () => _save(start: true) : null, icon: const Icon(Icons.play_arrow)),

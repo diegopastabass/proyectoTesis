@@ -25,8 +25,8 @@ class GoalsPage extends ConsumerWidget {
 
 class _Draft {
   _Draft(Range r, this.weight)
-      : min = TextEditingController(text: plain(r.min)),
-        max = TextEditingController(text: plain(r.max));
+      : min = TextEditingController(text: plainEs(r.min)),
+        max = TextEditingController(text: plainEs(r.max));
 
   final TextEditingController min;
   final TextEditingController max;
@@ -59,8 +59,8 @@ class _GoalsEditorState extends ConsumerState<_GoalsEditor> {
 
   void _reset() => setState(() {
         for (final k in MacroKey.values) {
-          _draft[k]!.min.text = plain(defaultGoals.range(k).min);
-          _draft[k]!.max.text = plain(defaultGoals.range(k).max);
+          _draft[k]!.min.text = plainEs(defaultGoals.range(k).min);
+          _draft[k]!.max.text = plainEs(defaultGoals.range(k).max);
           _draft[k]!.weight = defaultGoals.weights[k]!;
         }
       });

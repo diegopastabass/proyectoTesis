@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
@@ -22,16 +23,20 @@ import 'food_form_page.dart';
 import 'food_picker.dart';
 import '../../data/ai/ai_service.dart';
 
+/// Ejemplo de cómo se escribe la lista (texto gris del campo). Nunca se registra solo.
 const _placeholder = 'Arroz 100g\n1 Tomate mediano\nHuevos x3\nAtún 150g';
 
 /// Registrar: lista en lenguaje natural → alimentos con gramos y macros.
 class LogPage extends ConsumerStatefulWidget {
-  const LogPage({super.key, this.initialDate, this.initialMeal, this.demo});
+  const LogPage({super.key, this.initialDate, this.initialMeal, this.request, this.demo});
 
   final String? initialDate;
 
   /// Comida elegida al llegar desde un recordatorio; si no, se propone según la hora.
   final MealSlot? initialMeal;
+
+  /// Salto que pidió ese día y esa comida (ver `newRequest`).
+  final int? request;
 
   /// lista o escaneo: deja el registro analizado de ejemplo (lo usa el modo de capturas).
   final String? demo;
@@ -45,8 +50,54 @@ class _LogPageState extends ConsumerState<LogPage> {
   late MealSlot _meal = widget.initialMeal ?? mealForNow();
   final _text = TextEditingController();
   List<ResolvedItem>? _items;
+
+  /// Texto con que se armó la lista: si cambió, faltan líneas por analizar.
+  String _analyzed = '';
+
+  /// Al guardar se sumó lo que faltaba analizar: se avisa junto al total.
+  bool _addedPending = false;
   bool _saving = false;
   bool _demoDone = false;
+
+  /// Salto ya atendido y si la pestaña está a la vista.
+  late int? _request = widget.request;
+  bool _visible = true;
+
+  /// Hay algo escrito o elegido que todavía no se guarda.
+  bool get _inProgress => _text.text.trim().isNotEmpty || (_items?.isNotEmpty ?? false);
+
+  /// Hoy y la comida de esta hora: de ahí se parte cuando no hay nada a medias.
+  void _resetWhen() {
+    _date = ref.read(todayProvider);
+    _meal = mealForNow();
+  }
+
+  /// Día y comida que pidió el último salto a esta pestaña.
+  void _applyRequest() {
+    if (_request == widget.request) return;
+    _request = widget.request;
+    if (isDateKey(widget.initialDate)) _date = widget.initialDate!;
+    _meal = widget.initialMeal ?? _meal;
+  }
+
+  @override
+  void didUpdateWidget(LogPage old) {
+    super.didUpdateWidget(old);
+    if (_visible) _applyRequest();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (visible && !_visible) {
+      // La pestaña sigue viva mientras no se ve: sin nada a medias no debe quedar en el
+      // día ni en la comida de la vez anterior.
+      if (!_inProgress) _resetWhen();
+      _applyRequest();
+    }
+    _visible = visible;
+  }
 
   @override
   void dispose() {
@@ -54,15 +105,26 @@ class _LogPageState extends ConsumerState<LogPage> {
     super.dispose();
   }
 
+  /// Hay líneas escritas (o cambiadas) después del último análisis.
+  bool get _pendingText => _text.text.trim() != _analyzed.trim();
+
+  /// Lee la lista. Lo agregado con un toque o con un código, y lo corregido a mano, se conserva.
   void _analyze(ResolveContext ctx) {
     FocusScope.of(context).unfocus();
-    // Los ítems escaneados se conservan al volver a analizar el texto.
-    final scanned = (_items ?? const <ResolvedItem>[]).where((it) => it.key.startsWith('scan-')).toList();
-    // Con el campo vacío (y nada escaneado) se analiza el ejemplo, para probar rápido el flujo.
-    final input = _text.text.trim().isNotEmpty ? _text.text : (scanned.isNotEmpty ? '' : _placeholder);
-    if (input != _text.text) _text.text = input;
-    setState(() => _items = [...resolveText(input, ctx), ...scanned]);
+    setState(() {
+      _items = reanalyze(_text.text, _items ?? const [], ctx);
+      _analyzed = _text.text;
+      _addedPending = false;
+    });
   }
+
+  /// Quita un ítem y, si venía del texto, también su línea: si no, volvería al analizar otra vez.
+  void _remove(ResolvedItem item) => setState(() {
+        _items = [for (final it in _items ?? const <ResolvedItem>[]) if (it.key != item.key) it];
+        if (!item.typed) return;
+        _text.text = withoutItem(_text.text, item.parsed.raw);
+        _analyzed = withoutItem(_analyzed, item.parsed.raw);
+      });
 
   void _update(String key, ResolvedItem Function(ResolvedItem) fn) =>
       setState(() => _items = [for (final it in _items ?? const <ResolvedItem>[]) it.key == key ? fn(it) : it]);
@@ -77,7 +139,7 @@ class _LogPageState extends ConsumerState<LogPage> {
       return;
     }
     HapticFeedback.selectionClick();
-    final parsed = ParsedItem(raw: '${q.name} ${plain(q.grams)} g', query: q.name, quantity: q.grams, unit: Unit.g);
+    final parsed = ParsedItem(raw: '${q.name} ${plainEs(q.grams)} g', query: q.name, quantity: q.grams, unit: Unit.g);
     final candidate = Candidate(kind: q.kind, id: q.refId, name: q.name, confidence: 1);
     final item = withGrams(resolveItem(parsed, ctx, 'quick-${q.key}-${DateTime.now().microsecondsSinceEpoch}', forced: candidate), q.grams, ctx);
     setState(() => _items = [...?_items, item]);
@@ -89,7 +151,7 @@ class _LogPageState extends ConsumerState<LogPage> {
     if (m == null) return;
     final fav = ref.read(quickFoodsProvider.notifier).toggleFavorite(QuickFood(kind: m.kind, refId: m.id, name: m.name, grams: item.grams));
     HapticFeedback.selectionClick();
-    showToast(context, fav ? '${m.name} en favoritos (${plain(item.grams)} g)' : '${m.name} quitado de favoritos');
+    showToast(context, fav ? '${m.name} en favoritos (${plainEs(item.grams)} g)' : '${m.name} quitado de favoritos');
   }
 
   /// Agrega un alimento escaneado con su porción por defecto, para que el usuario la ajuste.
@@ -132,7 +194,13 @@ class _LogPageState extends ConsumerState<LogPage> {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save(ResolveContext ctx) async {
+    // Lo escrito después de analizar también cuenta: se muestra antes de guardar.
+    if (_pendingText) {
+      _analyze(ctx);
+      setState(() => _addedPending = true);
+      return;
+    }
     final items = _items;
     if (items == null) return;
     final entries = [
@@ -155,15 +223,28 @@ class _LogPageState extends ConsumerState<LogPage> {
       success: '${entries.length} ${entries.length == 1 ? 'alimento registrado' : 'alimentos registrados'}',
     );
     if (!mounted) return;
-    if (ok) {
-      context.go('/?d=$_date');
-    } else {
+    if (!ok) {
       setState(() => _saving = false);
+      return;
     }
+    context.openDiary(_date);
+    // Guardado: la próxima vez se parte de cero.
+    setState(() {
+      _saving = false;
+      _items = null;
+      _analyzed = '';
+      _addedPending = false;
+      _text.clear();
+      _resetWhen();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    // Al cambiar el día, lo que se dejó a medias sigue siendo del día en que se escribió.
+    ref.listen(todayProvider, (before, today) {
+      if (_date == before && !_inProgress) setState(_resetWhen);
+    });
     final c = context.colors;
     final data = ref.watch(nutritionDataProvider);
     final ctx = data.value?.ctx;
@@ -179,6 +260,7 @@ class _LogPageState extends ConsumerState<LogPage> {
           final food = ctx.foods.values.where((f) => f.name.startsWith('Atún en lata al agua')).firstOrNull ?? ctx.foods.values.first;
           _addScanned(food, '7802900123456', ctx);
         } else {
+          _text.text = _placeholder;
           _analyze(ctx);
         }
       });
@@ -197,9 +279,20 @@ class _LogPageState extends ConsumerState<LogPage> {
       ]),
       if (ref.watch(aiServiceProvider).mode != AiMode.off)
         Row(children: [
-          Expanded(child: OutlinedButton.icon(onPressed: () => context.push('/ia/foto'), icon: const Icon(Icons.photo_camera_outlined, size: 18), label: const Text('Con foto'))),
-          const SizedBox(width: 8),
-          Expanded(child: OutlinedButton.icon(onPressed: () => context.push('/ia/comida'), icon: const Icon(Icons.auto_awesome, size: 18), label: const Text('Con palabras'))),
+          // El día y la comida elegidos aquí viajan con el registro.
+          for (final (i, (icon, label, route)) in const [
+            (Icons.photo_camera_outlined, 'Con foto', '/ia/foto'),
+            (Icons.auto_awesome, 'Con palabras', '/ia/comida'),
+          ].indexed) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => context.push('$route?d=$_date&m=${_meal.name}'),
+                icon: Icon(icon, size: 18),
+                label: Text(label),
+              ),
+            ),
+          ],
         ]),
       if (data is AsyncError) ErrorView(data.error!),
       AppCard(
@@ -207,8 +300,8 @@ class _LogPageState extends ConsumerState<LogPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           CallbackShortcuts(
             bindings: {
-              const SingleActivator(LogicalKeyboardKey.enter, meta: true): () => ctx != null ? _analyze(ctx) : null,
-              const SingleActivator(LogicalKeyboardKey.enter, control: true): () => ctx != null ? _analyze(ctx) : null,
+              const SingleActivator(LogicalKeyboardKey.enter, meta: true): () => ctx != null && _pendingText ? _analyze(ctx) : null,
+              const SingleActivator(LogicalKeyboardKey.enter, control: true): () => ctx != null && _pendingText ? _analyze(ctx) : null,
             },
             child: TextField(
               controller: _text,
@@ -217,23 +310,34 @@ class _LogPageState extends ConsumerState<LogPage> {
               autocorrect: false,
               enableSuggestions: false,
               keyboardType: TextInputType.multiline,
+              // Con el teclado abierto, «Analizar» queda a la vista.
+              scrollPadding: const EdgeInsets.only(top: 20, bottom: 200),
               style: const TextStyle(fontFamily: 'Menlo', fontSize: 14, height: 1.5),
-              decoration: const InputDecoration(hintText: _placeholder),
+              decoration: InputDecoration(
+                hintText: _placeholder,
+                helperText: 'Una línea por alimento',
+                helperStyle: TextStyle(fontSize: 11, color: c.faint),
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: Text('Una línea por alimento', style: TextStyle(fontSize: 11, color: c.faint))),
+          const SizedBox(height: 4),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             IconButton.filledTonal(
               tooltip: 'Escanear código de barras',
               onPressed: ctx == null ? null : () => _scan(ctx),
               icon: const Icon(Icons.qr_code_scanner),
             ),
             const SizedBox(width: 6),
-            FilledButton.icon(
-              onPressed: ctx == null ? null : () => _analyze(ctx),
-              icon: const Icon(Icons.document_scanner_outlined, size: 18),
-              label: const Text('Analizar'),
+            // Sin nada escrito no hay qué analizar.
+            Flexible(
+              child: ListenableBuilder(
+                listenable: _text,
+                builder: (_, _) => FilledButton.icon(
+                  onPressed: ctx == null || _text.text.trim().isEmpty ? null : () => _analyze(ctx),
+                  icon: const Icon(Icons.document_scanner_outlined, size: 18),
+                  label: const Text('Analizar'),
+                ),
+              ),
             ),
           ]),
         ]),
@@ -252,10 +356,11 @@ class _LogPageState extends ConsumerState<LogPage> {
               _ItemRow(
                 key: ValueKey(items[i].key),
                 item: items[i],
+                fiberMissing: items[i].match != null && ctx.lacksFiber(items[i].match!.kind, items[i].match!.id),
                 onPick: () => _pick(items[i], ctx),
                 onCreate: () => _create(items[i], items[i].parsed.query, ctx),
                 onGrams: (g) => _update(items[i].key, (x) => withGrams(x, g, ctx)),
-                onRemove: () => setState(() => _items = items.where((x) => x.key != items[i].key).toList()),
+                onRemove: () => _remove(items[i]),
                 favorite: items[i].match != null && ref.watch(quickFoodsProvider).isFavorite('${items[i].match!.kind.name}:${items[i].match!.id}'),
                 onFavorite: () => _toggleFavorite(items[i]),
               ),
@@ -268,6 +373,10 @@ class _LogPageState extends ConsumerState<LogPage> {
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (_addedPending) ...[
+                        Text('Sumamos lo que escribiste. Revísalo y guarda.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.3, color: c.fgStrong)),
+                        const SizedBox(height: 4),
+                      ],
                       MacroInline(totals, fontSize: 13),
                       const SizedBox(height: 2),
                       Text(
@@ -278,7 +387,7 @@ class _LogPageState extends ConsumerState<LogPage> {
                     ]),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton.icon(onPressed: canSave ? _save : null, icon: const Icon(Icons.check), label: const Text('Guardar')),
+                  FilledButton.icon(onPressed: canSave ? () => _save(ctx) : null, icon: const Icon(Icons.check), label: const Text('Guardar')),
                 ]),
               ),
             ],
@@ -312,8 +421,8 @@ class _QuickAdd extends ConsumerWidget {
             },
             child: ActionChip(
               avatar: Icon(favorite ? Icons.star_rounded : (q.kind == EntryKind.recipe ? Icons.menu_book_outlined : Icons.history), size: 16, color: favorite ? c.warning : c.muted),
-              label: Text('${q.name} · ${plain(q.grams)} g', overflow: TextOverflow.ellipsis),
-              tooltip: 'Agregar ${q.name}, ${plain(q.grams)} g. Mantén presionado para ${favorite ? 'quitar de' : 'agregar a'} favoritos',
+              label: Text('${q.name} · ${plainEs(q.grams)} g', overflow: TextOverflow.ellipsis),
+              tooltip: 'Agregar ${q.name}, ${plainEs(q.grams)} g. Mantén presionado para ${favorite ? 'quitar de' : 'agregar a'} favoritos',
               onPressed: () => onAdd(q),
             ),
           ),
@@ -349,10 +458,12 @@ class _ItemRow extends StatelessWidget {
     required this.onCreate,
     required this.onGrams,
     required this.onRemove,
+    this.fiberMissing = false,
     this.favorite = false,
     this.onFavorite,
   });
 
+  final bool fiberMissing;
   final bool favorite;
   final VoidCallback? onFavorite;
 
@@ -398,7 +509,7 @@ class _ItemRow extends StatelessWidget {
               Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 _GramsInput(grams: item.grams, onCommit: onGrams),
                 Text(item.label, style: TextStyle(fontSize: 11, color: item.assumed ? c.warning : c.faint)),
-                MacroInline(item.macros, fontSize: 11),
+                MacroInline(item.macros, fontSize: 11, fiberMissing: fiberMissing),
               ]),
             ] else
               Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -432,7 +543,7 @@ class _GramsInput extends StatefulWidget {
 }
 
 class _GramsInputState extends State<_GramsInput> {
-  late final _controller = TextEditingController(text: plain(widget.grams));
+  late final _controller = TextEditingController(text: plainEs(widget.grams));
   final _focus = FocusNode();
 
   @override
@@ -446,7 +557,7 @@ class _GramsInputState extends State<_GramsInput> {
   @override
   void didUpdateWidget(_GramsInput old) {
     super.didUpdateWidget(old);
-    if (old.grams != widget.grams && !_focus.hasFocus) _controller.text = plain(widget.grams);
+    if (old.grams != widget.grams && !_focus.hasFocus) _controller.text = plainEs(widget.grams);
   }
 
   @override
@@ -461,7 +572,7 @@ class _GramsInputState extends State<_GramsInput> {
     if (g != null && g >= 0 && g != widget.grams) {
       widget.onCommit(g);
     } else {
-      _controller.text = plain(widget.grams);
+      _controller.text = plainEs(widget.grams);
     }
   }
 

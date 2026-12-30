@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../core/common/date.dart';
 import '../../core/common/numbers.dart';
 import '../../core/common/units.dart';
 import '../../core/strength/models.dart';
@@ -27,6 +28,54 @@ import 'exercise_note_sheet.dart';
 import 'exercise_widgets.dart';
 import 'set_options.dart';
 import 'unit_sheets.dart';
+
+/// La sesión quedó abierta: ¿terminó con la última serie o recién ahora? Si quedó
+/// olvidada ([forgotten]), "ahora" no es una respuesta posible y se puede elegir la
+/// hora. Devuelve la hora de término (ms), o null si se cierra sin elegir.
+Future<int?> askEndTime(BuildContext context, {required int startedAt, required int? lastSet, required int now, bool forgotten = false}) async {
+  final c = context.colors;
+  final start = DateTime.fromMillisecondsSinceEpoch(startedAt);
+  // Sin series con hora (una sesión de una versión anterior), se propone una hora de entrenamiento.
+  final proposed = lastSet ?? startedAt + 3600000;
+  String took(int end) => formatDuration(((end - startedAt) / 60000).round());
+  final chosen = await showModalBottomSheet<int>(
+    context: context,
+    useRootNavigator: true,
+    useSafeArea: true,
+    builder: (sheet) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('¿A qué hora terminaste?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: c.fgStrong)),
+        const SizedBox(height: 4),
+        Text(
+          '${forgotten || lastSet == null ? 'Empezaste ${relativeDay(toDateKey(start))} a las ${clockAt(startedAt)}' : 'Marcaste la última serie hace ${formatDuration(((now - lastSet) / 60000).round())}'}. '
+          'La duración cuenta para tu carga de entrenamiento.',
+          style: TextStyle(fontSize: 13, color: c.muted, height: 1.35),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: () => Navigator.pop(sheet, proposed),
+          child: Text(lastSet == null ? 'Duró cerca de una hora' : 'Con la última serie, a las ${clockAt(lastSet)} (${took(lastSet)})'),
+        ),
+        const SizedBox(height: 8),
+        if (forgotten)
+          OutlinedButton(onPressed: () => Navigator.pop(sheet, _pickEnd), child: const Text('Elegir la hora'))
+        else
+          OutlinedButton(onPressed: () => Navigator.pop(sheet, now), child: Text('Ahora, a las ${clockAt(now)} (${took(now)})')),
+      ]),
+    ),
+  );
+  if (chosen != _pickEnd || !context.mounted) return chosen == _pickEnd ? null : chosen;
+  final at = DateTime.fromMillisecondsSinceEpoch(proposed);
+  final minutes = await pickTime(context, minutes: at.hour * 60 + at.minute, title: '¿A qué hora terminaste?');
+  if (minutes == null) return null;
+  // Una hora anterior a la de inicio es del día siguiente: la sesión pasó la medianoche.
+  final sameDay = DateTime(start.year, start.month, start.day, 0, minutes);
+  return (sameDay.isBefore(start) ? DateTime(start.year, start.month, start.day + 1, 0, minutes) : sameDay).millisecondsSinceEpoch;
+}
+
+/// Respuesta de [askEndTime] que pide elegir la hora (no es una hora posible).
+const _pickEnd = -1;
 
 /// Sesión en curso: marcar series, agregar ejercicios y terminar.
 class WorkoutPage extends ConsumerStatefulWidget {
@@ -121,9 +170,17 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             accept: 'Terminar')) {
       return;
     }
-    // La hora de término es la de tocar Terminar, no la de responder el esfuerzo.
-    final now = DateTime.now().millisecondsSinceEpoch;
+    // La hora de término es la de tocar Terminar, no la de responder el esfuerzo. Si la
+    // sesión quedó abierta, se propone la de la última serie.
+    var end = DateTime.now().millisecondsSinceEpoch;
     if (!mounted) return;
+    final last = suggestedEnd(active, end);
+    final forgotten = isForgotten(active, end);
+    if (last != null || forgotten) {
+      final chosen = await askEndTime(context, startedAt: active.startedAt, lastSet: last, now: end, forgotten: forgotten);
+      if (chosen == null || !mounted) return;
+      end = chosen;
+    }
     // ¿Algún peso parece anotado en la otra unidad (kg en una máquina en libras)?
     final suspicions = suspectUnits(active, withUnitFixes(data.workouts, ref.read(unitIssuesProvider)));
     if (suspicions.isNotEmpty) {
@@ -143,7 +200,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final ctrl = _ctrl;
     final actions = ref.read(strengthActionsProvider);
     try {
-      final id = await actions.saveWorkout(finishWorkout(active, now, data.nameOf, rpe: answer.rpe));
+      final id = await actions.saveWorkout(finishWorkout(active, end, data.nameOf, rpe: answer.rpe));
       ctrl.set(null);
       if (!mounted) return;
       context.pushReplacement('/fuerza/historial/$id?nuevo=1');
@@ -233,11 +290,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final c = context.colors;
     // La última sesión de cada ejercicio, sin arrastrar registros en la unidad equivocada.
     final history = withUnitFixes(data.workouts, ref.watch(unitIssuesProvider));
+    final finish = FilledButton.icon(onPressed: _saving ? null : () => _finish(active, data), icon: const Icon(Icons.check), label: const Text('Terminar'));
+    Widget stat(IconData icon, Widget text) => Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: c.primary), const SizedBox(width: 4), text]);
     // Con el descanso a la vista, el final de la lista queda sobre la barra.
     return PageBody(gap: 12, bottomPadding: resting ? 130 : 48, children: [
       AppCard(
         padding: const EdgeInsets.all(12),
-        child: Column(children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(
               child: TextField(
@@ -248,26 +307,20 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               ),
             ),
             IconButton(tooltip: 'Descartar entrenamiento', onPressed: _discard, icon: Icon(Icons.delete_outline, color: c.danger)),
-            FilledButton.icon(onPressed: _saving ? null : () => _finish(active, data), icon: const Icon(Icons.check), label: const Text('Terminar')),
+            if (!largeText(context)) finish,
           ]),
+          if (largeText(context)) ...[const SizedBox(height: 4), finish],
           const SizedBox(height: 4),
-          Row(children: [
-            Icon(Icons.timer_outlined, size: 15, color: c.primary),
-            const SizedBox(width: 4),
-            ElapsedText(active.startedAt, style: TextStyle(fontSize: 12, color: c.muted)),
-            const SizedBox(width: 16),
+          Wrap(spacing: 16, runSpacing: 4, children: [
+            stat(Icons.timer_outlined, SessionClock(active, style: TextStyle(fontSize: 12, color: c.muted))),
             Tooltip(
               message: 'Volumen de las series hechas (sin calentamiento)',
-              child: Row(children: [
-                Icon(Icons.scale_outlined, size: 15, color: c.primary),
-                const SizedBox(width: 4),
+              child: stat(
+                Icons.scale_outlined,
                 Text(formatVolume(volume, ref.watch(weightUnitProvider)), style: TextStyle(fontSize: 12, color: c.muted, fontFeatures: tabular)),
-              ]),
+              ),
             ),
-            const SizedBox(width: 16),
-            Icon(Icons.check, size: 15, color: c.primary),
-            const SizedBox(width: 4),
-            Text('$done ${done == 1 ? 'serie' : 'series'}', style: TextStyle(fontSize: 12, color: c.muted)),
+            stat(Icons.check, Text('$done ${done == 1 ? 'serie' : 'series'}', style: TextStyle(fontSize: 12, color: c.muted))),
           ]),
         ]),
       ),
@@ -279,7 +332,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         () {
           final ex = active.exercises[i];
           final labels = groupLabels([for (final e in active.exercises) e.group]);
-          final prev = previousFor(ex, history, active.startedAt);
+          final prev = previousFor(ex, history, active.startedAt, earlier: earlierSetsOf(active, i));
           final progress = progressionKg(ex, prev, step: progressionStepIn(data.exercise(ex.exerciseId), ex.unit));
           final range = ex.sets.where((s) => s.type != SetType.warmup && s.targetRepsMax != null).firstOrNull;
           return ExerciseBlock(
@@ -315,13 +368,17 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             restSec: ex.restSec,
             onRestChange: (sec) => _updateExercise(ex.key, (e) => e.withRest(sec)),
             onToggleDone: (j) {
-              final next = toggleDone(ex.sets[j], prev[j], progressKg: progress, unit: ex.unit);
+              final now = DateTime.now().millisecondsSinceEpoch;
+              // Al desmarcar la serie que lo empezó, el descanso se detiene.
+              final stopRest = restBelongsTo(active, ex.sets[j]);
+              final next = toggleDone(ex.sets[j], prev[j], progressKg: progress, unit: ex.unit, now: now);
               if (next == null) {
                 showToast(context, 'Escribe las repeticiones de la serie', error: true);
                 return;
               }
               if (next.done) HapticFeedback.lightImpact();
               _updateExercise(ex.key, (e) => e.withSets([for (var k = 0; k < e.sets.length; k++) k == j ? next : e.sets[k]]));
+              if (stopRest) _ctrl.update((w) => w.withRest(null));
               if (next.done) _checkRecord(ex, next, j, history);
               // En una superserie el descanso va al terminar la vuelta.
               final after = ref.read(activeWorkoutProvider)?.exercises ?? const <DraftExercise>[];

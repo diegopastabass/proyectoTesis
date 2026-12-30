@@ -41,6 +41,119 @@ void main() {
       expect(estimate1RM(100, 10), closeTo(133.33, 0.05));
       expect(estimate1RM(0, 10), 0);
     });
+
+    test('sobre 10 repeticiones no estima el 1RM', () {
+      expect(estimate1RM(70, 11), 0);
+      // 70 kg × 25 daba más "fuerza" que 100 kg × 5.
+      final h = exerciseHistory([
+        workout('2026-10-06', {'banca': [s(100, 5)]}),
+        workout('2026-10-13', {'banca': [s(70, 25)]}),
+      ], 'banca');
+      expect(h.map((x) => x.best1RM.round()), [117, 0]);
+    });
+
+    test('una serie larga no se celebra como récord de 1RM', () {
+      final before = workout('2026-10-06', {'banca': [s(60, 20)]});
+      final now = workout('2026-10-13', {'banca': [s(60, 8)]});
+      expect(workoutInsights(now, [before, now], limit: 20).map((i) => i.text).where((t) => t.contains('1RM')), isEmpty,
+          reason: 'antes solo hubo series largas: no hay con qué comparar');
+    });
+  });
+
+  group('un ejercicio en dos partes de la sesión', () {
+    final split = Workout(
+      id: 'partido',
+      routineId: 'pecho',
+      name: 'Rutina de pecho',
+      date: '2026-10-20',
+      startedAt: DateTime(2026, 10, 20, 18).millisecondsSinceEpoch,
+      finishedAt: DateTime(2026, 10, 20, 19).millisecondsSinceEpoch,
+      exercises: [
+        WorkoutExercise(exerciseId: 'banca', name: 'Banca', sets: [s(60, 8), s(60, 8)]),
+        WorkoutExercise(exerciseId: 'fondos', name: 'Fondos', sets: [s(null, 12)]),
+        WorkoutExercise(exerciseId: 'banca', name: 'Banca', sets: [s(80, 3)]),
+      ],
+    );
+
+    test('se cuenta una vez y con todas sus series', () {
+      final h = exerciseHistory([split], 'banca').single;
+      expect((h.sets, h.maxKg, h.repsAtMax, h.volume), (3, 80, 3, 60 * 16 + 80 * 3));
+      expect(lastSetsFor([split], 'banca'), [s(60, 8), s(60, 8), s(80, 3)]);
+      expect(exerciseFrequency([split]).map((f) => (f.exerciseId, f.sessions)), containsAll([('banca', 1), ('fondos', 1)]));
+    });
+
+    test('da un solo mensaje por récord', () {
+      final before = workout('2026-10-13', {'banca': [s(70, 5)]});
+      final records = workoutInsights(split, [before, split], limit: 20).map((i) => i.text).where((t) => t.contains('Nuevo récord en Banca')).toList();
+      expect(records, hasLength(1));
+      expect(records.single, contains('80 kg × 3'));
+    });
+
+    test('la segunda parte sigue la referencia donde quedó la primera', () {
+      final w = ActiveWorkout(name: 'x', startedAt: split.finishedAt + 1000, exercises: const [
+        DraftExercise(key: 'a', exerciseId: 'banca', sets: [DraftSet(key: '1'), DraftSet(key: '2')]),
+        DraftExercise(key: 'b', exerciseId: 'banca', sets: [DraftSet(key: '3')]),
+      ]);
+      expect(previousFor(w.exercises[1], [split], w.startedAt, earlier: earlierSetsOf(w, 1)), [s(80, 3)]);
+      expect(previousFor(w.exercises[0], [split], w.startedAt, earlier: earlierSetsOf(w, 0)), [s(60, 8), s(60, 8)]);
+    });
+  });
+
+  group('con qué sesión se compara', () {
+    Workout free(String date, List<String> ids) => workout(date, {for (final id in ids) id: [s(50, 8)]}, routineId: null, name: 'Entrenamiento libre');
+
+    test('una sesión libre se compara con otra que comparta la mayoría de los ejercicios', () {
+      final chest = free('2026-10-06', ['banca', 'fondos', 'aperturas']);
+      final legs = free('2026-10-13', ['sentadilla', 'prensa', 'gemelos']);
+      final today = free('2026-10-20', ['banca', 'fondos', 'press']);
+      expect(comparableWorkout(today, [chest, legs, today])?.id, chest.id, reason: 'la de pierna es más reciente, pero no tiene nada en común');
+      expect(comparableWorkout(legs, [chest, legs, today]), isNull);
+    });
+
+    test('con rutina, la última vez de esa rutina', () {
+      final a = workout('2026-10-06', {'banca': [s(50, 8)]});
+      final other = workout('2026-10-13', {'banca': [s(50, 8)]}, routineId: 'otra');
+      final b = workout('2026-10-20', {'banca': [s(50, 8)]});
+      expect(comparableWorkout(b, [a, other, b])?.id, a.id);
+    });
+  });
+
+  group('hora de término', () {
+    ActiveWorkout withSets(List<DraftSet> sets, {int? endsAt, RestTimer? rest}) =>
+        ActiveWorkout(name: 'x', startedAt: 0, endsAt: endsAt, rest: rest, exercises: [DraftExercise(key: 'e', exerciseId: 'banca', sets: sets)]);
+    DraftSet done(String key, int at) => DraftSet(key: key, reps: '8', done: true, doneAt: at);
+    const hour = 3600000;
+
+    test('propone la de la última serie si la sesión quedó abierta', () {
+      final w = withSets([done('a', hour ~/ 2), done('b', hour)]);
+      expect(suggestedEnd(w, hour + 5 * 60000), isNull, reason: 'terminó recién');
+      expect(suggestedEnd(w, hour + openSessionMs), hour);
+      expect(suggestedEnd(withSets([done('a', hour)], endsAt: hour), 9 * hour), isNull, reason: 'una sesión contada ya trae su hora');
+      expect(suggestedEnd(withSets(const []), 9 * hour), isNull);
+    });
+
+    test('sin marcar nada en seis horas es una sesión olvidada', () {
+      final w = withSets([done('a', hour)]);
+      expect((isForgotten(w, 2 * hour), isForgotten(w, hour + forgottenSessionMs)), (false, true));
+      // Una sesión de una versión anterior no guardó la hora de sus series: cuenta desde el inicio.
+      expect(isForgotten(withSets(const []), 9 * hour), isTrue);
+      expect(isForgotten(withSets([done('a', hour)], endsAt: hour), 9 * hour), isFalse, reason: 'una sesión contada ya trae su hora');
+    });
+
+    test('marcar guarda la hora y desmarcar la borra', () {
+      final marked = toggleDone(const DraftSet(key: 'a', reps: '8'), null, now: 500)!;
+      expect(marked.doneAt, 500);
+      expect(DraftSet.fromJson(marked.toJson()).doneAt, 500);
+      expect(toggleDone(marked, null, now: 900)!.doneAt, isNull);
+    });
+
+    test('el descanso es de la última serie marcada', () {
+      const rest = RestTimer(endsAt: 1000, seconds: 90);
+      final w = withSets([done('a', 100), done('b', 200)], rest: rest);
+      expect(restBelongsTo(w, w.exercises.single.sets[1]), isTrue);
+      expect(restBelongsTo(w, w.exercises.single.sets[0]), isFalse);
+      expect(restBelongsTo(w.withRest(null), w.exercises.single.sets[1]), isFalse);
+    });
   });
 
   group('sesión anterior', () {

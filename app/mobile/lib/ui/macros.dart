@@ -11,9 +11,12 @@ import 'widgets.dart';
 
 /// "520 kcal · P 30 · C 60 · G 12 · Fib 4" con el color de cada macro.
 class MacroInline extends StatelessWidget {
-  const MacroInline(this.macros, {super.key, this.fontSize = 12, this.bold = false});
+  const MacroInline(this.macros, {super.key, this.fontSize = 12, this.bold = false, this.fiberMissing = false});
 
   final Macros macros;
+
+  /// No se sabe la fibra: se muestra un guion en vez de 0.
+  final bool fiberMissing;
   final double fontSize;
   final bool bold;
 
@@ -23,6 +26,10 @@ class MacroInline extends StatelessWidget {
     final spans = <InlineSpan>[];
     for (final k in MacroKey.values) {
       if (spans.isNotEmpty) spans.add(TextSpan(text: '  ', style: TextStyle(color: c.faint)));
+      if (k == MacroKey.fiber && fiberMissing) {
+        spans.add(TextSpan(text: '${macroMeta[k]!.short} –', semanticsLabel: 'fibra sin dato', style: TextStyle(color: c.macro(k))));
+        continue;
+      }
       final value = formatMacro(k, macros[k]);
       spans.add(TextSpan(
         text: k == MacroKey.kcal ? '$value kcal' : '${macroMeta[k]!.short} $value',
@@ -58,10 +65,10 @@ class MacroBar extends StatelessWidget {
       Row(children: [
         Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
-        Flexible(flex: 2, child: Text(meta.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted))),
+        Text(meta.label, maxLines: 1, style: TextStyle(fontSize: 12, color: c.muted)),
         const SizedBox(width: 6),
-        Flexible(
-          flex: 3,
+        // El nombre siempre se lee completo; las cifras se achican si no caben.
+        Expanded(
           child: Align(
             alignment: Alignment.centerRight,
             child: FittedBox(
@@ -145,12 +152,16 @@ class ScoreRing extends StatelessWidget {
           height: size,
           child: CustomPaint(
             painter: _RingPainter(progress: shown / 100, color: color, track: c.bgHard),
-            child: Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(empty ? '–' : '${shown.round()}',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: c.fgStrong, fontFeatures: tabular)),
-                Text('PUNTAJE', style: TextStyle(fontSize: 9, letterSpacing: 0.5, color: c.faint)),
-              ]),
+            child: Padding(
+              padding: const EdgeInsets.all(13),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(empty ? '–' : '${shown.round()}',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: c.fgStrong, fontFeatures: tabular)),
+                  Text('PUNTAJE', style: TextStyle(fontSize: 9, letterSpacing: 0.5, color: c.faint)),
+                ]),
+              ),
             ),
           ),
         ),
@@ -194,6 +205,39 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.progress != progress || old.color != color || old.track != track;
 }
 
+/// Puntaje del día junto a la barra de cada nutriente. Con el texto grande, el
+/// puntaje queda arriba y las barras usan todo el ancho.
+class DaySummary extends StatelessWidget {
+  const DaySummary({super.key, required this.totals, required this.goals, required this.score, required this.empty, this.note});
+
+  final Macros totals;
+  final Goals goals;
+  final DailyScore score;
+
+  /// Sin registros: el puntaje se muestra con un guion.
+  final bool empty;
+
+  /// Aclaración bajo las barras, por ejemplo si falta la fibra de un alimento.
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final ring = ScoreRing(score: score.total, empty: empty);
+    final bars = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final k in MacroKey.values) ...[
+        if (k != MacroKey.kcal) const SizedBox(height: 10),
+        MacroBar(macro: k, value: totals[k], range: goals.range(k), score: score.perMacro[k]!),
+      ],
+      if (note != null) ...[
+        const SizedBox(height: 6),
+        Text(note!, style: TextStyle(fontSize: 11, height: 1.3, color: context.colors.muted)),
+      ],
+    ]);
+    if (largeText(context)) return Column(children: [ring, const SizedBox(height: 16), bars]);
+    return Row(children: [ring, const SizedBox(width: 16), Expanded(child: bars)]);
+  }
+}
+
 /// Selector de día: ‹ Hoy · lun, 27 oct › [ir a hoy]
 class DateNav extends StatelessWidget {
   const DateNav({super.key, required this.date, required this.onChanged});
@@ -212,11 +256,11 @@ class DateNav extends StatelessWidget {
         tooltip: 'Día anterior',
       ),
       Flexible(
-        child: Text(capitalize(dateLabel(date, today)),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: context.colors.fgStrong)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(capitalize(dateLabel(date, today)),
+              maxLines: 1, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: context.colors.fgStrong)),
+        ),
       ),
       IconButton(
         visualDensity: VisualDensity.compact,

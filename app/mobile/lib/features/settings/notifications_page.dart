@@ -55,7 +55,7 @@ class NotificationsPage extends ConsumerWidget {
       appBar: AppBar(title: const Text('Notificaciones')),
       body: PageBody(gap: 12, children: [
         _PermissionCard(status: status, onRequest: () => _ensurePermission(context, ref)),
-        if (!settings.any)
+        if (!settings.reminds)
           FilledButton.icon(
             onPressed: () async {
               await update(ReminderSettings.suggested, enabling: true);

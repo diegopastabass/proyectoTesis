@@ -77,12 +77,12 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
 
   double? get _validHeight {
     final v = parseNum(_height.text);
-    return v != null && v >= 100 && v <= 250 ? v : null;
+    return v != null && BodyLimits.heightCm.has(v) ? v : null;
   }
 
   double? get _validWeight {
     final v = parseNum(_weight.text);
-    return v != null && v >= 30 && v <= 300 ? v : null;
+    return v != null && BodyLimits.weightKg.has(v) ? v : null;
   }
 
   bool get _heightError => _height.text.trim().isNotEmpty && _validHeight == null;
@@ -95,8 +95,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       context,
       title: 'Fecha de nacimiento',
       initial: _birthDate != null ? fromDateKey(_birthDate!) : DateTime(now.year - 30, 1, 1),
-      first: DateTime(now.year - 100),
-      last: DateTime(now.year - 12, now.month, now.day),
+      first: DateTime(now.year - BodyLimits.age.max),
+      last: DateTime(now.year - BodyLimits.age.min, now.month, now.day),
     );
     if (picked != null) setState(() => _birthDate = toDateKey(picked));
   }
@@ -148,6 +148,17 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
             const SizedBox(width: 12),
             Expanded(child: NumberField(controller: _weight, label: 'Peso (kg)', hint: '75', error: _weightError, onChanged: (_) => setState(() {}))),
           ]),
+          if (_heightError || _weightError)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                [
+                  if (_heightError) 'La estatura va entre ${BodyLimits.heightCm} cm.',
+                  if (_weightError) 'El peso va entre ${BodyLimits.weightKg} kg.',
+                ].join(' '),
+                style: TextStyle(fontSize: 12, color: c.danger),
+              ),
+            ),
           if (widget.latestWeight != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
