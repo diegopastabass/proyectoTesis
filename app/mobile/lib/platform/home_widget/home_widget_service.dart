@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 
 /// Resumen que muestran los widgets.
 class HomeWidgetData {
+  static const hiddenStreak = -1;
+
   const HomeWidgetData({
     required this.date,
     required this.streak,
@@ -36,6 +38,8 @@ class HomeWidgetData {
   /// Día del resumen (YYYY-MM-DD): pasada la medianoche el widget deja de mostrar
   /// lo de ayer como si fuera de hoy.
   final String date;
+
+  /// Días seguidos, o [hiddenStreak] si la persona ocultó la racha.
   final int streak;
   final bool activeToday;
   final double kcal;

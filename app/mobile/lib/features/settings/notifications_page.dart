@@ -106,6 +106,7 @@ class NotificationsPage extends ConsumerWidget {
             ]),
           ),
         ]),
+        if (ref.watch(streakVisibleProvider)) ...[
         SectionTitle(l10n.settings.streak),
         CardList(children: [
           _SwitchRow(
@@ -117,6 +118,7 @@ class NotificationsPage extends ConsumerWidget {
             trailing: timeButton(settings.streakAt, (m) => update(settings.copyWith(streakAt: m)), enabled: settings.streak),
           ),
         ]),
+        ],
         if (upcoming.isNotEmpty) ...[
           SectionTitle(l10n.settings.nextReminders),
           CardList(children: [

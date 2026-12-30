@@ -104,11 +104,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         builder: (data) {
           final (days, s) = data;
           return PageBody(children: [
-            _StreakCard(
-              streak: s,
-              restDays: ref.watch(streakRestDaysProvider).value ?? const {},
-              onRestDays: (days) => runGuarded(context, () => ref.read(nutritionActionsProvider).saveStreakRestDays(days)),
-            ),
+            if (ref.watch(streakVisibleProvider))
+              _StreakCard(
+                streak: s,
+                restDays: ref.watch(streakRestDaysProvider).value ?? const {},
+                onRestDays: (days) => runGuarded(context, () => ref.read(nutritionActionsProvider).saveStreakRestDays(days)),
+              ),
             if (!ref.watch(reminderSettingsProvider).configured)
               AppCard(
                 padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),

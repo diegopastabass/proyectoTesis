@@ -10,12 +10,14 @@ import '../../app/theme.dart';
 import '../../core/common/numbers.dart';
 import '../../core/common/units.dart';
 import '../../core/strength/models.dart';
+import '../../core/strength/muscles.dart';
 import '../../core/strength/session.dart';
 import '../../core/strength/session_tools.dart';
 import '../../core/strength/stats.dart';
 import '../../core/strength/weights.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
+import '../muscles/session_muscles.dart';
 import 'exercise_block.dart';
 import 'exercise_note_sheet.dart';
 import 'exercise_widgets.dart';
@@ -312,6 +314,10 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
         },
         icon: const Icon(Icons.add),
         label: Text(l10n.strength.addExercise),
+      ),
+      SessionMuscles(
+        title: l10n.muscles.works,
+        sets: sumMuscleSets([for (final b in _blocks) (b.exerciseId, b.sets.where((s) => s.type != SetType.warmup).length)], data.exercise),
       ),
     ]);
   }

@@ -8,6 +8,8 @@ import 'package:asistente_deportivo/core/suggestions/profile.dart';
 import 'package:asistente_deportivo/core/suggestions/reason.dart';
 import 'package:asistente_deportivo/core/suggestions/today.dart';
 import 'package:asistente_deportivo/core/suggestions/weekly_plan.dart';
+import 'package:asistente_deportivo/core/training/load.dart';
+import 'package:asistente_deportivo/core/training/recovery.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Miércoles 11 de noviembre de 2026, 18:00.
@@ -16,12 +18,17 @@ const _today = '2026-11-11';
 
 const _set = StrengthSet(kg: 50, reps: 8);
 
-Routine _routine(String id, {int daysOld = 5}) => Routine(
+Routine _routine(String id, {int daysOld = 5, String exercise = 'press'}) => Routine(
       id: id,
       name: 'Rutina $id',
-      exercises: const [RoutineExercise(exerciseId: 'press', sets: [StrengthSet(type: SetType.warmup, reps: 10), _set, _set, _set])],
+      exercises: [RoutineExercise(exerciseId: exercise, sets: const [StrengthSet(type: SetType.warmup, reps: 10), _set, _set, _set])],
       updatedAt: _now.subtract(Duration(days: daysOld)).millisecondsSinceEpoch,
     );
+
+const _catalog = {
+  'press': Exercise(id: 'press', name: 'Press', nameEn: 'Press', primary: ['chest'], secondary: ['triceps'], equipment: 'barbell'),
+  'sentadilla': Exercise(id: 'sentadilla', name: 'Sentadilla', nameEn: 'Squat', primary: ['quadriceps'], secondary: ['glutes'], equipment: 'barbell'),
+};
 
 Workout _workout(String? routineId, String date, {String exercise = 'press', List<StrengthSet> sets = const [_set, _set, _set], int minutes = 52}) {
   final start = fromDateKey(date).add(const Duration(hours: 10)).millisecondsSinceEpoch;
@@ -79,6 +86,7 @@ List<TodaySuggestion> _suggest({
   WeeklyPlan? weekly,
   List<FatigueAlert> alerts = const [],
   bool answered = true,
+  Map<String, MuscleRecovery> recovery = const {},
 }) =>
     todaySuggestions(TodayContext(
       now: _now,
@@ -89,6 +97,8 @@ List<TodaySuggestion> _suggest({
       weekly: weekly,
       alerts: alerts,
       answered: answered,
+      recovery: recovery,
+      exercise: (id) => _catalog[id],
     ));
 
 void main() {
@@ -154,6 +164,46 @@ void main() {
     test('una rutina recién creada se propone; una vieja que nunca se usó queda al final', () {
       final list = _suggest(routines: [_routine('A', daysOld: 90), _routine('B', daysOld: 1), _routine('C')], workouts: [_workout('C', addDays(_today, -1))]);
       expect([for (final s in list.take(3)) s.routineId], ['B', 'C', 'A']);
+    });
+  });
+
+  group('la recuperación ordena lo que se sugiere (R19.3)', () {
+    MuscleRecovery state(String muscle, double percent, {MuscleFeel? feel}) => MuscleRecovery(
+          muscle: muscle,
+          percent: percent,
+          hoursLeft: 40,
+          cause: RecoveryCause(at: _now.subtract(const Duration(days: 1)).millisecondsSinceEpoch, kind: LoadKind.strength, sets: 10),
+          feel: feel,
+        );
+    final routines = [_routine('A'), _routine('B', exercise: 'sentadilla')];
+    final done = [_workout('A', '2026-11-04'), _workout('B', '2026-11-02')];
+
+    test('si lo que toca trabaja algo con carga, primero va la que ya descansó, y la del plan queda detrás', () {
+      final list = _suggest(routines: routines, training: program, workouts: done, recovery: {'quadriceps': state('quadriceps', 30)});
+      expect([list[0].routineId, list[1].routineId], ['A', 'B']);
+      expect(list[0].reason, 'Piernas con carga por las 10 series de ayer: esta rutina trabaja lo que ya descansó');
+      expect(list[1].reason, 'Es la que sigue en tu programa. Piernas con carga por las 10 series de ayer.');
+    });
+
+    test('a media recuperación se mantiene el plan y se avisa', () {
+      final s = _suggest(routines: routines, training: program, workouts: done, recovery: {'quadriceps': state('quadriceps', 70)}).first;
+      expect((s.routineId, s.reason), ('B', 'Es la que sigue en tu programa. Piernas a media recuperación por las 10 series de ayer.'));
+    });
+
+    test('sin otra rutina descansada, el plan no cambia', () {
+      final both = {'quadriceps': state('quadriceps', 30), 'chest': state('chest', 40)};
+      expect(_suggest(routines: routines, training: program, workouts: done, recovery: both).first.routineId, 'B');
+    });
+
+    test('las demás van de la más descansada a la que tiene más carga', () {
+      final list = _suggest(routines: [_routine('C'), ...routines], workouts: [], recovery: {'chest': state('chest', 20)});
+      expect([for (final s in list) ?s.routineId], ['B', 'C', 'A']);
+    });
+
+    test('lo que dice la persona manda, y se le recuerda', () {
+      final feel = MuscleFeel(loaded: true, at: _now.millisecondsSinceEpoch);
+      final list = _suggest(routines: routines, training: program, workouts: done, recovery: {'quadriceps': state('quadriceps', 30, feel: feel)});
+      expect(list.first.reason, startsWith('Nos dijiste que sientes carga en piernas'));
     });
   });
 

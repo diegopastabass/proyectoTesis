@@ -67,7 +67,6 @@ class ActivityTexts {
   String get bestDay => 'Mejor día';
   String get daysOnGoal => 'Días con la meta';
   String ofTotal(int days, int total) => '$days de $total';
-  String streakDays(int days) => 'Racha: $days ${days == 1 ? 'día' : 'días'}';
   String get dailyGoal => 'Meta diaria';
   String get stepsEvidence => 'Entre 7.000 y 8.000 pasos al día se asocian a mejor salud en adultos (Paluch et al., 2022).';
   String stepsSource({required bool noHeight}) => 'Pasos de Apple Salud (iPhone y reloj, sin duplicar). La distancia usa el largo de tu paso según tu estatura${noHeight ? ' (sin estatura en tu perfil se usan 0,75 m)' : ''}, y la energía, unas 0,5 kcal por kg y km caminado sobre el reposo: son aproximaciones.';
@@ -206,8 +205,6 @@ class ActivityTextsEn implements ActivityTexts {
   String get daysOnGoal => 'Days on goal';
   @override
   String ofTotal(int days, int total) => '$days of $total';
-  @override
-  String streakDays(int days) => 'Streak: $days ${days == 1 ? 'day' : 'days'}';
   @override
   String get dailyGoal => 'Daily goal';
   @override

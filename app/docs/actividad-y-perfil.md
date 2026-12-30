@@ -43,7 +43,7 @@ Para saber qué días tienen comidas sin leer el diario día por día, cada regi
 | Hitos | 5 días, 7 (una semana), 10, 30 (un mes) y luego cada 30 días |
 | Aviso | Al alcanzar un hito aparece una celebración. Se avisa solo si el hito se alcanzó hoy o ayer, una vez por racha. El último hito celebrado se guarda en `users/{uid}.streakCelebrated` (`{ start, milestone }`), así no se repite en otro dispositivo |
 
-- La racha de uso (días) es distinta de "semanas seguidas" del módulo de Fuerza, que sigue igual.
+- Es la única racha de la app desde el 30-12-2026: las "semanas seguidas" de Fuerza y los días seguidos en la meta de pasos ya no se muestran. Se puede ocultar en Ajustes › Rangos y medallas.
 - Lógica: `lib/core/activity/streak.dart` (`computeStreak`, `milestoneToCelebrate`).
 
 ## 4. Calendario de actividad

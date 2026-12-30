@@ -38,6 +38,9 @@ class FormatTexts {
   /// "27 de octubre de 2026".
   String fullDate(DateTime d) => '${d.day} de ${months[d.month - 1]} de ${d.year}';
 
+  /// Dentro de una frase: "el 5 de junio".
+  String onDate(DateTime d, {bool withYear = false}) => 'el ${d.day} de ${months[d.month - 1]}${withYear ? ' de ${d.year}' : ''}';
+
   /// "octubre de 2026".
   String monthYear(DateTime d) => '${months[d.month - 1]} de ${d.year}';
 
@@ -101,6 +104,8 @@ class FormatTextsEn implements FormatTexts {
   String longDate(DateTime d) => '${weekdays[d.weekday - 1]}, ${months[d.month - 1]} ${d.day}';
   @override
   String fullDate(DateTime d) => '${months[d.month - 1]} ${d.day}, ${d.year}';
+  @override
+  String onDate(DateTime d, {bool withYear = false}) => 'on ${months[d.month - 1]} ${d.day}${withYear ? ', ${d.year}' : ''}';
   @override
   String monthYear(DateTime d) => '${months[d.month - 1]} ${d.year}';
   @override

@@ -27,7 +27,6 @@ class StepsStats {
     required this.best,
     required this.goalDays,
     required this.countedDays,
-    required this.streak,
     this.previousAverage,
   });
 
@@ -46,9 +45,6 @@ class StepsStats {
   /// Días que entran en el promedio.
   final int countedDays;
 
-  /// Días seguidos cumpliendo la meta hasta hoy (hoy cuenta solo si ya la cumplió).
-  final int streak;
-
   /// Promedio del periodo anterior del mismo largo (null si no hay datos).
   final int? previousAverage;
 
@@ -65,15 +61,6 @@ StepsStats stepsStats(List<DailySteps> days, {required int goal, required String
   final average = counted.isEmpty ? 0 : (counted.fold<int>(0, (a, d) => a + d.steps) / counted.length).round();
   final best = sorted.isEmpty ? null : sorted.reduce((a, b) => b.steps > a.steps ? b : a);
 
-  // Racha: desde hoy (si ya cumplió) o desde ayer hacia atrás.
-  final byDate = {for (final d in sorted) d.date: d.steps};
-  var streak = 0;
-  var day = (byDate[today] ?? 0) >= goal ? today : addDays(today, -1);
-  while ((byDate[day] ?? 0) >= goal) {
-    streak++;
-    day = addDays(day, -1);
-  }
-
   final prev = previous.where((d) => d.date.compareTo(today) < 0).toList();
   return StepsStats(
     total: total,
@@ -81,7 +68,6 @@ StepsStats stepsStats(List<DailySteps> days, {required int goal, required String
     best: best == null || best.steps == 0 ? null : best,
     goalDays: sorted.where((d) => d.steps >= goal).length,
     countedDays: counted.length,
-    streak: streak,
     previousAverage: prev.isEmpty ? null : (prev.fold<int>(0, (a, d) => a + d.steps) / prev.length).round(),
   );
 }

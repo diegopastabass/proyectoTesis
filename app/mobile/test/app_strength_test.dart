@@ -405,6 +405,9 @@ void main() {
   testWidgets('una sesión olvidada dice desde cuándo quedó abierta y no se guarda con días de duración', (tester) async {
     final container = await bootApp(tester);
     final started = DateTime.now().subtract(const Duration(days: 50));
+    // Pasado un mes y medio se dice la fecha: "hace 50 días" obliga a sacar la cuenta.
+    final since = 'Abierta ${relativeDay(toDateKey(started))}';
+    expect(since, contains('Abierta el ${started.day} de '));
     // De una versión anterior: sus series no traen la hora.
     container.read(activeWorkoutProvider.notifier).set(workoutFromRoutine(container.read(routinesProvider).value!.first, started.millisecondsSinceEpoch));
     container.read(activeWorkoutProvider.notifier).update((w) => w.copyWith(exercises: [
@@ -412,12 +415,12 @@ void main() {
             e.withSets([for (final (j, x) in e.sets.indexed) i == 0 && j == 1 ? x.copyWith(kg: '55', reps: '8', done: true) : x]),
         ]));
     await go(tester, container, '/fuerza');
-    expect(find.textContaining('Abierta hace 50 días'), findsWidgets);
+    expect(find.textContaining(since), findsWidgets);
     await go(tester, container, '/fuerza/entrenar');
-    expect(find.text('Abierta hace 50 días'), findsOneWidget);
+    expect(find.text(since), findsOneWidget);
     await tap(tester, find.text('Terminar'));
     await tap(tester, find.text('Terminar').last);
-    expect(find.textContaining('Empezaste hace 50 días'), findsOneWidget);
+    expect(find.textContaining('Empezaste ${relativeDay(toDateKey(started))}'), findsOneWidget);
     expect(find.textContaining('Ahora, a las'), findsNothing);
     expect(find.text('Elegir la hora'), findsOneWidget);
     await tap(tester, find.text('Duró cerca de una hora'));

@@ -27,6 +27,7 @@ import '../../core/suggestions/profile.dart';
 import '../../core/suggestions/reason.dart';
 import '../../core/suggestions/weekly_plan.dart';
 import '../repositories.dart';
+import 'demo_history.dart';
 
 /// Valor observable: emite el valor actual al suscribirse y luego cada cambio.
 class _Live<T> {
@@ -428,6 +429,18 @@ class MemoryStrengthRepository implements StrengthRepository {
   }
 }
 
+class MemorySettingsRepository implements SettingsRepository {
+  final _docs = <String, _Live<Map<String, dynamic>>>{};
+
+  _Live<Map<String, dynamic>> _doc(String uid, SettingsDoc doc) => _docs.putIfAbsent('$uid/${doc.name}', () => _Live(const {}));
+
+  @override
+  Stream<Map<String, dynamic>> watch(String uid, SettingsDoc doc) => _doc(uid, doc).stream;
+
+  @override
+  Future<void> save(String uid, SettingsDoc doc, Map<String, dynamic> data) async => _doc(uid, doc).value = data;
+}
+
 /// "Nube" en memoria para el respaldo de cardio.
 class MemoryCardioRepository implements CardioRepository {
   MemoryCardioRepository({String uid = 'demo', List<({CardioActivity activity, CardioTrack track})> initial = const []}) {
@@ -469,13 +482,13 @@ class OfflineLookupRepository implements LookupRepository {
 
 /// Ruta de ejemplo: un circuito alrededor del Parque O'Higgins (Santiago) a
 /// velocidad constante, con subidas y bajadas suaves.
-({CardioActivity activity, CardioTrack track}) sampleCardio(Discipline d, {required int daysAgo, required double km, required double speedMs, double climbM = 20, int? rpe}) {
+({CardioActivity activity, CardioTrack track}) sampleCardio(Discipline d, {required int daysAgo, required double km, required double speedMs, double climbM = 20, int? rpe, int everyS = 2}) {
   final start = fromDateKey(addDays(todayKey(), -daysAgo)).add(const Duration(hours: 7, minutes: 30)).millisecondsSinceEpoch;
   final r = Recording(id: 'demo-${d.name}-$daysAgo', discipline: d, startedAt: start);
   final seconds = (km * 1000 / speedMs).round();
   // Un circuito de ~2,4 km de perímetro que se repite.
   const radius = 380.0;
-  for (var s = 0; s <= seconds; s += 2) {
+  for (var s = 0; s <= seconds; s += everyS) {
     final angle = s * speedMs / radius;
     final wobble = 1 + 0.12 * math.sin(angle * 3);
     r.add(TrackPoint(
@@ -500,10 +513,18 @@ Backend memoryBackend({
 
   /// La cuenta ya pasó por los términos.
   bool consented = true,
+
+  /// Semanas de historial de ejemplo, además de lo de los últimos días: con ellas se ven
+  /// los rangos, las medallas y las tendencias (ver `demo_history.dart`).
+  int historyWeeks = 0,
 }) {
   final today = todayKey();
+  final history = withSampleData ? demoHistory(today, historyWeeks) : const DemoHistory();
   final weights = withSampleData
-      ? [for (var i = 35; i >= 0; i -= 3) WeightEntry(date: addDays(today, -i), kg: 84.6 - (35 - i) * 0.07 + (i % 2) * 0.2)]
+      ? [
+          ...history.weights,
+          for (var i = 35; i >= 0; i -= 3) WeightEntry(date: addDays(today, -i), kg: 84.6 - (35 - i) * 0.07 + (i % 2) * 0.2),
+        ]
       : <WeightEntry>[];
 
   Workout sample(int daysAgo, double kg, String id, {int? rpe, int minutes = 55}) {
@@ -542,7 +563,7 @@ Backend memoryBackend({
 
   final sampleDiary = <String, List<NewDiaryEntry>>{
     if (withSampleData)
-      for (var i = 12; i >= 1; i--)
+      for (var i = historyWeeks > 0 ? 45 : 12; i >= 1; i--)
         addDays(today, -i): [
           ?item('avena-hojuelas', 60, MealSlot.desayuno),
           ?item('leche-semidescremada', 250, MealSlot.desayuno),
@@ -585,8 +606,8 @@ Backend memoryBackend({
     ),
     strength: MemoryStrengthRepository(
       routines: withSampleData
-          ? const [
-              Routine(id: 'demo-pecho', name: 'Rutina de pecho', exercises: [
+          ? [
+              const Routine(id: 'demo-pecho', name: 'Rutina de pecho', exercises: [
                 RoutineExercise(exerciseId: 'Barbell_Bench_Press_-_Medium_Grip', sets: [
                   StrengthSet(type: SetType.warmup, kg: 30, reps: 10),
                   StrengthSet(kg: 55, reps: 8),
@@ -595,10 +616,12 @@ Backend memoryBackend({
                 ]),
                 RoutineExercise(exerciseId: 'Dips_-_Triceps_Version', sets: [StrengthSet(reps: 12), StrengthSet(reps: 12)]),
               ]),
+              ...history.routines,
             ]
           : const [],
       workouts: withSampleData
           ? [
+              ...history.workouts,
               sample(9, 52.5, 'demo-w1', rpe: 7),
               sample(2, 55, 'demo-w2', rpe: richSample ? 8 : null, minutes: richSample ? 60 : 55),
               // Para las capturas: seis semanas de historia, con una última semana más exigente,
@@ -613,6 +636,7 @@ Backend memoryBackend({
       uid: demoUser.uid,
       initial: withSampleData
           ? [
+              ...history.cardio,
               sampleCardio(Discipline.running, daysAgo: 1, km: 7.2, speedMs: 3.1, rpe: 6),
               sampleCardio(Discipline.cycling, daysAgo: 4, km: 24, speedMs: 7.5, climbM: 40),
               sampleCardio(Discipline.trekking, daysAgo: 6, km: richSample ? 5 : 9.5, speedMs: 1.3, climbM: 120),
@@ -621,6 +645,7 @@ Backend memoryBackend({
             ]
           : const [],
     ),
+    settings: MemorySettingsRepository(),
     lookup: lookup,
   );
 }

@@ -163,9 +163,6 @@ List<Insight> workoutInsights(Workout current, List<Workout> all, {int limit = 6
   }
 
   final dates = [...before.map((w) => w.date), current.date];
-  final streak = weeklyStreak(dates, current.date);
-  if (streak >= 2) out.add(Insight(kind: InsightKind.streak, priority: 55, text: l10n.strength.weeksInARow(streak)));
-
   final thisWeek = weekStart(current.date);
   final lastWeek = addDays(thisWeek, -7);
   final inThis = dates.where((d) => weekStart(d) == thisWeek).length;

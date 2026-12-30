@@ -198,6 +198,27 @@ abstract interface class CardioRepository {
   Future<void> deleteActivity(String uid, String id);
 }
 
+/// Documentos chicos de cada persona que no merecen una colección propia
+/// (`users/{uid}/settings/{nombre}`). El nombre es parte de los datos: no se cambia.
+enum SettingsDoc {
+  /// Opciones de rangos y medallas, pausas y lo ya celebrado.
+  awards,
+
+  /// Lo que dijo de sus músculos ("lo siento cargado").
+  recovery,
+
+  /// Desafío del mes.
+  challenge,
+}
+
+abstract interface class SettingsRepository {
+  /// El documento; vacío si aún no existe.
+  Stream<Map<String, dynamic>> watch(String uid, SettingsDoc doc);
+
+  /// Lo reemplaza completo.
+  Future<void> save(String uid, SettingsDoc doc, Map<String, dynamic> data);
+}
+
 /// Datos de terceros que no dependen del usuario.
 abstract interface class LookupRepository {
   /// Producto de Open Food Facts por código; null si no existe.
@@ -221,6 +242,7 @@ class Backend {
     required this.profile,
     required this.strength,
     required this.cardio,
+    required this.settings,
     required this.lookup,
   });
 
@@ -232,6 +254,7 @@ class Backend {
   final ProfileRepository profile;
   final StrengthRepository strength;
   final CardioRepository cardio;
+  final SettingsRepository settings;
   final LookupRepository lookup;
 }
 

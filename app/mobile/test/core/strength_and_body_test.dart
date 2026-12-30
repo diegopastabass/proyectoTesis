@@ -311,11 +311,11 @@ void main() {
       expect((grid[1][6].date, grid[1][6].future), ('2026-10-25', true));
     });
 
-    test('cuenta semanas seguidas sin cortar la racha si la semana actual aún no tiene entrenamiento', () {
-      expect(weeklyStreak(['2026-10-06', '2026-10-13', '2026-10-21'], '2026-10-22'), 3);
-      expect(weeklyStreak(['2026-10-06', '2026-10-13'], '2026-10-22'), 2);
-      expect(weeklyStreak(['2026-09-01', '2026-10-13'], '2026-10-22'), 1);
-      expect(weeklyStreak([], '2026-10-22'), 0);
+    test('cuenta las semanas activas: una sin entrenar resta una y no borra las demás', () {
+      expect(activeWeeks(['2026-10-06', '2026-10-13', '2026-10-21'], '2026-10-22'), 3);
+      expect(activeWeeks(['2026-09-01', '2026-10-13', '2026-10-15'], '2026-10-22'), 2);
+      expect(activeWeeks(['2026-07-01', '2026-10-30'], '2026-10-22'), 0, reason: 'ni lo de hace más de 12 semanas ni lo que aún no pasa');
+      expect(activeWeeks([], '2026-10-22'), 0);
     });
   });
 
@@ -346,7 +346,7 @@ void main() {
       expect(texts, contains('Más repeticiones en fondos: 12 (antes 10).'));
       expect(texts, contains('Primera vez registrando sentadilla.'));
       expect(texts.any((t) => t.startsWith('Volumen total') && t.contains('Rutina de pecho')), isTrue);
-      expect(texts, contains('Llevas 2 semanas seguidas entrenando.'));
+      expect(texts.any((t) => t.contains('semanas seguidas')), isFalse, reason: 'la única racha de la app es la de uso (R21.3)');
     });
 
     test('compara solo con sesiones anteriores', () {

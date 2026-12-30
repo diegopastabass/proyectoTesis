@@ -137,10 +137,13 @@ struct HomeSummaryView: View {
 
   private func progress(_ value: Int, _ goal: Int) -> Double { goal <= 0 ? 0 : min(1, Double(value) / Double(goal)) }
 
-  private func streakLabel(_ s: HomeSummary) -> some View {
-    Label(appText(s.streak == 1 ? "%d día" : "%d días", s.streak), systemImage: "flame.fill")
-      .font(.caption.weight(.semibold))
-      .foregroundStyle(s.activeToday ? .orange : .secondary)
+  /// Nada si la persona ocultó la racha (la app manda -1).
+  @ViewBuilder private func streakLabel(_ s: HomeSummary) -> some View {
+    if s.streak >= 0 {
+      Label(appText(s.streak == 1 ? "%d día" : "%d días", s.streak), systemImage: "flame.fill")
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(s.activeToday ? .orange : .secondary)
+    }
   }
 
   private func kcalRing(_ s: HomeSummary, size: CGFloat) -> some View {
@@ -206,7 +209,7 @@ struct HomeSummaryView: View {
   private func rectangular(_ s: HomeSummary) -> some View {
     let m = MetricValue.of(entry.config.first, s, now: entry.date)
     return VStack(alignment: .leading, spacing: 2) {
-      Label(appText("%d días de racha", s.streak), systemImage: "flame.fill").font(.caption.weight(.semibold))
+      if s.streak >= 0 { Label(appText("%d días de racha", s.streak), systemImage: "flame.fill").font(.caption.weight(.semibold)) }
       Text(verbatim: "\(appText("%@ de %@ kcal", appNumber(s.kcal), appNumber(s.kcalMin))) · \(appNumber(m.value))\(m.unit.isEmpty ? "" : " \(m.unit)") \(m.title.lowercased())").font(.caption2)
       if let routine = s.nextRoutine { Text(appText("Hoy: %@", routine)).font(.caption2).lineLimit(1) }
     }
@@ -216,7 +219,7 @@ struct HomeSummaryView: View {
     Gauge(value: progress(s.kcal, s.kcalMin)) {
       Image(systemName: "flame.fill")
     } currentValueLabel: {
-      Text("\(s.streak)")
+      Text(s.streak >= 0 ? "\(s.streak)" : appNumber(s.kcal)).minimumScaleFactor(0.5)
     }
     .gaugeStyle(.accessoryCircularCapacity)
   }

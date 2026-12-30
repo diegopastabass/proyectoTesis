@@ -158,7 +158,7 @@ class StrengthHomePage extends ConsumerWidget {
       final today = todayKey();
       final monday = weekStart(today);
       final trainedDays = s.workouts.map((w) => w.date).toSet();
-      final streak = weeklyStreak(trainedDays, today);
+      final thisWeek = s.workouts.where((w) => w.date.compareTo(monday) >= 0).length;
       final newUser = s.workouts.isEmpty && s.routines.isEmpty;
       final following = program != null && (plan?.hasProgram ?? false);
       final showSuggest = weekly == null && !following && !ref.watch(localFlagProvider(UiFlag.strengthSuggestionDismissed));
@@ -169,15 +169,7 @@ class StrengthHomePage extends ConsumerWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SideBySide(
               Text(l10n.common.thisWeek, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
-              streak == 0
-                  ? null
-                  : Tooltip(
-                      message: l10n.strength.weeksHint,
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.local_fire_department, size: 16, color: c.warning),
-                        Flexible(child: Text(l10n.strength.weeksInARowChip(streak), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.warning))),
-                      ]),
-                    ),
+              thisWeek == 0 ? null : Text(l10n.strength.weekWorkouts(thisWeek), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: c.muted)),
             ),
             const SizedBox(height: 12),
             Row(children: [

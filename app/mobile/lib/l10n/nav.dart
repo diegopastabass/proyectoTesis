@@ -21,6 +21,8 @@ class NavTexts {
   String get exercises => 'Ejercicios';
   String get record => 'Grabar';
   String get body => 'Cuerpo';
+  String get muscles => 'Músculos';
+  String get awards => 'Logros';
   String get load => 'Carga';
   String get calendar => 'Calendario';
   String get wall => 'Muro';
@@ -86,6 +88,10 @@ class NavTextsEn implements NavTexts {
   String get record => 'Record';
   @override
   String get body => 'Body';
+  @override
+  String get muscles => 'Muscles';
+  @override
+  String get awards => 'Awards';
   @override
   String get load => 'Load';
   @override

@@ -15,6 +15,7 @@ import '../../platform/capability.dart';
 import '../../platform/platform_providers.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
+import '../awards/awards_page.dart';
 import '../today/customize_sheet.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -150,6 +151,8 @@ class SettingsPage extends ConsumerWidget {
             subtitle: Text(l10n.pace.settingHint, style: TextStyle(fontSize: 12, color: c.muted)),
           ),
         ]),
+        SectionTitle(l10n.awards.title),
+        const AppCard(child: AwardOptionTiles()),
         SectionTitle(l10n.settings.units),
         AppSegmented<WeightUnit>(
           value: weightUnit,

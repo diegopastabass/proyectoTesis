@@ -16,6 +16,7 @@ import '../../core/strength/stats.dart';
 import '../../ui/format.dart';
 import '../../ui/trend_chart.dart';
 import '../../ui/widgets.dart';
+import '../muscles/session_muscles.dart';
 import 'exercise_widgets.dart';
 import 'exercise_note_sheet.dart';
 import 'unit_history_widgets.dart';
@@ -121,7 +122,15 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
       if (exercise != null)
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (!exercise.custom) ...[ExerciseAnimation(exercise), const SizedBox(height: 10)],
-          MuscleChips(exercise),
+          Semantics(
+            container: true,
+            child: AppCard(
+              padding: const EdgeInsets.all(12),
+              child: largeText(context)
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Center(child: ExerciseMuscles(exercise)), const SizedBox(height: 10), MuscleChips(exercise)])
+                  : Row(children: [ExerciseMuscles(exercise), const SizedBox(width: 14), Expanded(child: MuscleChips(exercise))]),
+            ),
+          ),
           if (!exercise.custom) ...[const SizedBox(height: 10), _Instructions(exercise.id)],
         ]),
       if (history.isEmpty)

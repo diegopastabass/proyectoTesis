@@ -69,7 +69,6 @@ class StrengthTexts {
   String firstTimeLogging(String exercise) => 'Primera vez registrando $exercise.';
   String newExercises(int count, String names) => 'Sumaste $count ejercicios nuevos: $names.';
   String totalVolumeUp(int pct, String workout, String when) => 'Volumen total $pct % mayor que la última vez que hiciste $workout ($when).';
-  String weeksInARow(int weeks) => 'Llevas $weeks semanas seguidas entrenando.';
   String moreThanLastWeek(int now, int before) => 'Ya llevas $now entrenamientos esta semana, más que en toda la semana pasada ($before).';
   String workoutNumber(int n) => '¡Completaste tu entrenamiento número $n!';
   String get doneToday => 'Hecha hoy';
@@ -220,8 +219,7 @@ class StrengthTexts {
   String get weekOffer => 'Responde 10 preguntas y te armamos una semana de fuerza y cardio.';
   String get dontShowAgain => 'No mostrar más';
   String get haveMyRoutines => 'Ya tengo mis rutinas';
-  String get weeksHint => 'Semanas seguidas con al menos un entrenamiento';
-  String weeksInARowChip(int weeks) => ' $weeks ${weeks == 1 ? 'semana seguida' : 'semanas seguidas'}';
+  String weekWorkouts(int n) => n == 1 ? '1 entrenamiento' : '$n entrenamientos';
   String get trainedDay => 'Entrenaste';
   String get yourProgram => 'Tu programa';
   String get noDaysChosen => 'Sin días elegidos';
@@ -253,8 +251,9 @@ class StrengthTexts {
   String get progressEmptyHint => 'Termina tu primer entrenamiento para ver el calendario, el volumen por sesión y la curva de cada ejercicio.';
   String get thisMonth => 'Este mes';
   String get daysTrainedMonth => 'Días con entrenamiento este mes';
-  String get streak => 'Racha';
-  String weeksShort(int weeks) => '$weeks sem.';
+  String get activeWeeks => 'Semanas activas';
+  String get activeWeeksHint => 'Semanas con al menos un entrenamiento, de las últimas 12';
+  String ofWeeks(int n) => '$n de 12';
   String get workoutsLogged => 'Entrenamientos registrados';
   String get consistency => 'Constancia';
   String get weightPerSession => 'Peso total por sesión';
@@ -454,8 +453,6 @@ class StrengthTextsEn implements StrengthTexts {
   String newExercises(int count, String names) => 'You added $count new exercises: $names.';
   @override
   String totalVolumeUp(int pct, String workout, String when) => 'Total volume $pct% higher than the last time you did $workout ($when).';
-  @override
-  String weeksInARow(int weeks) => "You've trained $weeks weeks in a row.";
   @override
   String moreThanLastWeek(int now, int before) => "You're at $now workouts this week, more than in all of last week ($before).";
   @override
@@ -749,9 +746,7 @@ class StrengthTextsEn implements StrengthTexts {
   @override
   String get haveMyRoutines => 'I already have my routines';
   @override
-  String get weeksHint => 'Weeks in a row with at least one workout';
-  @override
-  String weeksInARowChip(int weeks) => ' $weeks ${weeks == 1 ? 'week in a row' : 'weeks in a row'}';
+  String weekWorkouts(int n) => n == 1 ? '1 workout' : '$n workouts';
   @override
   String get trainedDay => 'You trained';
   @override
@@ -815,9 +810,11 @@ class StrengthTextsEn implements StrengthTexts {
   @override
   String get daysTrainedMonth => 'Days you trained this month';
   @override
-  String get streak => 'Streak';
+  String get activeWeeks => 'Active weeks';
   @override
-  String weeksShort(int weeks) => '$weeks wk';
+  String get activeWeeksHint => 'Weeks with at least one workout, out of the last 12';
+  @override
+  String ofWeeks(int n) => '$n of 12';
   @override
   String get workoutsLogged => 'Workouts logged';
   @override

@@ -44,18 +44,12 @@ List<List<HeatDay>> heatmapWeeks(Map<String, int> counts, String today, int week
   );
 }
 
-/// Semanas seguidas con al menos un entrenamiento. La semana actual cuenta si ya
-/// tiene uno; si aún no, la racha se mide hasta la semana pasada (no se corta).
-int weeklyStreak(Iterable<String> dates, String today) {
-  final weeks = dates.map(weekStart).toSet();
-  var cursor = weekStart(today);
-  if (!weeks.contains(cursor)) cursor = addDays(cursor, -7);
-  var streak = 0;
-  while (weeks.contains(cursor)) {
-    streak++;
-    cursor = addDays(cursor, -7);
-  }
-  return streak;
+/// Semanas con al menos un entrenamiento entre las últimas `weeks`, con la actual. No es una
+/// racha: una semana sin entrenar resta una y no borra las demás (la única racha de la app es
+/// la de uso, en core/activity/streak.dart).
+int activeWeeks(Iterable<String> dates, String today, {int weeks = 12}) {
+  final from = addDays(weekStart(today), -7 * (weeks - 1));
+  return {for (final d in dates) if (d.compareTo(from) >= 0 && d.compareTo(today) <= 0) weekStart(d)}.length;
 }
 
 /// Días distintos con entrenamiento entre `from` y `to` (inclusive).

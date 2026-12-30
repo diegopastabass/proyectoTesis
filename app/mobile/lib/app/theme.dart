@@ -353,6 +353,6 @@ ThemeData buildTheme(Brightness brightness) {
       thumbColor: const WidgetStatePropertyAll(Colors.white),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
-    listTileTheme: ListTileThemeData(iconColor: c.muted, textColor: c.fg),
+    listTileTheme: ListTileThemeData(iconColor: c.muted, textColor: c.fg, contentPadding: const EdgeInsetsDirectional.only(start: 14, end: 12)),
   );
 }

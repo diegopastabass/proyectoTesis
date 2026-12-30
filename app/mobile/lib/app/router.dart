@@ -14,6 +14,8 @@ import '../features/activity/activity_page.dart';
 import '../features/activity/steps_page.dart';
 import '../features/ai/ai_pages.dart';
 import '../features/auth/login_page.dart';
+import '../features/awards/awards_page.dart';
+import '../features/awards/records_page.dart';
 import '../features/cardio/activity_detail_page.dart';
 import '../features/cardio/cardio_history_page.dart';
 import '../features/cardio/cardio_sources_pages.dart';
@@ -25,6 +27,8 @@ import '../features/community/compose_page.dart';
 import '../features/community/post_pages.dart';
 import '../features/community/wall_page.dart';
 import '../features/load/load_pages.dart';
+import '../features/muscles/muscle_page.dart';
+import '../features/muscles/muscles_page.dart';
 import '../features/nutrition/barcode_scanner_page.dart';
 import '../features/nutrition/day_targets_page.dart';
 import '../features/nutrition/diary_page.dart';
@@ -131,8 +135,20 @@ final _tabs = {
         routes: [GoRoute(path: 'exportar', builder: (_, s) => ExportPage(id: s.pathParameters['id']!))],
       ),
     ]),
-    // Progreso: el cuerpo, la fuerza, la carga (suma fuerza y cardio) y la constancia.
+    // Progreso: el cuerpo, los músculos, los rangos, la fuerza, la carga (suma fuerza y
+    // cardio) y la constancia.
     _tab('/progreso', (_) => const ProgressPage(), daily: true),
+    _tab(
+      '/progreso/musculos',
+      (s) => MusclesPage(initialLayer: MapLayer.values.where((l) => l.name == s.uri.queryParameters['capa']).firstOrNull ?? MapLayer.sets),
+      daily: true,
+      routes: [GoRoute(path: ':id', builder: (_, s) => MusclePage(muscle: s.pathParameters['id']!))],
+    ),
+    _tab('/progreso/logros', (_) => const AwardsPage(), daily: true, routes: [
+      GoRoute(path: 'rango/:part', builder: (_, s) => PartRankPage(part: s.pathParameters['part']!)),
+      GoRoute(path: 'medallas', builder: (_, _) => const ShowcasePage()),
+      GoRoute(path: 'marcas', builder: (_, _) => const RecordsPage()),
+    ]),
     _tab('/progreso/fuerza', (_) => const StrengthProgressPage(), daily: true),
     _tab('/progreso/carga', (s) => TrainingLoadPage(showShortHistory: s.uri.queryParameters['estado'] == 'faltan'), daily: true),
     _tab('/progreso/calendario', (_) => const ActivityPage(), daily: true),

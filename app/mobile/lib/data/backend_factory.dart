@@ -24,7 +24,7 @@ Future<Backend> createBackend(AppConfig config, {CatalogAssets? assets, bool cap
   switch (config.backend) {
     case BackendKind.memory:
       final seed = await (assets ?? CatalogAssets()).seedFoods(demoUser.uid);
-      return memoryBackend(seedFoods: seed, lookup: lookup, signedIn: capture, richSample: capture);
+      return memoryBackend(seedFoods: seed, lookup: lookup, signedIn: capture, richSample: capture, historyWeeks: capture ? 0 : 30);
     case BackendKind.emulator:
       await Firebase.initializeApp(options: _emulatorOptions);
       final auth = FirebaseAuth.instance;
@@ -59,5 +59,6 @@ Backend _firebase(BackendKind kind, FirebaseAuth auth, FirebaseFirestore db, Loo
       profile: FirestoreProfileRepository(db),
       strength: FirestoreStrengthRepository(db),
       cardio: FirestoreCardioRepository(db),
+      settings: FirestoreSettingsRepository(db),
       lookup: lookup,
     );

@@ -61,6 +61,8 @@ final modules = <AppModule>[
   ]),
   AppModule(id: ModuleId.progreso, text: (t) => t.nav.progress, icon: Icons.show_chart, path: '/progreso', sections: [
     Section('/progreso', (t) => t.nav.body, exact: true),
+    Section('/progreso/musculos', (t) => t.nav.muscles),
+    Section('/progreso/logros', (t) => t.nav.awards),
     Section('/progreso/fuerza', (t) => t.nav.strength),
     Section('/progreso/carga', (t) => t.nav.load),
     Section('/progreso/calendario', (t) => t.nav.calendar),

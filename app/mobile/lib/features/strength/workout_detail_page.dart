@@ -4,13 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/awards_providers.dart';
 import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
+import '../../core/awards/ranks.dart';
 import '../../core/common/numbers.dart';
 import '../../core/strength/insights.dart';
 import '../../core/strength/models.dart';
+import '../../core/strength/muscles.dart';
 import '../../core/strength/session.dart';
 import '../../core/strength/stats.dart';
 import '../../core/training/load.dart';
@@ -19,6 +22,8 @@ import '../../ui/format.dart';
 import '../../ui/rpe.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
+import '../awards/celebration.dart';
+import '../muscles/session_muscles.dart';
 import 'exercise_widgets.dart';
 import 'set_options.dart';
 import 'unit_history_widgets.dart';
@@ -30,7 +35,6 @@ const _insightIcon = {
   InsightKind.reps: Icons.repeat,
   InsightKind.sets: Icons.layers_outlined,
   InsightKind.volume: Icons.scale_outlined,
-  InsightKind.streak: Icons.local_fire_department_outlined,
   InsightKind.week: Icons.event_available,
   InsightKind.milestone: Icons.military_tech_outlined,
   InsightKind.fresh: Icons.auto_awesome,
@@ -72,6 +76,17 @@ class _WorkoutDetail extends ConsumerStatefulWidget {
 class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
   bool _routineUpdated = false;
 
+  /// Rangos que trajo la sesión. Se guardan al celebrarlos, porque después ya cuentan como vistos.
+  List<NewRank> _fresh = const [];
+  bool _celebrated = false;
+
+  void _celebrate(SessionAwards awards) {
+    if (!mounted || awards.fresh.isEmpty) return;
+    setState(() => _fresh = awards.fresh);
+    // Una sola celebración a la vez: si la racha llegó a un hito, los rangos quedan en su tarjeta.
+    celebrateRanks(context, ref, awards, quiet: ref.read(pendingMilestoneProvider) != null);
+  }
+
   void _back() => widget.isNew ? context.go('/fuerza') : (context.canPop() ? context.pop() : context.go('/fuerza/historial'));
 
   @override
@@ -87,6 +102,12 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
     final routine = w.routineId == null ? null : data.routines.where((r) => r.id == w.routineId).firstOrNull;
     final load = strengthSessionLoad(w);
     final unit = ref.watch(weightUnitProvider);
+    if (widget.isNew && !_celebrated) {
+      if (ref.watch(sessionAwardsProvider(w.id)) case final awards?) {
+        _celebrated = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _celebrate(awards));
+      }
+    }
 
     return PageBody(children: [
       PageHeader(
@@ -167,6 +188,8 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
           tooltip: l10n.strength.loadHint,
         ),
       ]),
+      SessionMuscles(sets: muscleSets([w], data.exercise)),
+      SessionPointsCard(workoutId: w.id, fresh: _fresh),
       if (ref.watch(previewEnabledProvider)) FeelingNoteCard(noteKey: 'fuerza-${w.id}', initial: widget.exampleNote),
       if (insights.isNotEmpty)
         CardList(header: CardHeader(l10n.strength.yourProgress), children: [

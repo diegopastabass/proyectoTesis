@@ -13,6 +13,7 @@ import '../core/activity/calendar.dart';
 import '../core/activity/reminders.dart';
 import '../core/activity/steps.dart';
 import '../core/activity/streak.dart';
+import '../core/awards/options.dart';
 import '../core/body/energy.dart';
 import '../core/body/measurements.dart';
 import '../core/body/progress.dart';
@@ -105,6 +106,21 @@ Stream<T> _forUser<T>(Ref ref, Stream<T> Function(String uid) open) {
 }
 
 final consentProvider = StreamProvider<Consent?>((ref) => _forUser(ref, ref.watch(backendProvider).profile.watchConsent));
+
+/// Documentos chicos de la persona: opciones, respuestas y listas cortas.
+final settingsDocProvider =
+    StreamProvider.family<Map<String, dynamic>, SettingsDoc>((ref, doc) => _forUser(ref, (uid) => ref.watch(backendProvider).settings.watch(uid, doc)));
+
+/// Reemplaza uno de esos documentos.
+Future<void> saveSettingsDoc(Ref ref, SettingsDoc doc, Map<String, dynamic> data) => ref.read(backendProvider).settings.save(_requireUid(ref), doc, data);
+
+/// Qué quiso ver de rangos, medallas y racha.
+final awardOptionsProvider = Provider<AsyncValue<AwardOptions>>((ref) => ref.watch(settingsDocProvider(SettingsDoc.awards)).whenData(AwardOptions.fromMap));
+
+/// Los rangos y las medallas están a la vista.
+final ranksVisibleProvider = Provider<bool>((ref) => ref.watch(awardOptionsProvider).value?.showRanks ?? true);
+
+final streakVisibleProvider = Provider<bool>((ref) => ref.watch(awardOptionsProvider).value?.showStreak ?? true);
 
 /// Falta aceptar los términos vigentes: la app los muestra antes que nada. null mientras no
 /// se sabe. Si no se pueden leer no se bloquea a nadie: se pedirán la próxima vez.
@@ -651,7 +667,7 @@ final streakCelebrationProvider =
 final pendingMilestoneProvider = Provider<int?>((ref) {
   final streak = ref.watch(streakProvider).value;
   final last = ref.watch(streakCelebrationProvider);
-  if (streak == null || !last.hasValue) return null;
+  if (streak == null || !last.hasValue || !ref.watch(streakVisibleProvider)) return null;
   return milestoneToCelebrate(streak, last.value, ref.watch(todayProvider));
 });
 
@@ -790,7 +806,8 @@ final reminderPlanProvider = Provider<List<PlannedReminder>?>((ref) {
       trainedToday: workouts.requireValue.any((w) => w.date == today),
       trainingWeekdays: plan.requireValue.weekdays,
       nextRoutine: ref.watch(nextRoutineProvider)?.name,
-      streak: streak.requireValue.current,
+      // Con la racha oculta, ningún aviso la nombra.
+      streak: ref.watch(streakVisibleProvider) ? streak.requireValue.current : 0,
       activeToday: streak.requireValue.activeToday,
       restWeekdays: ref.watch(streakRestDaysProvider).value ?? const {},
     ),
@@ -811,7 +828,7 @@ final homeWidgetDataProvider = Provider<HomeWidgetData?>((ref) {
   final totals = sumMacros(entries.map((e) => e.macros));
   return HomeWidgetData(
     date: today,
-    streak: streak.current,
+    streak: ref.watch(streakVisibleProvider) ? streak.current : HomeWidgetData.hiddenStreak,
     activeToday: streak.activeToday,
     kcal: totals.kcal,
     kcalMin: goals.range(MacroKey.kcal).min,
@@ -874,6 +891,9 @@ enum UiFlag {
 
   /// Ya respondió si quiere recordatorios.
   remindersOffered,
+
+  /// Ya leyó cómo se calcularon sus primeros rangos.
+  ranksIntroSeen,
 }
 
 final localFlagProvider = NotifierProvider.family<LocalFlagController, bool, UiFlag>(LocalFlagController.new);

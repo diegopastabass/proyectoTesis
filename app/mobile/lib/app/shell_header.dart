@@ -291,6 +291,7 @@ class StreakChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(streakVisibleProvider)) return const SizedBox.shrink();
     final c = context.colors;
     final streak = ref.watch(streakProvider).value;
     final days = streak?.current ?? 0;

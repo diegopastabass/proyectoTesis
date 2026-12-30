@@ -11,14 +11,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/awards_providers.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
 import '../../core/strength/models.dart';
+import '../../core/strength/muscles.dart';
 import '../../core/strength/routine_rank.dart';
+import '../../core/training/recovery.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
+import '../muscles/session_muscles.dart';
 import 'strength_home_page.dart';
 
 /// Elimina la rutina y ofrece deshacer. Funciona aunque la pantalla que la llamó
@@ -138,6 +142,7 @@ class _RoutineListState extends ConsumerState<RoutineList> {
         if (prev == null || w.date.compareTo(prev) > 0) lastByRoutine[w.routineId!] = w.date;
       }
     }
+    final recovery = ref.watch(recoveryProvider);
     final guide = _guide && ranks.isNotEmpty;
     if (guide) _markGuideShown();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -153,6 +158,8 @@ class _RoutineListState extends ConsumerState<RoutineList> {
             onDelete: () => _delete(rank.routine),
             child: _RoutineTile(
               rank: rank,
+              sets: routineMuscleSets(rank.routine.exercises, s.exercise),
+              recovering: routineReadiness(rank.routine, s.exercise, recovery).reason(today),
               summary: () {
                 final names = rank.routine.exercises.map((e) => s.nameOf(e.exerciseId)).toList();
                 final first = names.take(3).join(', ');
@@ -328,9 +335,13 @@ class _SwipeRowState extends State<_SwipeRow> with SingleTickerProviderStateMixi
 }
 
 class _RoutineTile extends StatelessWidget {
-  const _RoutineTile({required this.rank, required this.summary, required this.last, required this.onTap, required this.onAction});
+  const _RoutineTile({required this.rank, required this.sets, this.recovering, required this.summary, required this.last, required this.onTap, required this.onAction});
 
   final RoutineRank rank;
+  final MuscleSets sets;
+
+  /// Qué parte del cuerpo aún no se recupera para hacerla.
+  final String? recovering;
   final String summary;
   final String? last;
   final VoidCallback onTap;
@@ -340,7 +351,7 @@ class _RoutineTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final r = rank.routine;
-    final sets = r.exercises.fold<int>(0, (n, e) => n + e.sets.length);
+    final count = r.exercises.fold<int>(0, (n, e) => n + e.sets.length);
     final detail = rank.reason ?? (last != null ? l10n.strength.lastTime(relativeDay(last!)) : l10n.strength.neverDone);
     return Semantics(
       button: true,
@@ -353,31 +364,20 @@ class _RoutineTile extends StatelessWidget {
           onTap();
         },
         child: Row(children: [
-          // Como la portada de una lista: el ícono dice de un vistazo cuál es la de hoy.
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              gradient: rank.likely ? c.gradient : null,
-              color: rank.likely ? null : c.bgHard,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              rank.doneToday ? Icons.check : (rank.likely ? Icons.play_arrow_rounded : Icons.fitness_center),
-              color: rank.likely ? c.onPrimary : c.muted,
-              size: rank.likely ? 30 : 22,
-            ),
-          ),
-          const SizedBox(width: 12),
+          // Como la portada de una lista: el mapa dice de un vistazo qué trabaja, y la marca,
+          // cuál es la de hoy.
+          RoutineCover(sets: sets, likely: rank.likely, done: rank.doneToday),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               ShortText(r.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: rank.doneToday ? c.muted : c.fgStrong)),
               ShortText(summary, lines: 1, largeLines: 3, style: TextStyle(fontSize: 12, color: c.muted)),
               const SizedBox(height: 2),
               ShortText(
-                l10n.strength.routineLine(detail, r.exercises.length, sets),
+                l10n.strength.routineLine(detail, r.exercises.length, count),
                 style: TextStyle(fontSize: 11, fontWeight: rank.likely ? FontWeight.w600 : FontWeight.w400, color: rank.likely ? c.primary : c.faint),
               ),
+              if (recovering != null && !rank.doneToday) Text(recovering!, style: TextStyle(fontSize: 11.5, height: 1.3, color: c.warning)),
             ]),
           ),
           PopupMenuButton<_Action>(

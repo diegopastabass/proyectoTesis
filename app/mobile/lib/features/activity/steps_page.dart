@@ -112,7 +112,7 @@ class _StepsPageState extends ConsumerState<StepsPage> {
                 value: stats.best == null ? '—' : _n(stats.best!.steps),
                 caption: stats.best == null ? null : capitalize(weekdayDate(stats.best!.date)),
               ),
-              StatTile(icon: Icons.flag_outlined, label: l10n.activity.daysOnGoal, value: l10n.activity.ofTotal(stats.goalDays, current.length), caption: stats.streak > 0 ? l10n.activity.streakDays(stats.streak) : null),
+              StatTile(icon: Icons.flag_outlined, label: l10n.activity.daysOnGoal, value: l10n.activity.ofTotal(stats.goalDays, current.length)),
             ]),
             AppCard(
               padding: const EdgeInsets.all(14),

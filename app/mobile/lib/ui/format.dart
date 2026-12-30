@@ -41,8 +41,12 @@ String weekdayDay(String key) => l10n.format.weekdayDay(fromDateKey(key));
 /// Fecha del selector de días: "Hoy · lun, 27 oct".
 String dateLabel(String key, String today) => key == today ? l10n.format.todayDate(fromDateKey(key)) : weekdayDate(key);
 
-/// "hoy", "ayer", "hace 3 días"…
-String relativeDay(String date) => date == todayKey() ? l10n.format.today : sinceText(date, todayKey());
+/// "hoy", "ayer", "hace 3 días"… Pasado un mes y medio, la fecha: "el 5 de junio".
+String relativeDay(String date) {
+  final today = todayKey();
+  if (date == today) return l10n.format.today;
+  return daysBetween(date, today) > 45 ? l10n.format.onDate(fromDateKey(date), withYear: date.substring(0, 4) != today.substring(0, 4)) : sinceText(date, today);
+}
 
 String formatKgValue(num n) => formatNumber(n, maxFractionDigits: 1);
 

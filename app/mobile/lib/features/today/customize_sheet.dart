@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/awards_providers.dart';
+import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/today_providers.dart';
 import '../../l10n/l10n.dart';
@@ -31,6 +33,12 @@ class _CustomizeToday extends ConsumerWidget {
     final c = context.colors;
     final layout = ref.watch(todayLayoutProvider);
     final controller = ref.read(todayLayoutProvider.notifier);
+    // La racha también se puede ocultar en toda la app (R20.10): encenderla aquí la vuelve a mostrar.
+    final streak = ref.watch(streakVisibleProvider);
+    void toggle(TodayCard card, bool on) {
+      controller.setVisible(card, on);
+      if (card == TodayCard.streak && on && !streak) ref.read(awardsActionsProvider).setShowStreak(true).ignore();
+    }
     return ReorderableListView.builder(
       padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
       buildDefaultDragHandles: false,
@@ -65,7 +73,7 @@ class _CustomizeToday extends ConsumerWidget {
               Icon(icon, size: 20, color: c.primary),
               const SizedBox(width: 10),
               Expanded(child: Text(title, style: TextStyle(fontSize: 16, color: c.fgStrong))),
-              Switch(value: !layout.hidden.contains(card), onChanged: (on) => controller.setVisible(card, on)),
+              Switch(value: !layout.hidden.contains(card) && (card != TodayCard.streak || streak), onChanged: (on) => toggle(card, on)),
               const SizedBox(width: 10),
             ]),
           ),

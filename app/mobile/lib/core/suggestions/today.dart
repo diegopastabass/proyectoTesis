@@ -5,8 +5,13 @@
 ///    el programa.
 /// 3. La rutina que la persona suele hacer este día.
 /// 4. Si ya entrenó o hoy descansa, eso mismo, con lo próximo del plan.
-/// 5. Las demás rutinas, primero la que lleva más tiempo sin hacer.
+/// 5. Las demás rutinas, primero las que trabajan lo que ya descansó y, entre ellas, la que
+///    lleva más tiempo sin hacer.
 /// 6. Sin rutinas: el cuestionario, un programa o crear una.
+///
+/// La recuperación (R19.3) no cambia el plan por su cuenta: si la rutina que toca trabaja
+/// músculos con carga y hay otra descansada, esa se ofrece primero y dice por qué; la del
+/// plan queda detrás, a un toque.
 library;
 
 import '../../l10n/l10n.dart';
@@ -17,6 +22,7 @@ import '../strength/models.dart';
 import '../strength/plan.dart';
 import '../strength/routine_rank.dart';
 import '../strength/stats.dart';
+import '../training/recovery.dart';
 import 'alerts.dart';
 import 'weekly_plan.dart';
 
@@ -54,6 +60,8 @@ class TodayContext {
     this.weekly,
     this.alerts = const [],
     this.answered = false,
+    this.recovery = const {},
+    this.exercise,
   });
 
   final DateTime now;
@@ -70,6 +78,11 @@ class TodayContext {
 
   /// Ya respondió el cuestionario inicial.
   final bool answered;
+
+  /// Recuperación de cada músculo (los que no aparecen están descansados) y el catálogo para
+  /// saber qué trabaja cada rutina. Sin catálogo no se usa.
+  final Map<String, MuscleRecovery> recovery;
+  final Exercise? Function(String id)? exercise;
 }
 
 /// Una rutina que nunca se hizo deja de proponerse entre las primeras después de estos días.
@@ -91,9 +104,27 @@ List<TodaySuggestion> todaySuggestions(TodayContext c) {
   final out = <TodaySuggestion>[];
   final listed = <String>{};
 
+  final readiness = {
+    if (c.exercise case final exercise?)
+      for (final r in c.routines) r.id: routineReadiness(r, exercise, c.recovery),
+  };
+  RecoveryState stateOf(Routine r) => readiness[r.id]?.state ?? RecoveryState.ready;
+
   void routine(Routine r, String reason) {
     if (!listed.add(r.id)) return;
-    out.add(TodaySuggestion(TodayKind.strength, title: r.name, detail: _size(r, c.workouts), reason: reason, routineId: r.id));
+    final why = readiness[r.id]?.reason(today);
+    out.add(TodaySuggestion(TodayKind.strength, title: r.name, detail: _size(r, c.workouts), reason: why == null ? reason : '$reason. $why.', routineId: r.id));
+  }
+
+  /// La rutina que toca. Si sus músculos siguen con carga y otra trabaja lo que ya descansó,
+  /// esa va primero.
+  void planned(Routine r, String reason) {
+    if (stateOf(r) == RecoveryState.tired) {
+      final why = readiness[r.id]!.reason(today);
+      final other = _rested(c, r, today, (x) => stateOf(x) == RecoveryState.ready);
+      if (why != null && other != null) routine(other, l10n.muscles.betterRested(why));
+    }
+    routine(r, reason);
   }
 
   if (c.alerts.where((a) => a.severity != Severity.info).firstOrNull case final alert?) {
@@ -111,7 +142,7 @@ List<TodaySuggestion> todaySuggestions(TodayContext c) {
         final hint = s.intensity == null ? '' : ' · ${s.intensity!.hint}';
         out.add(TodaySuggestion(TodayKind.cardio, title: s.title, detail: '${t.minutes(s.minutes)}$hint', reason: reason, discipline: s.discipline));
       } else if (next != null) {
-        routine(next, reason);
+        planned(next, reason);
       } else {
         // El plan sigue, pero sus rutinas ya no están: se muestra lo que pide.
         out.add(TodaySuggestion(TodayKind.plan, title: s.title, detail: t.minutes(s.minutes), reason: reason));
@@ -119,7 +150,7 @@ List<TodaySuggestion> todaySuggestions(TodayContext c) {
       due = true;
     }
   } else if (next != null && strengthToday.isEmpty && (c.training.weekdays.isEmpty || c.training.weekdays.contains(weekday))) {
-    routine(next, t.reasonProgram);
+    planned(next, t.reasonProgram);
     due = true;
   }
 
@@ -128,7 +159,7 @@ List<TodaySuggestion> todaySuggestions(TodayContext c) {
     // Con costumbre de hacerla este día. En un día de descanso del plan no se insiste.
     final rests = _restsToday(c, weekday);
     if (ranks.where((r) => r.likely).firstOrNull case final usual? when !rests) {
-      routine(usual.routine, usual.reason!);
+      planned(usual.routine, usual.reason!);
       due = true;
     } else if (rests) {
       out.add(TodaySuggestion(TodayKind.rest, title: t.rest, detail: _next(c, next, today), reason: t.restReason));
@@ -139,7 +170,8 @@ List<TodaySuggestion> todaySuggestions(TodayContext c) {
     out.add(_done(c, strengthToday, cardioToday, next, today));
   }
 
-  // Las demás rutinas: primero las que tienen una señal y después por antigüedad.
+  // Las demás rutinas: primero las descansadas; entre ellas, las que tienen una señal y
+  // después por antigüedad.
   final rest = [for (final r in ranks) if (!r.doneToday && !listed.contains(r.routine.id)) r];
   final signal = [for (final r in rest) if (r.reason != null) r];
   final idle = [for (final r in rest) if (r.reason == null) (rank: r, last: _lastDone(r.routine, c.workouts))]
@@ -148,7 +180,8 @@ List<TodaySuggestion> todaySuggestions(TodayContext c) {
     for (final r in signal) (r.routine, r.reason!),
     for (final r in idle) (r.rank.routine, r.last == null ? t.reasonNever : t.reasonLast(_ago(r.last!, today))),
   ];
-  for (final (r, reason) in others.take(_maxRoutines)) {
+  final rested = [for (final s in RecoveryState.values) ...others.where((o) => stateOf(o.$1) == s)];
+  for (final (r, reason) in rested.take(_maxRoutines)) {
     routine(r, reason);
   }
 
@@ -170,6 +203,20 @@ List<TodaySuggestion> todaySuggestions(TodayContext c) {
 bool _restsToday(TodayContext c, int weekday) => c.weekly != null
     ? c.weekly!.sessions.isNotEmpty && c.weekly!.on(weekday).isEmpty
     : c.training.weekdays.isNotEmpty && !c.training.weekdays.contains(weekday);
+
+/// La rutina descansada que mejor reemplaza a `skip`: la que sigue en el programa o, fuera de
+/// él, la que lleva más tiempo sin hacer. No cuenta la de hoy ni las que ya no se usan.
+Routine? _rested(TodayContext c, Routine skip, String today, bool Function(Routine r) ready) {
+  final order = c.training.routineIds;
+  final from = order.indexOf(skip.id);
+  int turn(Routine r) => order.contains(r.id) ? (order.indexOf(r.id) - from) % order.length : order.length;
+  int idle(Routine r) => _idleDays(r, _lastDone(r, c.workouts), today);
+  final options = [
+    for (final r in c.routines)
+      if (r.id != skip.id && r.exercises.isNotEmpty && ready(r) && idle(r) > 0) r,
+  ]..sort((a, b) => turn(a) != turn(b) ? turn(a).compareTo(turn(b)) : idle(b).compareTo(idle(a)));
+  return options.firstOrNull;
+}
 
 TodaySuggestion _done(TodayContext c, List<Workout> strength, List<CardioActivity> cardio, Routine? next, String today) {
   final t = l10n.today;

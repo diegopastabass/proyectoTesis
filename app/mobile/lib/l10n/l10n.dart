@@ -11,12 +11,14 @@ library;
 import 'account.dart';
 import 'activity.dart';
 import 'ai.dart';
+import 'awards.dart';
 import 'body.dart';
 import 'cardio.dart';
 import 'common.dart';
 import 'community.dart';
 import 'format.dart';
 import 'load.dart';
+import 'muscles.dart';
 import 'nav.dart';
 import 'notices.dart';
 import 'nutrition.dart';
@@ -54,6 +56,8 @@ class L10n {
   SettingsTexts get settings => const SettingsTexts();
   NoticesTexts get notices => const NoticesTexts();
   StrengthTexts get strength => const StrengthTexts();
+  MusclesTexts get muscles => const MusclesTexts();
+  AwardsTexts get awards => const AwardsTexts();
   LoadTexts get load => const LoadTexts();
   PlanTexts get plan => const PlanTexts();
   CardioTexts get cardio => const CardioTexts();
@@ -93,6 +97,10 @@ class L10nEn implements L10n {
   NoticesTexts get notices => const NoticesTextsEn();
   @override
   StrengthTexts get strength => const StrengthTextsEn();
+  @override
+  MusclesTexts get muscles => const MusclesTextsEn();
+  @override
+  AwardsTexts get awards => const AwardsTextsEn();
   @override
   LoadTexts get load => const LoadTextsEn();
   @override

@@ -594,6 +594,20 @@ class FirestoreStrengthRepository implements StrengthRepository {
   }
 }
 
+class FirestoreSettingsRepository implements SettingsRepository {
+  FirestoreSettingsRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  DocumentReference<Map<String, dynamic>> _doc(String uid, SettingsDoc doc) => _db.collection('users').doc(uid).collection('settings').doc(doc.name);
+
+  @override
+  Stream<Map<String, dynamic>> watch(String uid, SettingsDoc doc) => _doc(uid, doc).snapshots().map((s) => s.data() ?? const {});
+
+  @override
+  Future<void> save(String uid, SettingsDoc doc, Map<String, dynamic> data) => _sent(_doc(uid, doc).set(data));
+}
+
 /// Actividades de cardio: `users/{uid}/activities/{id}` (resumen) y
 /// `users/{uid}/activities/{id}/track/{n}` (la ruta en trozos de 2000 puntos).
 class FirestoreCardioRepository implements CardioRepository {

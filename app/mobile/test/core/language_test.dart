@@ -59,7 +59,7 @@ void main() {
 
     // RNF-25: los textos viven en lib/l10n, no en las pantallas.
     test('las pantallas no traen frases escritas a mano', () {
-      const skip = ['sim_data.dart', 'config.dart', 'prompts.dart', 'memory_backend.dart', 'gemini_ai_service.dart', 'demo_ai_service.dart', 'rule_parser.dart', 'units.dart', 'strength_import.dart', 'normalize.dart', 'reason.dart', 'fatigue_view.dart'];
+      const skip = ['sim_data.dart', 'demo_history.dart', 'config.dart', 'prompts.dart', 'memory_backend.dart', 'gemini_ai_service.dart', 'demo_ai_service.dart', 'rule_parser.dart', 'units.dart', 'strength_import.dart', 'normalize.dart', 'reason.dart', 'fatigue_view.dart'];
       final accents = RegExp('[áéíóúñ¿¡]');
       final found = <String>[];
       for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {

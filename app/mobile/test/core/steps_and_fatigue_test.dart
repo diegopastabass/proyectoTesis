@@ -24,15 +24,13 @@ List<DailySteps> days(List<int> steps, {String end = today}) => [
 
 void main() {
   group('pasos', () {
-    test('promedio sin el día en curso, mejor día, días con la meta y racha', () {
+    test('promedio sin el día en curso, mejor día y días con la meta', () {
       final s = stepsStats(days([5000, 9000, 8500, 8000, 2000]), goal: 8000, today: today);
       expect(s.total, 32500);
       expect(s.average, 7625, reason: 'hoy (2000) aún no termina');
       expect(s.countedDays, 4);
       expect(s.best!.steps, 9000);
       expect(s.goalDays, 3);
-      expect(s.streak, 3, reason: 'hoy no llega a la meta: la racha cuenta hasta ayer');
-      expect(stepsStats(days([8000, 9000]), goal: 8000, today: today).streak, 2, reason: 'hoy ya la cumplió');
     });
 
     test('compara con el periodo anterior', () {

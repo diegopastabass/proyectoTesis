@@ -16,8 +16,9 @@ import '../core/strength/calendar.dart';
 import '../core/strength/muscles.dart';
 import '../core/strength/plan.dart';
 import '../core/suggestions/today.dart';
-import 'language.dart';
+import 'awards_providers.dart';
 import 'cardio_providers.dart';
+import 'language.dart';
 import 'providers.dart';
 
 // ---------------------------------------------------------------------------
@@ -129,6 +130,8 @@ final todaySuggestionsProvider = Provider<AsyncValue<List<TodaySuggestion>>>((re
       weekly: weekly.value,
       alerts: alerts.requireValue,
       answered: athlete.value != null,
+      recovery: ref.watch(recoveryProvider),
+      exercise: ref.watch(strengthDataProvider).value?.exercise,
     )),
   );
 });

@@ -147,6 +147,11 @@ class LocalStore {
 
   Future<void> setUsualSplit(String uid, String json) => _prefs.setString('reparto-comidas:$uid', json);
 
+  /// Lunes de la semana en que se cerró el aviso de la parte del cuerpo sin entrenar.
+  String? get gapDismissedWeek => _prefs.getString('parte-sin-entrenar');
+
+  Future<void> setGapDismissedWeek(String week) => _prefs.setString('parte-sin-entrenar', week);
+
   /// Tarjetas de «Hoy»: su orden y las que se ocultaron.
   List<String>? get todayOrder => _prefs.getStringList('hoy-orden');
 

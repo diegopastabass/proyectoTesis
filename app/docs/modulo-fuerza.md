@@ -135,7 +135,7 @@ Antes, al terminar el descanso llegaba una notificación que desaparecía en seg
 1. **Peso total por sesión:** curva del volumen de cada sesión, filtrable por rutina (por defecto la más frecuente; también "Todas"). Tocar un punto abre esa sesión.
 2. **Curva por ejercicio** (ficha del ejercicio), con cuatro métricas: **1RM estimado** (fórmula de Epley: kg × (1 + reps/30), solo con series de hasta 10 repeticiones), **peso máximo**, **volumen** y **repeticiones máximas** (la única en ejercicios sin peso). Incluye mejores marcas e historial.
 3. **Mapa de calor tipo calendario** (semanas de lunes a domingo) que muestra qué días entrenaste: gris sin entrenar, verde claro 1 sesión, verde 2 o más. Se adapta al ancho (≈ 4 meses en el teléfono, ~9 en escritorio). Tocar un día abre esa sesión.
-4. **Indicadores:** días entrenados este mes, racha de semanas seguidas (la semana actual no corta la racha si aún no entrenas) y total de sesiones.
+4. **Indicadores:** días entrenados este mes, racha de semanas seguidas (la semana actual no corta la racha si aún no entrenas) y total de sesiones. En la app para iPhone la racha de semanas se reemplazó por «semanas activas» de las últimas 12 ([musculos-rangos-y-medallas.md](musculos-rangos-y-medallas.md) §5).
 5. En la lista de ejercicios: sesiones, mejor serie y cambio del 1RM estimado desde la primera vez.
 
 ---

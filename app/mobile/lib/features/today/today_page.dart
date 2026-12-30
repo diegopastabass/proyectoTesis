@@ -7,10 +7,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/awards_providers.dart';
 import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/today_providers.dart';
+import '../../core/awards/ranks.dart';
 import '../../core/common/numbers.dart';
 import '../../core/nutrition/macros.dart';
 import '../../core/strength/catalog.dart';
@@ -20,7 +22,10 @@ import '../../platform/capability.dart';
 import '../../platform/platform_providers.dart';
 import '../../ui/body_map.dart';
 import '../../ui/format.dart';
+import '../../ui/otter.dart';
 import '../../ui/widgets.dart';
+import '../awards/award_widgets.dart';
+import '../muscles/muscles_page.dart';
 import '../nutrition/pace_card.dart';
 import '../nutrition/weight_sheet.dart';
 import 'customize_sheet.dart';
@@ -46,7 +51,10 @@ class TodayPage extends ConsumerWidget {
       small = [];
     }
 
+    final gap = ref.watch(partGapProvider);
+    final streak = ref.watch(streakVisibleProvider);
     for (final card in cards) {
+      if (card == TodayCard.streak && !streak) continue;
       final Widget child = switch (card) {
         TodayCard.food => _FoodCard(date: today),
         TodayCard.training => const TrainingCard(),
@@ -61,6 +69,8 @@ class TodayPage extends ConsumerWidget {
       } else {
         flush();
         blocks.add(child);
+        // La parte que quedó atrás, junto al mapa que la muestra (R19.6).
+        if (card == TodayCard.muscles && gap != null) blocks.add(GapNotice(gap: gap));
       }
     }
     flush();
@@ -248,13 +258,49 @@ class _MusclesCard extends ConsumerWidget {
     }
     return AppCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      onTap: () => context.go('/progreso/fuerza'),
+      onTap: () => context.go('/progreso/musculos'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         TodayHeader(Icons.accessibility_new, t.muscles, note: t.last7Days),
         const SizedBox(height: 12),
         body,
+        const _RankRow(),
       ]),
     );
+  }
+}
+
+/// El rango general al pie del mapa: su nutria, el nombre y cuánto falta.
+class _RankRow extends ConsumerWidget {
+  const _RankRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ranks = ref.watch(ranksVisibleProvider) ? ref.watch(ranksProvider).value : null;
+    if (ranks == null || ranks.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+    final t = l10n.awards;
+    final rank = ranks.general;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 10),
+      const Divider(height: 1),
+      InkWell(
+        onTap: () => context.go('/progreso/logros'),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Row(children: [
+            MedalView(pose: OtterPose.cheer, rank: rank, size: 46, locked: rank == Rank.none),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${t.otter(rank)} · ${rank.label}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: c.fgStrong)),
+                Text(rank.next == null ? t.top : t.missing(pointsText(rank.next!.from - ranks.score), rank.next!), style: TextStyle(fontSize: 13, color: c.muted)),
+              ]),
+            ),
+            Icon(Icons.chevron_right, size: 20, color: c.faint),
+          ]),
+        ),
+      ),
+    ]);
   }
 }
 

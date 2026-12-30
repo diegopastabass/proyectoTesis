@@ -8,6 +8,8 @@ const realRoutes = [
   '/fuerza/ejercicios/Barbell_Bench_Press_-_Medium_Grip', '/fuerza/programas', '/fuerza/rutinas/demo-pecho', '/fuerza/rutinas/nueva',
   '/cardio', '/cardio/historial', '/cardio/historial/demo-running-1', '/cardio/historial/demo-trekking-6/exportar',
   '/progreso/fuerza', '/progreso/carga', '/progreso/calendario',
+  '/progreso/musculos', '/progreso/musculos?capa=recovery', '/progreso/musculos?capa=ranks', '/progreso/musculos/chest', '/progreso/musculos/lats',
+  '/progreso/logros', '/progreso/logros/rango/pecho', '/progreso/logros/rango/core', '/progreso/logros/medallas', '/progreso/logros/marcas',
   '/ajustes', '/ajustes/creditos', '/perfil', '/notificaciones', '/metas',
   '/bienvenida/terminos?estado=nuevo', '/bienvenida/cuestionario?nuevo=1', '/bienvenida/cuestionario?paso=2&ejemplo=1', '/bienvenida/plan', '/bienvenida/listo',
   '/ia/comida', '/ia/foto', '/ia/fuerza', '/pasos',

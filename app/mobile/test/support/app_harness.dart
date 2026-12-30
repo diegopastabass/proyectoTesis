@@ -170,6 +170,9 @@ Future<ProviderContainer> bootApp(
   /// La cuenta ya aceptó los términos.
   bool consented = true,
 
+  /// Semanas de historial de ejemplo (ver `demo_history.dart`).
+  int historyWeeks = 0,
+
   /// Idiomas del iPhone.
   List<Locale> locales = const [Locale('es', 'CL')],
   NotificationService? notifications,
@@ -186,7 +189,7 @@ Future<ProviderContainer> bootApp(
   final prefs = await SharedPreferences.getInstance();
   final seed = seedFoodsFromJson(jsonDecode(File('assets/data/foods.seed.json').readAsStringSync()) as Map<String, dynamic>, demoUser.uid);
   final container = ProviderContainer(observers: [failedProviders], retry: retryQuickly, overrides: [
-    backendProvider.overrideWithValue(memoryBackend(seedFoods: editFoods?.call(seed) ?? seed, lookup: OfflineLookupRepository(), signedIn: signedIn, withSampleData: withSampleData, consented: consented)),
+    backendProvider.overrideWithValue(memoryBackend(seedFoods: editFoods?.call(seed) ?? seed, lookup: OfflineLookupRepository(), signedIn: signedIn, withSampleData: withSampleData, consented: consented, historyWeeks: historyWeeks)),
     localStoreProvider.overrideWithValue(LocalStore(prefs)),
     seedFoodsProvider.overrideWith((ref) async => seed),
     if (notifications != null) notificationServiceProvider.overrideWithValue(notifications),

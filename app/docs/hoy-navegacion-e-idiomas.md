@@ -12,7 +12,7 @@ La app abre en **Hoy**. Abajo flota una barra con cinco módulos y, a su derecha
 | Nutrición `/diario` | Diario, Registrar `/registrar`, Alimentos `/alimentos`, Recetas `/recetas`, Objetivos `/objetivos` |
 | Fuerza `/fuerza` | Entrenar, Historial, Ejercicios |
 | Cardio `/cardio` | Grabar, Historial |
-| Progreso `/progreso` | Cuerpo, Fuerza, Carga, Calendario |
+| Progreso `/progreso` | Cuerpo, Músculos, Logros, Fuerza, Carga, Calendario |
 
 - **La barra** (`app/dock.dart`): al bajar por la pantalla se recoge en un botón con el ícono del módulo; al subir, al tocarlo o al llegar arriba, vuelve completa. Con «Reducir movimiento» cambia sin animación.
 - **Lo que está en curso** (`app/live_pill.dart`): una sesión de fuerza o una ruta se ve sobre la barra en todos los módulos. Con la barra recogida queda en la misma fila.
