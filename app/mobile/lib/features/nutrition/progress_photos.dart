@@ -338,7 +338,7 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
         foregroundColor: Colors.white,
         title: Text(capitalize(weekdayDateYear(photo.date)), style: const TextStyle(fontSize: 16, color: Colors.white)),
         actions: [
-          PopupMenuButton<PhotoPose>(
+          Semantics(button: true, child: PopupMenuButton<PhotoPose>(
             tooltip: l10n.tracking.choosePose,
             initialValue: photo.pose,
             onSelected: (p) => ref.read(progressPhotosProvider.notifier).setPose(photo.id, p).ignore(),
@@ -350,7 +350,7 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
                 const Icon(Icons.expand_more, color: Colors.white, size: 18),
               ]),
             ),
-          ),
+          )),
           IconButton(tooltip: l10n.body.deletePhoto, icon: const Icon(Icons.delete_outline), onPressed: () => _delete(photo)),
         ],
       ),

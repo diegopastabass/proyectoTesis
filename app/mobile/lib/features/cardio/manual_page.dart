@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -45,6 +46,7 @@ class _ManualCardioPageState extends ConsumerState<ManualCardioPage> {
   late OtherSport _sport = _old?.sport ?? OtherSport.elliptical;
 
   /// Inicio elegido; null = hasta que se toque, se supone que terminó recién.
+  final _dataKey = GlobalKey(), _effortKey = GlobalKey();
   late DateTime? _start = _old == null ? null : DateTime.fromMillisecondsSinceEpoch(_old.startedAt);
   late final _hours = _field((s) => s ~/ 3600);
   late final _minutes = _field((s) => s % 3600 ~/ 60, example: '75');
@@ -114,7 +116,13 @@ class _ManualCardioPageState extends ConsumerState<ManualCardioPage> {
   Future<void> _save() async {
     setState(() => _tried = true);
     final now = DateTime.now();
-    if (_problem(now) != null) return;
+    if (_problem(now) case final problem?) {
+      HapticFeedback.heavyImpact();
+      // Lo que falta puede haber quedado fuera de la vista.
+      final at = (problem == l10n.cardio.pickEffort ? _effortKey : _dataKey).currentContext;
+      if (at != null) Scrollable.ensureVisible(at, duration: Motion.medium, alignment: 0.1);
+      return;
+    }
     setState(() => _saving = true);
     final a = _build(now);
     final actions = ref.read(cardioActivitiesProvider.notifier);
@@ -143,7 +151,8 @@ class _ManualCardioPageState extends ConsumerState<ManualCardioPage> {
         _gearId = ref.read(gearProvider).suggested(d)?.id;
       });
 
-  Widget _card(String title, List<Widget> children) => AppCard(
+  Widget _card(String title, List<Widget> children, {Key? key}) => AppCard(
+        key: key,
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: context.colors.fgStrong)),
@@ -166,7 +175,8 @@ class _ManualCardioPageState extends ConsumerState<ManualCardioPage> {
     return Scaffold(
       appBar: AppBar(title: BarTitle(_old == null ? l10n.cardio.logByHand : t.editByHand)),
       bottomNavigationBar: BottomActions(children: [
-        if (_tried && problem != null) Text(problem, textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, height: 1.35, color: c.danger)),
+        if (_tried && problem != null)
+          Semantics(liveRegion: true, child: Text(problem, textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, height: 1.35, color: c.danger))),
         FilledButton(onPressed: _saving ? null : _save, child: Text(l10n.cardio.saveSession)),
       ]),
       body: PageBody(gap: 12, children: [
@@ -178,7 +188,7 @@ class _ManualCardioPageState extends ConsumerState<ManualCardioPage> {
             ChoicePills<OtherSport>(options: OtherSport.values, selected: _sport, label: (s) => s.label, onSelected: (s) => setState(() => _sport = s)),
           ],
         ]),
-        _card(l10n.cardio.sessionData, [
+        _card(key: _dataKey, l10n.cardio.sessionData, [
           // Con letra grande, uno bajo otro: lado a lado no se leen sus nombres.
           ButtonRow(children: [
             NumberField(controller: _hours, label: t.hoursLabel, decimal: false, onChanged: (_) => setState(() {})),
@@ -201,7 +211,7 @@ class _ManualCardioPageState extends ConsumerState<ManualCardioPage> {
             OutlinedButton.icon(onPressed: _pickTime, icon: const Icon(Icons.schedule, size: 18), label: Text(l10n.format.clock(at.hour * 60 + at.minute))),
           ]),
         ]),
-        _card(l10n.cardio.howHardDidItFeel, [
+        _card(key: _effortKey, l10n.cardio.howHardDidItFeel, [
           Text(_rpe == null ? l10n.cardio.effortScale : rpeLabel(_rpe!), style: TextStyle(fontSize: 13, color: _rpe == null ? c.muted : c.primary)),
           const SizedBox(height: 10),
           RpePicker(value: _rpe, onChanged: (v) => setState(() => _rpe = v)),

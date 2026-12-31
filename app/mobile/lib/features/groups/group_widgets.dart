@@ -132,7 +132,7 @@ class GroupDoneCard extends StatelessWidget {
             Text(t.done(progress.members.length), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: c.fgStrong)),
             const SizedBox(height: 2),
             // En su propia página el nombre ya está arriba.
-            Text(onTap == null ? t.doneText(g.goalText) : '${g.name}. ${t.doneText(g.goalText)}', style: TextStyle(fontSize: 14, height: 1.35, color: c.fg)),
+            Text(keepUnits(onTap == null ? t.doneText(g.goalText) : '${g.name}. ${t.doneText(g.goalText)}'), style: TextStyle(fontSize: 14, height: 1.35, color: c.fg)),
           ]),
         ),
         if (onTap != null) Icon(Icons.chevron_right, color: c.faint),

@@ -147,7 +147,7 @@ class RunRow extends StatelessWidget {
       SessionStatus.pending => (Icons.chevron_right, c.faint),
       _ => null,
     };
-    return InkWell(
+    return TapArea(
       onTap: onTap,
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: onTap == null ? 0 : 48),

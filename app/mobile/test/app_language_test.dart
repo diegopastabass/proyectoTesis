@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/app_harness.dart';
 import 'support/routes.dart';
+import 'support/voice_over.dart';
 
 const _english = [Locale('en', 'US')];
 
@@ -53,8 +54,9 @@ Set<String> _texts(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('ninguna pantalla mezcla los idiomas', (tester) async {
+  testWidgets('ninguna pantalla mezcla los idiomas ni deja un control sin anunciar', (tester) async {
     final semantics = tester.ensureSemantics();
+    final silent = <String>{};
     final container = await bootApp(tester, locales: _english);
     // Tan alta como para ver las pantallas completas, sin desplazarse.
     tester.view.physicalSize = const Size(390 * 3, 3000 * 3);
@@ -64,6 +66,7 @@ void main() {
       final out = <String, String>{};
       for (final route in [...realRoutes, ...otherRoutes]) {
         await go(tester, container, route);
+        silent.addAll([for (final p in voiceOverProblems().take(3)) '$route: $p']);
         for (final t in _texts(tester)) {
           for (final line in t.split('\n')) {
             out.putIfAbsent(line.trim(), () => route);
@@ -79,6 +82,7 @@ void main() {
         ];
 
     final english = await walk();
+    expect(silent, isEmpty, reason: silent.join('\n'));
     expect(list(english, _spanish.hasMatch), isEmpty, reason: 'español en un iPhone en inglés');
 
     // Lo que no cambia al pasar a español es un texto sin traducir o una clave interna a la vista.

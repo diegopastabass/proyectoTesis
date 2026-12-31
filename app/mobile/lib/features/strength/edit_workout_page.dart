@@ -206,7 +206,7 @@ class _EditorState extends ConsumerState<_Editor> {
     final t = l10n.gym;
     final labels = groupLabels([for (final e in _draft.exercises) e.group]);
     final minutes = (_end.difference(_start).inSeconds / 60).round();
-    Widget row(IconData icon, String label, String value, VoidCallback onTap) => InkWell(
+    Widget row(IconData icon, String label, String value, VoidCallback onTap) => TapArea(
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),

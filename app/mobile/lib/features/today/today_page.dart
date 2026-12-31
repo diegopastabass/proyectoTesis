@@ -310,7 +310,7 @@ class _RankRow extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 10),
       const Divider(height: 1),
-      InkWell(
+      TapArea(
         onTap: () => context.go('/progreso/logros'),
         child: Padding(
           padding: const EdgeInsets.only(top: 10),

@@ -339,9 +339,12 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
                 Icon(Icons.check_circle, size: 14, color: c.success),
                 const SizedBox(width: 4),
                 Text(l10n.nutrition.offLoaded, style: TextStyle(fontSize: 11, color: c.muted)),
-                GestureDetector(
-                  onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-                  child: Text(l10n.nutrition.seePage, style: TextStyle(fontSize: 11, color: c.primary, decoration: TextDecoration.underline)),
+                Semantics(
+                  link: true,
+                  child: GestureDetector(
+                    onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                    child: Text(l10n.nutrition.seePage, style: TextStyle(fontSize: 11, color: c.primary, decoration: TextDecoration.underline)),
+                  ),
                 ),
               ]),
             _NotFound() => Text(l10n.nutrition.notInOff, style: TextStyle(fontSize: 11, color: c.muted)),

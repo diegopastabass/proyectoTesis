@@ -97,7 +97,7 @@ class _EmptyMeal extends ConsumerWidget {
             ? ([for (final i in usual.items) i.toEntry(slot, foods: ctx.foods, recipes: ctx.recipes)], t.usualHere)
             : ([for (final e in previous) e.copyWith()], date == ref.watch(todayProvider) ? t.yesterday : shortDate(addDays(date, -1)));
     final name = slot.label.toLowerCase();
-    final open = InkWell(
+    final open = TapArea(
       onTap: () => context.openLog(date: date, meal: slot),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 3, 4, 3),

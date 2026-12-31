@@ -260,7 +260,7 @@ class _ExerciseRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        InkWell(onTap: exercise == null ? null : () => showExerciseInfo(context, exercise!), child: info),
+        TapArea(onTap: exercise == null ? null : () => showExerciseInfo(context, exercise!), child: info),
         Align(alignment: Alignment.centerRight, child: controls),
       ]),
     );

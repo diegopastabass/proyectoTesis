@@ -54,7 +54,7 @@ class _ReadinessCardState extends ConsumerState<ReadinessCard> {
           FeelPicker(selected: null, onSelected: _feel),
           if (r != null) ...[
             const SizedBox(height: 4),
-            InkWell(
+            TapArea(
               onTap: details,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 44),

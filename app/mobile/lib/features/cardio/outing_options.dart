@@ -95,6 +95,7 @@ class _OptionTile extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
+      enabled: true,
       toggled: toggle ? active : null,
       label: '$label: $value',
       excludeSemantics: true,
@@ -145,10 +146,11 @@ class _VoiceSheet extends ConsumerWidget {
     return PageBody(gap: 12, children: [
       AppCard(
         padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
-        child: Row(children: [
+        child: MergeSemantics(
+            child: Row(children: [
           Expanded(child: Text(t.voiceSwitch, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong))),
           Switch.adaptive(value: p.enabled, onChanged: (on) => ctrl.set(p.copyWith(enabled: on))),
-        ]),
+        ])),
       ),
       Text(t.voiceHint, style: TextStyle(fontSize: 13.5, height: 1.4, color: c.muted)),
       if (p.enabled) ...[

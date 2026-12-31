@@ -90,9 +90,12 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
           Center(child: TextButton.icon(onPressed: () => setState(() => _limit += _page), icon: const Icon(Icons.expand_more), label: Text(l10n.strength.showMore))),
         Wrap(children: [
           Text(l10n.strength.catalogCredit(catalog.exercises.length), style: TextStyle(fontSize: 11, color: c.faint)),
-          GestureDetector(
-            onTap: () => launchUrl(Uri.parse('https://github.com/yuhonas/free-exercise-db'), mode: LaunchMode.externalApplication),
-            child: Text('free-exercise-db', style: TextStyle(fontSize: 11, color: c.primary, decoration: TextDecoration.underline)),
+          Semantics(
+            link: true,
+            child: GestureDetector(
+              onTap: () => launchUrl(Uri.parse('https://github.com/yuhonas/free-exercise-db'), mode: LaunchMode.externalApplication),
+              child: Text('free-exercise-db', style: TextStyle(fontSize: 11, color: c.primary, decoration: TextDecoration.underline)),
+            ),
           ),
           Text(
             l10n.strength.catalogNames,

@@ -170,14 +170,22 @@ class _ComposePostPageState extends ConsumerState<ComposePostPage> {
                 if (i > 0) const SizedBox(width: 8),
                 Expanded(
                   child: i < _photos
-                      ? GestureDetector(onTap: () => setState(() => _photos--), child: SimPhoto(icon: Icons.photo_outlined, tone: i, height: 66, radius: 10))
+                      ? Semantics(
+                          button: true,
+                          label: l10n.community.removePhoto(i + 1),
+                          child: GestureDetector(onTap: () => setState(() => _photos--), child: SimPhoto(icon: Icons.photo_outlined, tone: i, height: 66, radius: 10)),
+                        )
                       : i == _photos
-                          ? GestureDetector(
-                              onTap: _addPhoto,
-                              child: Container(
-                                height: 66,
-                                decoration: ShapeDecoration(color: c.surface2.withValues(alpha: 0.7), shape: smoothShape(10)),
-                                child: Icon(Icons.add_a_photo_outlined, color: c.muted),
+                          ? Semantics(
+                              button: true,
+                              label: l10n.community.addPhoto,
+                              child: GestureDetector(
+                                onTap: _addPhoto,
+                                child: Container(
+                                  height: 66,
+                                  decoration: ShapeDecoration(color: c.surface2.withValues(alpha: 0.7), shape: smoothShape(10)),
+                                  child: Icon(Icons.add_a_photo_outlined, color: c.muted),
+                                ),
                               ),
                             )
                           : Container(height: 66, decoration: ShapeDecoration(color: c.surface2.withValues(alpha: 0.3), shape: smoothShape(10))),

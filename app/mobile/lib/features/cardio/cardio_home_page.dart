@@ -123,7 +123,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
                     width: 128,
                     height: 128,
                     decoration: BoxDecoration(gradient: c.gradient),
-                    child: InkWell(
+                    child: TapArea(
                       onTap: _starting ? null : _start,
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,

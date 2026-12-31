@@ -359,7 +359,7 @@ class _Target extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final slot = PopupMenuButton<MealSlot>(
+    final slot = Semantics(button: true, child: PopupMenuButton<MealSlot>(
       tooltip: l10n.meals.target(meal.label.toLowerCase()),
       initialValue: meal,
       onSelected: onMeal,
@@ -381,7 +381,7 @@ class _Target extends StatelessWidget {
           Icon(Icons.expand_more, size: 20, color: c.primary),
         ]),
       ),
-    );
+    ));
     final day = DateNav(date: date, onChanged: onDate);
     if (largeText(context)) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [slot, day]);
     return Row(children: [slot, const SizedBox(width: 4), Expanded(child: Align(alignment: Alignment.centerRight, child: day))]);
@@ -504,7 +504,7 @@ class _HitRow extends StatelessWidget {
                         : (Icons.restaurant, c.faint);
     final amount = h.meal != null ? l10n.meals.mealItems(h.meal!.items.length) : h.amount.label;
     final brand = h.food?.brand;
-    return InkWell(
+    return TapArea(
       onTap: onOpen,
       onLongPress: h.meal == null ? onFavorite : null,
       child: Padding(

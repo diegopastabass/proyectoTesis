@@ -11,8 +11,8 @@ import 'repositories.dart';
 
 /// Proyecto "demo-" del emulador: no necesita credenciales reales (igual que .env.emulator).
 const _emulatorOptions = FirebaseOptions(
-  apiKey: 'demo-api-key',
-  // iOS valida el formato del App ID aunque el emulador no lo use.
+  // iOS valida el formato de los dos aunque el emulador no los use: 39 caracteres y una A al inicio.
+  apiKey: 'A-no-es-una-clave-solo-para-el-emulador',
   appId: '1:000000000000:ios:0000000000000000000000',
   messagingSenderId: '000000000000',
   projectId: 'demo-nutricion',

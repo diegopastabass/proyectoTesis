@@ -192,6 +192,7 @@ class Heatmap extends StatelessWidget {
         Semantics(
           label: l10n.strength.calendarLabel(weeks, trained),
           child: GestureDetector(
+            excludeFromSemantics: true,
             onTapUp: (d) {
               final w = ((d.localPosition.dx - _labelW) / _step).floor();
               final day = ((d.localPosition.dy - _top) / _step).floor();

@@ -119,7 +119,7 @@ class _TrainingCardState extends ConsumerState<TrainingCard> {
           Padding(padding: const EdgeInsets.only(top: 12), child: TodayHeader(Icons.fitness_center, t.training, link: false))
         else
           // Con un plan, el encabezado lleva a la semana completa.
-          InkWell(
+          TapArea(
             onTap: () => context.push('/semana'),
             child: Padding(
               padding: const EdgeInsets.only(top: 12, bottom: 2),
@@ -260,7 +260,7 @@ class _AdjustRow extends ConsumerWidget {
     final t = l10n.adapt;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Divider(),
-      InkWell(
+      TapArea(
         onTap: () => context.push('/semana'),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 52),
@@ -293,7 +293,7 @@ class SuggestionRow extends StatelessWidget {
     final c = context.colors;
     final s = suggestion;
     final starts = s.kind == TodayKind.strength || s.kind == TodayKind.free;
-    return InkWell(
+    return TapArea(
       onTap: s.kind == TodayKind.rest ? null : onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 52),

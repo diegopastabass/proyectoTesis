@@ -297,7 +297,7 @@ class _ItemRow extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ShortText(item.parsed.raw, style: TextStyle(fontFamily: 'Menlo', fontSize: 11, color: c.faint)),
             if (match != null) ...[
-              InkWell(
+              TapArea(
                 onTap: onPick,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),

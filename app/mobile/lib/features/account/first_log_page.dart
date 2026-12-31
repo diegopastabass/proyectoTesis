@@ -42,7 +42,7 @@ class FirstLogPage extends ConsumerWidget {
         Text(t.firstLogText, style: TextStyle(fontSize: 15, height: 1.4, color: c.fg)),
         CardList(children: [
           for (final (icon, title, text, act) in options)
-            InkWell(
+            TapArea(
               onTap: act,
               child: Padding(
                 padding: const EdgeInsets.all(14),

@@ -122,7 +122,7 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return InkWell(
+    return TapArea(
       borderRadius: BorderRadius.circular(14),
       onTap: content.onTap,
       child: IntrinsicHeight(
@@ -223,7 +223,7 @@ class _MonthRow extends StatelessWidget {
     final c = context.colors;
     final date = fromDateKey(day.date);
     final meal = [l10n.activity.entries(day.entries, day.entries), if (shown.kcal) '${formatNumber(day.kcal, maxFractionDigits: 0)} kcal'].join(' · ');
-    return InkWell(
+    return TapArea(
       onTap: () => showDayTimeline(context, day.date),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),

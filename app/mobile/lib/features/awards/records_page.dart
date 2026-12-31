@@ -189,7 +189,7 @@ class _CardioCard extends ConsumerWidget {
       header: CardHeader(r.discipline.label, icon: disciplineIcon(r.discipline), trailing: Text(t.activities(r.activities), style: TextStyle(fontSize: 13, color: c.muted))),
       children: [
         for (final (label, value, mark, share) in rows)
-          InkWell(
+          TapArea(
             onTap: () => context.openDetail('/cardio/historial/${mark.sourceId}'),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),

@@ -138,10 +138,26 @@ class AppCard extends StatelessWidget {
       color: c.card,
       shape: shape,
       clipBehavior: Clip.antiAlias,
-      child: onTap == null ? Padding(padding: padding, child: child) : InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+      child: onTap == null ? Padding(padding: padding, child: child) : TapArea(onTap: onTap, child: Padding(padding: padding, child: child)),
     );
     return onTap == null ? card : Pressable(child: card);
   }
+}
+
+/// Zona que se toca: como [InkWell], y además VoiceOver la anuncia como botón.
+class TapArea extends StatelessWidget {
+  const TapArea({super.key, required this.onTap, this.onLongPress, this.borderRadius, required this.child});
+
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final BorderRadius? borderRadius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: onTap != null,
+        child: InkWell(onTap: onTap, onLongPress: onLongPress, borderRadius: borderRadius, child: child),
+      );
 }
 
 /// El texto del iPhone está bastante más grande que lo normal (Ajustes › Accesibilidad):
@@ -462,7 +478,7 @@ class CardRow extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         if (!first) const Divider(indent: 14),
-        onTap == null ? child : InkWell(onTap: onTap, child: child),
+        onTap == null ? child : TapArea(onTap: onTap, child: child),
       ]),
     );
   }
@@ -689,7 +705,10 @@ class GradientIcon extends StatelessWidget {
 }
 
 /// Campo numérico que acepta coma decimal.
-class NumberField extends StatelessWidget {
+///
+/// Al tocarlo queda seleccionado lo que trae, así se escribe encima sin borrar antes. Otro toque
+/// pone el cursor donde se quiera.
+class NumberField extends StatefulWidget {
   const NumberField({
     super.key,
     this.controller,
@@ -728,27 +747,74 @@ class NumberField extends StatelessWidget {
   final FocusNode? focusNode;
 
   @override
+  State<NumberField> createState() => _NumberFieldState();
+}
+
+class _NumberFieldState extends State<NumberField> {
+  late final _ownText = TextEditingController(text: widget.initialValue);
+  late final _ownFocus = FocusNode();
+  FocusNode? _listened;
+
+  TextEditingController get _text => widget.controller ?? _ownText;
+  FocusNode get _focus => widget.focusNode ?? _ownFocus;
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  @override
+  void didUpdateWidget(NumberField old) {
+    super.didUpdateWidget(old);
+    _listen();
+  }
+
+  @override
+  void dispose() {
+    _listened?.removeListener(_focused);
+    if (widget.controller == null) _ownText.dispose();
+    if (widget.focusNode == null) _ownFocus.dispose();
+    super.dispose();
+  }
+
+  void _listen() {
+    if (_listened == _focus) return;
+    _listened?.removeListener(_focused);
+    _listened = _focus..addListener(_focused);
+  }
+
+  void _focused() {
+    if (!_focus.hasFocus) return;
+    // El toque pone el cursor después de tomar el foco: se selecciona al terminar.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _focus.hasFocus) _text.selection = TextSelection(baseOffset: 0, extentOffset: _text.text.length);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final w = widget;
     final field = TextFormField(
-      controller: controller,
-      initialValue: controller == null ? initialValue : null,
-      focusNode: focusNode,
-      onChanged: onChanged,
-      onFieldSubmitted: onSubmitted,
-      textAlign: textAlign,
+      controller: _text,
+      focusNode: _focus,
+      onChanged: w.onChanged,
+      onFieldSubmitted: w.onSubmitted,
+      textAlign: w.textAlign,
       // `signed` muestra la tecla "-" en el teclado numérico de iOS.
-      keyboardType: TextInputType.numberWithOptions(decimal: decimal, signed: allowRange),
-      inputFormatters: formatters ?? [FilteringTextInputFormatter.allow(RegExp(allowRange ? r'[0-9-]' : decimal ? r'[0-9.,]' : r'[0-9]'))],
+      keyboardType: TextInputType.numberWithOptions(decimal: w.decimal, signed: w.allowRange),
+      inputFormatters: w.formatters ?? [FilteringTextInputFormatter.allow(RegExp(w.allowRange ? r'[0-9-]' : w.decimal ? r'[0-9.,]' : r'[0-9]'))],
       style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
       decoration: InputDecoration(
-        hintText: hint,
-        labelText: label,
-        contentPadding: dense ? const EdgeInsets.symmetric(horizontal: 6, vertical: 12) : null,
-        enabledBorder: error ? FieldBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.danger, width: 1.5)) : null,
+        hintText: w.hint,
+        // Van varios lado a lado: un nombre que no cabe por poco se achica en vez de cortarse.
+        label: w.label == null ? null : FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(w.label!)),
+        contentPadding: w.dense ? const EdgeInsets.symmetric(horizontal: 6, vertical: 12) : null,
+        enabledBorder: w.error ? FieldBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.danger, width: 1.5)) : null,
       ),
     );
-    return width == null ? field : SizedBox(width: width, child: field);
+    return w.width == null ? field : SizedBox(width: w.width, child: field);
   }
 }
 

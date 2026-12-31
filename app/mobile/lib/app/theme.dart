@@ -347,6 +347,14 @@ ThemeData buildTheme(Brightness brightness) {
       dragHandleSize: const Size(36, 5),
       shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: c.card,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shape: smoothShape(16),
+      menuPadding: const EdgeInsets.symmetric(vertical: 6),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(borderRadius: BorderRadius.circular(4)),
     dialogTheme: DialogThemeData(backgroundColor: c.card, surfaceTintColor: Colors.transparent, shape: smoothShape(22)),
     sliderTheme: SliderThemeData(activeTrackColor: c.primary, thumbColor: Colors.white, inactiveTrackColor: c.surface2, trackHeight: 4),
     switchTheme: SwitchThemeData(

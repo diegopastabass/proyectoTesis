@@ -46,6 +46,8 @@ class WeekBars extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) => GestureDetector(
           behavior: HitTestBehavior.opaque,
+          // VoiceOver pasa de una barra a otra deslizando hacia arriba o abajo.
+          excludeFromSemantics: true,
           onTapDown: (d) => select((d.localPosition.dx / box.maxWidth * values.length).floor().clamp(0, values.length - 1)),
           child: chart,
         ),

@@ -296,7 +296,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
         if (records != null && records.byReps.isNotEmpty) _RecordsTable(records: records, unit: unit, factor: factor),
         CardList(header: CardHeader(l10n.nav.history), children: [
           for (final h in all.reversed)
-            InkWell(
+            TapArea(
               onTap: () => context.openDetail('/fuerza/historial/${h.workoutId}'),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -341,7 +341,7 @@ class _RecordsTable extends StatelessWidget {
     ];
     return CardList(header: CardHeader(l10n.gym.records, icon: Icons.emoji_events_outlined), children: [
       for (final e in rows)
-        InkWell(
+        TapArea(
           onTap: () => context.openDetail('/fuerza/historial/${e.value.sourceId}'),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),

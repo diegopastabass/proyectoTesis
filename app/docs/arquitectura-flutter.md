@@ -49,6 +49,8 @@ Desde el 28-10-2026 la interfaz sigue los patrones de iOS y los principios de *D
 | Letra grande | Desde el 150 % (`largeText`), lo que va lado a lado se apila (`SideBySide`, `ButtonRow`, `TileGrid`). Un nombre usa más líneas (`ShortText`), un rótulo o una cifra se achica lo justo (`FitText`, `BarTitle`), y nada se corta |
 | Hápticos | Solo en momentos con significado: elegir una opción, iniciar o pausar una grabación, guardar, errores y la celebración de un hito |
 | Accesibilidad | Con "Reducir movimiento" de iOS, las entradas y los cambios se funden sin desplazarse ni rebotar (`Motion.reduced`) |
+| VoiceOver | Lo que se toca dentro de una tarjeta usa `TapArea`, que se anuncia como botón. `test/support/voice_over.dart` revisa todas las pantallas: falla si algo que se toca no tiene nombre, no se anuncia como control o figura como desactivado. En los gráficos se pasa de un punto a otro deslizando hacia arriba o abajo |
+| Números | `NumberField` selecciona la cifra al tocarlo, para escribir encima sin borrar |
 
 ## 3. Funciones del sistema: cómo integrar cada una
 

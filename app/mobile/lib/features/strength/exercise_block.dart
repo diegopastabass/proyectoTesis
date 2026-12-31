@@ -207,7 +207,7 @@ class ExerciseBlock extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             Expanded(
-              child: InkWell(
+              child: TapArea(
                 borderRadius: BorderRadius.circular(8),
                 onTap: exercise == null ? null : () => showExerciseInfo(context, exercise!),
                 child: ConstrainedBox(
@@ -248,7 +248,7 @@ class ExerciseBlock extends StatelessWidget {
           ]),
         ),
         if (userText.isNotEmpty)
-          InkWell(
+          TapArea(
             onTap: onEditNote,
             child: Container(
               margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -342,7 +342,7 @@ class _Badge extends StatelessWidget {
     final c = context.colors;
     return Tooltip(
       message: tooltip,
-      child: InkWell(
+      child: TapArea(
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: ConstrainedBox(
@@ -386,7 +386,7 @@ class _ReserveRowState extends State<ReserveRow> {
     if (value != null && !_editing) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: InkWell(
+        child: TapArea(
           borderRadius: BorderRadius.circular(8),
           onTap: () => setState(() => _editing = true),
           child: ConstrainedBox(

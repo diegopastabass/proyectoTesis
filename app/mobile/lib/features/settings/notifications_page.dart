@@ -120,7 +120,7 @@ class NotificationsPage extends ConsumerWidget {
             subtitle: l10n.settings.waterHint,
             value: settings.water,
             onChanged: (on) => update(settings.copyWith(water: on), enabling: on),
-            trailing: PopupMenuButton<int>(
+            trailing: Semantics(button: true, child: PopupMenuButton<int>(
               enabled: settings.water,
               tooltip: l10n.settings.howOften,
               initialValue: settings.waterEvery,
@@ -130,7 +130,7 @@ class NotificationsPage extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 child: Text(l10n.settings.everyHours(settings.waterEvery), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: settings.water ? c.primary : c.fg.withValues(alpha: 0.38))),
               ),
-            ),
+            )),
           ),
           _SwitchRow(
             icon: Icons.monitor_weight_outlined,
@@ -272,7 +272,8 @@ class _SwitchRow extends StatelessWidget {
           ]),
         ),
         if (!large) trailing,
-        Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: c.primary),
+        // La hora va al lado y se toca aparte: el interruptor lleva su propio nombre.
+        MergeSemantics(child: Semantics(label: title, child: Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: c.primary))),
       ]),
     );
   }

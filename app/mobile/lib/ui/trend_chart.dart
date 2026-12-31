@@ -212,10 +212,22 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
       final g = _geometry(width);
       final active = _active != null && _active! < data.length ? _active : null;
 
+      // VoiceOver recorre los puntos deslizando hacia arriba o abajo, y abre el elegido con dos toques.
+      final at = active ?? data.length - 1;
+      final next = at < data.length - 1 ? at + 1 : null, before = at > 0 ? at - 1 : null;
+      final open = widget.onSelect == null || active == null ? null : () => widget.onSelect!(data[active].data);
       final chart = Semantics(
         label: summary,
+        value: _spoken(at),
+        increasedValue: next == null ? null : _spoken(next),
+        decreasedValue: before == null ? null : _spoken(before),
+        onIncrease: next == null ? null : () => setState(() => _active = next),
+        onDecrease: before == null ? null : () => setState(() => _active = before),
+        button: open != null,
+        onTap: open,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
           onTapUp: (d) {
             final i = _nearest(g, d.localPosition.dx);
             if (i == active && widget.onSelect != null) {
@@ -243,7 +255,7 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
                 ),
               ),
             ),
-            if (active != null) _tooltip(context, g, width, active),
+            if (active != null) ExcludeSemantics(child: _tooltip(context, g, width, active)),
           ]),
         ),
       );
@@ -263,6 +275,12 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
         ),
       ]);
     });
+  }
+
+  /// Un punto, como lo lee VoiceOver.
+  String _spoken(int i) {
+    final p = widget.points[i];
+    return [capitalize(weekdayDateYear(p.date)), '${widget.format(p.value)} ${widget.unit}', ?widget.detail?.call(p.data)].join(', ');
   }
 
   Widget _tooltip(BuildContext context, _Geometry g, double width, int i) {

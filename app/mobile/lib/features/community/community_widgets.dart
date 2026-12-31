@@ -75,7 +75,13 @@ class PostAuthorRow extends StatelessWidget {
     final author = me ? null : simUser(post.authorId);
     return Row(children: [
       if (author != null)
-        GestureDetector(onTap: () => context.push('/comunidad/usuario/${author.id}'), child: SimAvatar(author))
+        Semantics(
+          button: true,
+          label: author.name,
+          excludeSemantics: true,
+          onTap: () => context.push('/comunidad/usuario/${author.id}'),
+          child: GestureDetector(onTap: () => context.push('/comunidad/usuario/${author.id}'), child: SimAvatar(author)),
+        )
       else
         CircleAvatar(radius: 20, backgroundColor: c.primarySoft, child: Icon(Icons.person, color: c.primary)),
       const SizedBox(width: 10),

@@ -60,7 +60,7 @@ class PlanLiveCard extends StatelessWidget {
           color: work ? c.primarySoft : c.surface2,
           shape: smoothShape(16),
           clipBehavior: Clip.antiAlias,
-          child: InkWell(
+          child: TapArea(
             onTap: onTap,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               Padding(

@@ -44,7 +44,7 @@ class AwardsTexts {
   String get byPart => 'Por parte del cuerpo';
   String get constancy => 'Constancia';
   String get strength => 'Fuerza';
-  String get noRanksTitle => 'Tus rangos parten con tu primera sesión';
+  String get noRanksTitle => 'Tus rangos parten con tu primera sesión de fuerza';
   String get noRanksText => 'Cada semana que entrenas una parte del cuerpo suma puntos.';
 
   String get howItRises => 'Qué lo sube';
@@ -262,7 +262,7 @@ class AwardsTextsEn implements AwardsTexts {
   @override
   String get strength => 'Strength';
   @override
-  String get noRanksTitle => 'Your ranks start with your first workout';
+  String get noRanksTitle => 'Your ranks start with your first strength workout';
   @override
   String get noRanksText => 'Every week you train a body part adds points.';
 

@@ -77,7 +77,7 @@ class ExerciseFilters extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        PopupMenuButton<String>(
+        Semantics(button: true, child: PopupMenuButton<String>(
           tooltip: t.filterEquipment,
           // '' = cualquiera (null cierra el menú sin elegir).
           onSelected: (v) => onFilter(filter.copyWith(equipment: () => v.isEmpty ? null : v)),
@@ -98,7 +98,7 @@ class ExerciseFilters extends StatelessWidget {
             decoration: ShapeDecoration(color: filter.equipment == null ? c.surface2.withValues(alpha: 0.7) : c.primary, shape: smoothShape(14)),
             child: Icon(Icons.tune, size: 20, color: filter.equipment == null ? c.fg : c.onPrimary),
           ),
-        ),
+        )),
       ]),
       const SizedBox(height: 8),
       ChoicePills<ExerciseSource>(

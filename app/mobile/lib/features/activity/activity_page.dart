@@ -207,7 +207,7 @@ class _StreakCard extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 4),
-        InkWell(
+        TapArea(
           borderRadius: BorderRadius.circular(8),
           onTap: () async {
             final picked = await _pickRestDays(context, restDays);

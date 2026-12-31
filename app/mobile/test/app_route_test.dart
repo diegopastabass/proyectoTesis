@@ -277,6 +277,8 @@ void main() {
     await tester.pump();
     await tap(tester, find.text('Guardar sesión'));
     expect(find.text('Elige un valor para calcular tu carga.'), findsOneWidget);
+    // La página baja sola hasta lo que falta.
+    expect(tester.getRect(find.bySemanticsLabel(RegExp('^Esfuerzo 10'))).bottom, lessThan(tester.getRect(find.text('Guardar sesión')).top));
     await tap(tester, find.bySemanticsLabel(RegExp('^Esfuerzo 6')));
     // Natación con esfuerzo 6: 7,8 MET; sobre el reposo, 6,8 × 70 × 40/60 = 317.
     expect(find.text('Carga: 240. Tu meta de ese día sube 317 kcal.'), findsOneWidget);
@@ -297,7 +299,13 @@ void main() {
     await tap(tester, find.byTooltip('Opciones'));
     await tester.tap(find.text('Editar la sesión').last);
     await settle(tester);
-    expect(find.widgetWithText(TextField, '50'), findsOneWidget);
+    // Al tocar una cifra queda seleccionada, para escribir encima; con otro toque se pone el cursor.
+    final minutes = find.widgetWithText(TextField, '50');
+    TextSelection selection() => tester.widget<TextField>(minutes).controller!.selection;
+    await tap(tester, minutes);
+    expect(selection(), const TextSelection(baseOffset: 0, extentOffset: 2));
+    await tap(tester, minutes);
+    expect(selection().isCollapsed, isTrue);
     await tester.enterText(find.widgetWithText(TextField, '10'), '100');
     await tester.pump();
     await tap(tester, find.text('Guardar sesión'));

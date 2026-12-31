@@ -15,6 +15,8 @@ import '../l10n/l10n.dart';
 export '../core/common/normalize.dart' show capitalize;
 export '../core/common/numbers.dart' show formatDuration;
 
+/// La misma frase, sin que un número quede en una línea y su unidad en la siguiente («12 / km»).
+String keepUnits(String text) => text.replaceAllMapped(RegExp(r'(\d) (?=(?:km|kg|g|min|h|m|lb|kcal)\b)'), (m) => '${m[1]}\u00A0');
 
 /// "27 oct"
 String shortDate(String key) => l10n.format.shortDate(fromDateKey(key));

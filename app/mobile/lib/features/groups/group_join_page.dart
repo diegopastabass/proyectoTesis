@@ -74,7 +74,14 @@ class _GroupJoinPageState extends ConsumerState<GroupJoinPage> {
               // Con otro código, la invitación anterior ya no vale.
               onChanged: (_) => setState(() => _found = _error = null),
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: c.fgStrong, fontFeatures: tabular),
-              decoration: InputDecoration(labelText: t.code, hintText: t.codeHint, errorText: _error, errorMaxLines: 4),
+              // El ejemplo va delgado, para que no parezca un código ya escrito.
+              decoration: InputDecoration(
+                labelText: t.code,
+                hintText: t.codeHint,
+                hintStyle: TextStyle(fontWeight: FontWeight.w400, color: c.faint),
+                errorText: _error,
+                errorMaxLines: 4,
+              ),
             ),
             const SizedBox(height: 8),
             Text(t.codeText, style: TextStyle(fontSize: 13, height: 1.35, color: c.muted)),

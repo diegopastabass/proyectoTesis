@@ -88,7 +88,7 @@ class AwardsPage extends ConsumerWidget {
           groups,
           AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              InkWell(
+              TapArea(
                 onTap: () => context.push('/progreso/logros/medallas'),
                 child: ListTile(
                   title: Text(t.medals, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: context.colors.fgStrong)),
@@ -187,7 +187,7 @@ class _PartsCard extends StatelessWidget {
         () {
           final p = ranks.part(g.id);
           final next = p.rank.next;
-          return InkWell(
+          return TapArea(
             onTap: () => context.push('/progreso/logros/rango/${g.id}'),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
@@ -392,7 +392,7 @@ class PartRankPage extends ConsumerWidget {
               Text(t.strengthRule(data.nameOf(reference.exerciseIds.first).toLowerCase()), style: small),
               const SizedBox(height: 6),
               if (p.lift case final lift?)
-                InkWell(
+                TapArea(
                   onTap: () => context.push('/fuerza/historial/${lift.workoutId}'),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 44),

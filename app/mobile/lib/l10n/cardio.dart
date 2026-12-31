@@ -38,7 +38,7 @@ class CardioTexts {
   String get shareImage => 'Compartir imagen';
   String get options => 'Opciones';
   String get editTitleAndDescription => 'Editar título y descripción';
-  String get weightForCalories => 'Registra tu peso en Nutrición › Progreso para estimar las calorías.';
+  String get weightForCalories => 'Registra tu peso en Progreso › Cuerpo para estimar las calorías.';
   String estimatedEffort(int effort) => 'Estimado: $effort/10';
   String get howHard => '¿Qué tan dura fue?';
   String get load => 'Carga';
@@ -262,7 +262,7 @@ class CardioTextsEn implements CardioTexts {
   @override
   String get editTitleAndDescription => 'Edit title and description';
   @override
-  String get weightForCalories => 'Log your weight in Progress to estimate calories.';
+  String get weightForCalories => 'Log your weight in Progress › Body to estimate calories.';
   @override
   String estimatedEffort(int effort) => 'Estimated: $effort/10';
   @override

@@ -40,6 +40,8 @@ class CommunityTexts {
   String get tellThem => 'Cuéntales cómo te fue…';
   String get photos => 'Fotos';
   String nOfMax(int count, int max) => '$count de $max';
+  String get addPhoto => 'Agregar una foto';
+  String removePhoto(int n) => 'Quitar la foto $n';
   String get photosAreMine => 'Son mías o tengo permiso para publicarlas.';
   String get photosHint => 'Las comprimimos y les borramos la ubicación antes de subirlas.';
   String get whoCanSee => '¿Quién la puede ver?';
@@ -170,6 +172,10 @@ class CommunityTextsEn implements CommunityTexts {
   String get photos => 'Photos';
   @override
   String nOfMax(int count, int max) => '$count of $max';
+  @override
+  String get addPhoto => 'Add a photo';
+  @override
+  String removePhoto(int n) => 'Remove photo $n';
   @override
   String get photosAreMine => "They're mine or I have permission to post them.";
   @override

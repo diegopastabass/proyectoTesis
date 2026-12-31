@@ -338,7 +338,7 @@ class _RoutineEditorState extends ConsumerState<_RoutineEditor> {
             decoration: InputDecoration(labelText: l10n.gym.routineNote, hintText: l10n.gym.routineNoteExample, counterText: ''),
           ),
           const SizedBox(height: 2),
-          InkWell(
+          TapArea(
             borderRadius: BorderRadius.circular(10),
             onTap: () async {
               final folder = await chooseFolder(context, ref, _folder);

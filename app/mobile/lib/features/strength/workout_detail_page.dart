@@ -292,7 +292,7 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
           ];
           return AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              InkWell(
+              TapArea(
                 onTap: () => context.openDetail('/fuerza/ejercicios/${Uri.encodeComponent(e.exerciseId)}'),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),

@@ -96,7 +96,7 @@ class _Why extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return InkWell(
+    return TapArea(
       onTap: () => context.push('/perfil'),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),

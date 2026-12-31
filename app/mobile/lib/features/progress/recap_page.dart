@@ -235,7 +235,7 @@ class _Collectible extends ConsumerWidget {
             clipBehavior: Clip.antiAlias,
             child: Ink(
               decoration: BoxDecoration(gradient: faceGradient(c, tone)),
-              child: InkWell(
+              child: TapArea(
                 onTap: () => context.push(recapPath(period)),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
