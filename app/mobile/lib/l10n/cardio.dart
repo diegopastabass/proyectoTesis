@@ -13,7 +13,6 @@ class CardioTexts {
   String times(int n) => n == 1 ? '1 vez' : '$n veces';
   String get nextTimeFuel => 'En rutas de más de una hora, comer 30 a 60 g de carbohidratos por hora ayuda a rendir y a recuperarte. La próxima vez puedes activar los recordatorios antes de iniciar.';
   String targetRaised(int kcal) => ' Hoy tu meta sube +$kcal kcal por esta ruta.';
-  String get paceShort => 'ritmo';
   String activities(int n) => n == 1 ? 'actividad' : 'actividades';
   String get servingUnit => 'porción';
   String servingOf(int grams) => 'porción de $grams g';
@@ -138,7 +137,6 @@ class CardioTexts {
   String get shareHint => 'Se abre el menú para compartir de iOS: elige Instagram para ponerla en una historia o "Guardar imagen" para dejarla en Fotos. Con fondo transparente, la ruta y los datos quedan sobre tu foto.';
   String get noticesOff => 'Las notificaciones están desactivadas: verás los avisos solo en la pantalla de la ruta.';
   String get fuelingPitch => 'En rutas de más de 1 h conviene comer. Te recordamos cuándo.';
-  String get fuelingSubtitle => 'Recordatorios para comer mientras entrenas';
   String get whatDoYouCarry => '¿Qué llevas?';
   String almostNoCarbs(String item) => '$item casi no tiene carbohidratos: elige otro o deja los gramos genéricos.';
   String get howLong => '¿Cuánto planeas que dure?';
@@ -215,8 +213,6 @@ class CardioTextsEn implements CardioTexts {
   @override
   String targetRaised(int kcal) => ' Today your target goes up by +$kcal kcal thanks to this route.';
 
-  @override
-  String get paceShort => 'pace';
   @override
   String activities(int n) => n == 1 ? 'activity' : 'activities';
   @override
@@ -466,8 +462,6 @@ class CardioTextsEn implements CardioTexts {
   String get noticesOff => "Notifications are off: you'll only see the reminders on the route screen.";
   @override
   String get fuelingPitch => "On routes longer than 1 h it's a good idea to eat. We'll remind you when.";
-  @override
-  String get fuelingSubtitle => 'Reminders to eat while you train';
   @override
   String get whatDoYouCarry => 'What are you carrying?';
   @override

@@ -60,14 +60,9 @@ class NutritionTexts {
   String get oneWithoutFiber => 'Un alimento no trae su fibra: puede ser más.';
   String someWithoutFiber(int count) => '$count alimentos no traen su fibra: puede ser más.';
   String get targetsHint => 'Según tu entrenamiento, y cuándo conviene comer';
-  String get repeatYesterday => 'Repetir de ayer';
-  String repeatFrom(String date) => 'Repetir del $date';
-  String get noEntriesDay => 'Sin registros este día';
-  String get noEntriesHint => 'Toca el botón de registrar para pegar una lista como "Arroz 100g, Huevos x3".';
   String dayTotal(String kcal) => 'Total del día: $kcal kcal';
   String entryDeleted(String name) => '«$name» eliminado';
   String entriesCopied(int count) => '$count ${count == 1 ? 'registro copiado' : 'registros copiados'}';
-  String get copyAll => 'Copiar todo';
   String get copy => 'Copiar';
   String get from => 'Desde';
   String get noEntriesThatDay => 'Sin registros ese día';
@@ -129,26 +124,19 @@ class NutritionTexts {
   String get fromProfile => 'Calcular desde mi perfil';
   String get restoreDefaults => 'Restaurar valores por defecto';
   String get goalsHint => 'El ritmo del día compara lo que comes con estos rangos. Déjalos con holgura: basta con quedar dentro, no hace falta llegar a un número exacto.';
-  String notInCatalogAnymore(String name) => '$name ya no está en el catálogo';
   String favoriteWithAmount(String name, String grams) => '$name en favoritos ($grams g)';
   String unfavorited(String name) => '$name quitado de favoritos';
   String code(String code) => 'Código $code';
-  String adjustPortion(String food) => '$food: ajusta la porción';
   String get pickFoodOrRecipe => 'Elegir alimento o receta';
   String foodsLogged(int count) => '$count ${count == 1 ? 'alimento registrado' : 'alimentos registrados'}';
-  String get withPhoto => 'Con foto';
-  String get inWords => 'Con palabras';
   String get oneFoodPerLine => 'Una línea por alimento';
   String get scanBarcode => 'Escanear código de barras';
   String get analyze => 'Analizar';
   String get nothingRecognized => 'No se reconocieron ítems en el texto.';
   String get addedWhatYouTyped => 'Sumamos lo que escribiste. Revísalo y guarda.';
   String reviewCounts(int? ok, int? review, int? missing, {required bool anyMissing}) => '$ok ok · $review revisar · $missing faltan${anyMissing ? ' — crea o busca los faltantes para guardar' : ''}';
-  String favorited(String name) => '$name en favoritos';
-  String quickLabel(String name, String grams, {required bool favorite}) => 'Agregar $name, $grams g. Mantén presionado para ${favorite ? 'quitar de' : 'agregar a'} favoritos';
   String get favorites => 'Favoritos';
   String get recent => 'Recientes';
-  String get quickHint => 'Toca para agregar con la última cantidad · mantén presionado para marcar favorito';
   String get recognized => 'Reconocido';
   String get checkMatch => 'Revisar coincidencia o cantidad';
   String get notInCatalog => 'No está en el catálogo';
@@ -187,7 +175,6 @@ class NutritionTexts {
   String get waterGoalHint => 'Una referencia general es 2 litros al día; con calor o al entrenar se necesita más.';
   String get water => 'Agua';
   String amountOf(String amount, String goal) => '$amount de $goal';
-  String get removeGlass => 'Quitar un vaso';
   String copySlot(String meal) => 'Copiar $meal';
 }
 
@@ -290,21 +277,11 @@ class NutritionTextsEn implements NutritionTexts {
   @override
   String get targetsHint => 'Based on your training, and when to eat';
   @override
-  String get repeatYesterday => 'Repeat yesterday';
-  @override
-  String repeatFrom(String date) => 'Repeat $date';
-  @override
-  String get noEntriesDay => 'Nothing logged on this day';
-  @override
-  String get noEntriesHint => 'Tap the log button to paste a list like "Rice 100g, Eggs x3".';
-  @override
   String dayTotal(String kcal) => 'Day total: $kcal kcal';
   @override
   String entryDeleted(String name) => '“$name” deleted';
   @override
   String entriesCopied(int count) => '$count ${count == 1 ? 'entry copied' : 'entries copied'}';
-  @override
-  String get copyAll => 'Copy all';
   @override
   String get copy => 'Copy';
   @override
@@ -428,23 +405,15 @@ class NutritionTextsEn implements NutritionTexts {
   @override
   String get goalsHint => "Your day's pace compares what you eat with these ranges. Give them some room: staying inside is enough, there's no need to hit an exact number.";
   @override
-  String notInCatalogAnymore(String name) => '$name is no longer in the catalog';
-  @override
   String favoriteWithAmount(String name, String grams) => '$name added to favorites ($grams g)';
   @override
   String unfavorited(String name) => '$name removed from favorites';
   @override
   String code(String code) => 'Code $code';
   @override
-  String adjustPortion(String food) => '$food: adjust the amount';
-  @override
   String get pickFoodOrRecipe => 'Choose a food or recipe';
   @override
   String foodsLogged(int count) => '$count ${count == 1 ? 'food logged' : 'foods logged'}';
-  @override
-  String get withPhoto => 'Photo';
-  @override
-  String get inWords => 'Describe';
   @override
   String get oneFoodPerLine => 'One food per line';
   @override
@@ -458,15 +427,9 @@ class NutritionTextsEn implements NutritionTexts {
   @override
   String reviewCounts(int? ok, int? review, int? missing, {required bool anyMissing}) => '$ok ok · $review to check · $missing missing${anyMissing ? ' — create or search for the missing ones to save' : ''}';
   @override
-  String favorited(String name) => '$name added to favorites';
-  @override
-  String quickLabel(String name, String grams, {required bool favorite}) => 'Add $name, $grams g. Press and hold to ${favorite ? 'remove it from' : 'add it to'} favorites';
-  @override
   String get favorites => 'Favorites';
   @override
   String get recent => 'Recent';
-  @override
-  String get quickHint => 'Tap to add with the last amount · press and hold to make it a favorite';
   @override
   String get recognized => 'Recognized';
   @override
@@ -543,8 +506,6 @@ class NutritionTextsEn implements NutritionTexts {
   String get water => 'Water';
   @override
   String amountOf(String amount, String goal) => '$amount of $goal';
-  @override
-  String get removeGlass => 'Remove a glass';
 
   @override
   String copySlot(String meal) => 'Copy $meal';

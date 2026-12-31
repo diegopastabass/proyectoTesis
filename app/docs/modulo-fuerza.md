@@ -1,6 +1,8 @@
 # Módulo de fuerza
 
 > Estado al 23-10-2026. Primera versión funcional del módulo: rutinas, registro de sesiones, historial y progreso.
+>
+> Lo agregado en la app para iPhone el 30-12-2026 (modos de anotación, gimnasios, superseries, edición, importación) está en [registro-experto.md](registro-experto.md) §1.
 
 ## 1. Base de datos de ejercicios: investigación
 

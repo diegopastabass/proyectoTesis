@@ -74,10 +74,10 @@ bool _mayBeCut(Element e) {
   return accepted;
 }
 
-/// La primera palabra que empieza en una línea y termina en otra.
+/// La primera palabra o cifra que empieza en una línea y termina en otra.
 String? _splitWord(RenderParagraph p) {
   final text = p.text.toPlainText();
-  for (final m in RegExp(r'\p{L}+', unicode: true).allMatches(text)) {
+  for (final m in RegExp(r'[\p{L}\p{N}]+', unicode: true).allMatches(text)) {
     final boxes = p.getBoxesForSelection(TextSelection(baseOffset: m.start, extentOffset: m.end));
     if (boxes.length > 1 && boxes.last.top > boxes.first.bottom - 2) return m[0];
   }

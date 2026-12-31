@@ -20,43 +20,49 @@ class RpePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final v = value;
+    // Con letra grande, dos filas de cinco: en una sola, el 10 no cabe.
+    final perRow = largeText(context) ? 5 : 10;
+    final height = largeText(context) ? 52.0 : 44.0;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        for (var i = 1; i <= 10; i++) ...[
-          if (i > 1) const SizedBox(width: 4),
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: v == i,
-              label: l10n.common.effortLevel(i, rpeLabel(i)),
-              excludeSemantics: true,
-              child: Pressable(
-                scale: 0.9,
-                child: GestureDetector(
-                  onTap: () {
-                    if (v != i) HapticFeedback.selectionClick();
-                    onChanged(i);
-                  },
-                  child: AnimatedContainer(
-                    duration: Motion.standardDuration,
-                    curve: Motion.standard,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: ShapeDecoration(
-                      color: v == i ? rpeColor(c, i) : c.surface2.withValues(alpha: 0.7),
-                      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    child: Text(
-                      '$i',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: v == i ? c.onPrimary : c.fg, fontFeatures: tabular),
+      for (var from = 1; from <= 10; from += perRow) ...[
+        if (from > 1) const SizedBox(height: 6),
+        Row(children: [
+          for (var i = from; i < from + perRow; i++) ...[
+            if (i > from) const SizedBox(width: 4),
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: v == i,
+                label: l10n.common.effortLevel(i, rpeLabel(i)),
+                excludeSemantics: true,
+                child: Pressable(
+                  scale: 0.9,
+                  child: GestureDetector(
+                    onTap: () {
+                      if (v != i) HapticFeedback.selectionClick();
+                      onChanged(i);
+                    },
+                    child: AnimatedContainer(
+                      duration: Motion.standardDuration,
+                      curve: Motion.standard,
+                      height: height,
+                      alignment: Alignment.center,
+                      decoration: ShapeDecoration(
+                        color: v == i ? rpeColor(c, i) : c.surface2.withValues(alpha: 0.7),
+                        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      child: Text(
+                        '$i',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: v == i ? c.onPrimary : c.fg, fontFeatures: tabular),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
-      ]),
+          ],
+        ]),
+      ],
       const SizedBox(height: 6),
       Row(children: [
         Text(l10n.common.veryEasy, style: TextStyle(fontSize: 11, color: c.faint)),

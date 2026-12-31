@@ -179,12 +179,11 @@ class _ManualCardioPageState extends ConsumerState<ManualCardioPage> {
           ],
         ]),
         _card(l10n.cardio.sessionData, [
-          Row(children: [
-            Expanded(child: NumberField(controller: _hours, label: t.hoursLabel, decimal: false, onChanged: (_) => setState(() {}))),
-            const SizedBox(width: 8),
-            Expanded(child: NumberField(controller: _minutes, label: t.minutesLabel, decimal: false, error: _tried && _duration < 60, onChanged: (_) => setState(() {}))),
-            const SizedBox(width: 8),
-            Expanded(child: NumberField(controller: _seconds, label: t.secondsLabel, decimal: false, onChanged: (_) => setState(() {}))),
+          // Con letra grande, uno bajo otro: lado a lado no se leen sus nombres.
+          ButtonRow(children: [
+            NumberField(controller: _hours, label: t.hoursLabel, decimal: false, onChanged: (_) => setState(() {})),
+            NumberField(controller: _minutes, label: t.minutesLabel, decimal: false, error: _tried && _duration < 60, onChanged: (_) => setState(() {})),
+            NumberField(controller: _seconds, label: t.secondsLabel, decimal: false, onChanged: (_) => setState(() {})),
           ]),
           if (_hasDistance) ...[
             const SizedBox(height: 12),

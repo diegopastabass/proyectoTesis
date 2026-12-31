@@ -1,6 +1,8 @@
 # Módulo de nutrición: qué hace hoy
 
 > Estado al 22-10-2026. Describe lo que el prototipo **ya hace**, no lo planificado. El plan y las decisiones de diseño están en [plan-modulo-nutricion.md](plan-modulo-nutricion.md).
+>
+> Lo agregado en la app para iPhone el 30-12-2026 (búsqueda, cantidades, comidas guardadas, ideas y revisión semanal) está en [registro-experto.md](registro-experto.md) §2 y §3.
 
 La aplicación tiene tres módulos: **Nutrición**, **Fuerza** y **Cardio**. Nutrición y Fuerza funcionan ([modulo-fuerza.md](modulo-fuerza.md)); Cardio muestra una pantalla "En desarrollo". Este documento cubre Nutrición y, al final, el menú entre módulos.
 

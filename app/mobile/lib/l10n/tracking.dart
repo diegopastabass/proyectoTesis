@@ -17,7 +17,6 @@ class TrackingTexts {
   // --- Revisión semanal ---
   String get review => 'Revisión de la semana';
   String reviewReady(String from, String to) => 'Semana del $from al $to';
-  String get seeReview => 'Ver revisión';
   String reviewed(bool changed) => changed ? 'Revisada: usas las metas nuevas' : 'Revisada: sigues con tus metas';
   String get food => 'Comida';
   String loggedDays(int n) => '$n de 7 días anotados';
@@ -47,12 +46,10 @@ class TrackingTexts {
   String get useNew => 'Usar las metas nuevas';
   String get keepMine => 'Seguir con las mías';
   String get understood => 'Entendido';
-  String get goalsKept => 'Tus metas no cambian';
   String get goalsChanged => 'Metas actualizadas';
 
   // --- Medidas ---
   String side(Side s) => s == Side.left ? 'Izquierda' : 'Derecha';
-  String sideShort(Side s) => s == Side.left ? 'izq.' : 'der.';
   String get bothSides => 'Promedio';
   String bySide(String left, String right) => 'izq. $left · der. $right';
   String get measuredOn => 'Fecha';
@@ -98,7 +95,6 @@ class TrackingTexts {
   String get weightHidden => 'Tu peso está oculto';
   String get weightHiddenHint => 'Lo que anotes se guarda igual, y sirve para medir tu gasto.';
   String get show => 'Mostrar';
-  String get logIt => 'Anotar';
 }
 
 class TrackingTextsEn implements TrackingTexts {
@@ -117,8 +113,6 @@ class TrackingTextsEn implements TrackingTexts {
   String get review => 'Week in review';
   @override
   String reviewReady(String from, String to) => 'Week of $from to $to';
-  @override
-  String get seeReview => 'See review';
   @override
   String reviewed(bool changed) => changed ? "Reviewed: you're using the new goals" : 'Reviewed: you kept your goals';
   @override
@@ -178,14 +172,10 @@ class TrackingTextsEn implements TrackingTexts {
   @override
   String get understood => 'Got it';
   @override
-  String get goalsKept => 'Your goals stay the same';
-  @override
   String get goalsChanged => 'Goals updated';
 
   @override
   String side(Side s) => s == Side.left ? 'Left' : 'Right';
-  @override
-  String sideShort(Side s) => s == Side.left ? 'left' : 'right';
   @override
   String get bothSides => 'Average';
   @override
@@ -270,6 +260,4 @@ class TrackingTextsEn implements TrackingTexts {
   String get weightHiddenHint => 'What you log is still saved, and it helps measure your expenditure.';
   @override
   String get show => 'Show';
-  @override
-  String get logIt => 'Log it';
 }

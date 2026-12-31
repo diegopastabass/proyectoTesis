@@ -212,7 +212,6 @@ class RouteTexts {
   String trendChange(int percent) => percent.abs() < 5
       ? 'Tus últimas 4 semanas completas van parejas con las 4 anteriores.'
       : (percent > 0 ? 'En tus últimas 4 semanas completas hiciste $percent % más que en las 4 anteriores.' : 'En tus últimas 4 semanas completas hiciste ${-percent} % menos que en las 4 anteriores.');
-  String get noneOfThis => 'Nada de esta disciplina en este tiempo.';
   String get bestMarks => 'Mejores marcas';
 
   // --- Equipo ---
@@ -583,8 +582,6 @@ class RouteTextsEn implements RouteTexts {
   String trendChange(int percent) => percent.abs() < 5
       ? 'Your last 4 full weeks are level with the 4 before.'
       : (percent > 0 ? 'In your last 4 full weeks you did $percent% more than in the 4 before.' : 'In your last 4 full weeks you did ${-percent}% less than in the 4 before.');
-  @override
-  String get noneOfThis => 'Nothing of this sport in this time.';
   @override
   String get bestMarks => 'Personal bests';
 

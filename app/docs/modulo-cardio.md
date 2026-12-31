@@ -1,6 +1,8 @@
 # Módulo de cardio (primera versión)
 
 > Estado al 28-10-2026. App iOS (Flutter). Rutas de running, ciclismo y trekking con el GPS del teléfono. Los wearables (Apple Watch vía HealthKit) quedan para una versión siguiente.
+>
+> Desde el 30-12-2026 hay también pausa automática, vueltas, metas, voz, fotos, sesiones sin GPS, mejores marcas, tendencias y equipo: ver [registro-experto.md](registro-experto.md) §4.
 
 ## 1. Qué hace
 
@@ -57,7 +59,7 @@ Para versiones siguientes, que necesitan sensores o más datos:
   - Precisión peor que 30 m.
   - Tiempos repetidos.
   - Saltos imposibles (más de 180 km/h).
-- **Filtro de distancia de 3 m:** evita sumar el temblor del GPS estando detenido.
+- **Filtro de distancia de 3 m:** evita sumar el temblor del GPS estando detenido. Lo aplica la app, no iOS: la pausa automática necesita ver también los puntos quietos.
 - **Velocidad Doppler:** se usa la del GPS (más estable) para la velocidad máxima y la actual.
 - **Lógica:** toda está en `lib/core/cardio/` (Dart puro, con pruebas). En vivo y al guardar se recorre la ruta con el mismo acumulador, así los números no cambian al terminar.
 
@@ -92,20 +94,15 @@ Para versiones siguientes, que necesitan sensores o más datos:
 - **Fondo:** transparente (para pegarla sobre una foto en Instagram) u oscuro.
 - **Compartir:** **Compartir** abre el menú de iOS (Instagram, "Guardar imagen", mensajes…), con `share_plus`.
 
-## 6. Fotos: pendiente
+## 6. Fotos
 
-Firestore no sirve para guardar fotos: el límite es de 1 MB por documento y no está pensado para archivos. Lo correcto es **Cloud Storage for Firebase**, pero desde fines de 2024 sus buckets exigen el plan **Blaze** (pago por uso, con una cuota gratuita). La pantalla Guardar muestra el espacio reservado para la próxima versión.
-
-Hay dos caminos posibles:
-
-- **Pasar el proyecto a Blaze** y subir las fotos a Storage, con la misma estrategia de cola sin internet.
-- **Guardarlas solo en el teléfono:** sin respaldo, pero sin costo.
+Se guardan **solo en el teléfono** (`Application Support/fotos-ruta/{uid}/{actividad}/`), sin respaldo. Firestore no sirve para fotos (1 MB por documento) y Cloud Storage exige el plan de pago por uso, para el que no hay presupuesto.
 
 ## 7. Mapa
 
 - **Proveedor:** `flutter_map` con teselas de OpenStreetMap. La licencia exige mostrar la atribución: va como un "© OpenStreetMap" pequeño en la esquina inferior derecha (abre la página de derechos al tocarlo), sin el texto de flutter_map.
 - **Sin internet:** se ve igual la ruta en verde sobre fondo liso, porque grabar no depende del mapa.
-- **Antes de publicar la app:** la política de uso de las teselas de OpenStreetMap no permite el uso intensivo desde una app distribuida. Hay que cambiar a un proveedor con plan para apps (MapTiler, Stadia, Mapbox) o a Apple Maps; basta cambiar la URL en `RouteMap`.
+- **Antes de publicar la app:** la política de uso de las teselas de OpenStreetMap no permite el uso intensivo desde una app distribuida. Hay que cambiar a un proveedor con plan para apps (MapTiler, Stadia, Mapbox) o a Apple Maps; basta cambiar la URL en `RouteMap`. Mientras la app sea solo para la defensa se mantiene OpenStreetMap (decisión del 30-12-2026).
 
 ## 8. Integraciones
 

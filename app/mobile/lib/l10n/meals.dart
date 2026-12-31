@@ -25,7 +25,6 @@ class MealTexts {
         FoodFilter.recipes => 'Recetas',
         FoodFilter.own => 'Propios',
       };
-  String get filterLabel => 'Qué buscar';
   String emptyFilter(FoodFilter f) => switch (f) {
         FoodFilter.all => 'Lo que registres quedará aquí para anotarlo con un toque.',
         FoodFilter.favorites => 'Marca con una estrella lo que comes seguido.',
@@ -79,7 +78,6 @@ class MealTexts {
   String get freeNameExample => 'Ej.: almuerzo en el casino';
   String get freeDefault => 'Comida';
   String fromMacros(int kcal) => 'Según los macros: $kcal kcal';
-  String get needCalories => 'Escribe las calorías o los macros.';
 
   // --- Comidas del diario ---
   String addTo(String meal) => 'Agregar a $meal';
@@ -101,7 +99,6 @@ class MealTexts {
   String mealSaved(String name) => '«$name» guardada';
   String mealRemoved(String name) => '«$name» borrada';
   String mealItems(int n) => _n(n, 'alimento', 'alimentos');
-  String get wholeMeal => 'Comida completa';
   String get howMuch => 'Cuánto comiste';
   String factor(double f) => switch (f) { 0.5 => 'La mitad', 1 => 'Completa', 1.5 => 'Una y media', _ => 'Doble' };
   String get removeMeal => 'Borrar comida guardada';
@@ -175,8 +172,6 @@ class MealTextsEn implements MealTexts {
         FoodFilter.recipes => 'Recipes',
         FoodFilter.own => 'Mine',
       };
-  @override
-  String get filterLabel => 'What to search';
   @override
   String emptyFilter(FoodFilter f) => switch (f) {
         FoodFilter.all => 'What you log stays here, so you can add it with one tap.',
@@ -266,8 +261,6 @@ class MealTextsEn implements MealTexts {
   String get freeDefault => 'Meal';
   @override
   String fromMacros(int kcal) => 'From the macros: $kcal kcal';
-  @override
-  String get needCalories => 'Type the calories or the macros.';
 
   @override
   String addTo(String meal) => 'Add to $meal';
@@ -304,8 +297,6 @@ class MealTextsEn implements MealTexts {
   String mealRemoved(String name) => '“$name” deleted';
   @override
   String mealItems(int n) => _n(n, 'food', 'foods');
-  @override
-  String get wholeMeal => 'Whole meal';
   @override
   String get howMuch => 'How much you had';
   @override
