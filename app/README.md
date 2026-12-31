@@ -19,7 +19,7 @@ La app tiene un menú con tres módulos: **Nutrición** y **Fuerza** (funcionale
 | Catálogo público de alimentos (con fibra y equivalencias en gramos) e importación de una semilla de 76 alimentos | Alimentos |
 | Código de barras por alimento: escanearlo con la cámara o escribirlo, y autocompletar con Open Food Facts | Alimentos → Nuevo |
 | Escanear un producto ya guardado para sumarlo al registro (solo ajustas la porción) | Registrar |
-| Meta corporal (perder, mantener o ganar), registro de peso y gráfica con tendencia y fecha estimada | Progreso |
+| Meta corporal (perder, mantener o ganar), registro de peso y gráfica con tendencia y fecha estimada | Progreso → Cuerpo |
 
 ### Cómo se interpreta una lista (prototipo P1: reglas + Fuse.js, sin IA)
 

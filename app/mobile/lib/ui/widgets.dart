@@ -875,9 +875,9 @@ Future<T?> showSheet<T>(BuildContext context, {required String title, required W
 }
 
 /// Rueda de iOS en una hoja inferior, con "Listo". Devuelve null si se cierra sin elegir.
-Future<DateTime?> _wheelSheet(BuildContext context, {required String title, required Widget Function(ValueChanged<DateTime>) picker, required DateTime initial}) {
+Future<T?> _wheelSheet<T>(BuildContext context, {required String title, required Widget Function(ValueChanged<T>) picker, required T initial}) {
   var value = initial;
-  return showModalBottomSheet<DateTime>(
+  return showModalBottomSheet<T>(
     context: context,
     useRootNavigator: true,
     builder: (sheet) {
@@ -896,7 +896,7 @@ Future<DateTime?> _wheelSheet(BuildContext context, {required String title, requ
             child: CupertinoTheme(
               data: CupertinoThemeData(
                 brightness: Theme.of(sheet).brightness,
-                textTheme: CupertinoTextThemeData(dateTimePickerTextStyle: TextStyle(fontSize: 21, color: c.fgStrong)),
+                textTheme: CupertinoTextThemeData(dateTimePickerTextStyle: TextStyle(fontSize: 21, color: c.fgStrong), pickerTextStyle: TextStyle(fontSize: 21, color: c.fgStrong)),
               ),
               child: picker((v) => value = v),
             ),
@@ -942,6 +942,18 @@ Future<int?> pickTime(BuildContext context, {required int minutes, String? title
     ),
   );
   return picked == null ? null : picked.hour * 60 + picked.minute;
+}
+
+/// Elegir cuánto duró algo (minutos) con la rueda de iOS.
+Future<int?> pickDuration(BuildContext context, {required int minutes, String? title}) async {
+  final initial = Duration(minutes: minutes < 5 ? 5 : minutes ~/ 5 * 5);
+  final picked = await _wheelSheet<Duration>(
+    context,
+    title: title ?? l10n.common.duration,
+    initial: initial,
+    picker: (onChanged) => CupertinoTimerPicker(mode: CupertinoTimerPickerMode.hm, minuteInterval: 5, initialTimerDuration: initial, onTimerDurationChanged: onChanged),
+  );
+  return picked == null || picked.inMinutes == 0 ? null : picked.inMinutes;
 }
 
 /// Barra flotante translúcida (material de iOS): desenfoca lo que pasa por debajo.

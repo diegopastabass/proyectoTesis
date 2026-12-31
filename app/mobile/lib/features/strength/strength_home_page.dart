@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/plan_providers.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
@@ -10,6 +11,7 @@ import '../../core/strength/programs.dart';
 import '../../core/strength/stats.dart';
 import '../../core/suggestions/alerts.dart';
 import '../../data/ai/ai_service.dart';
+import '../../core/suggestions/week_plan.dart';
 import '../../core/suggestions/weekly_plan.dart';
 import '../../l10n/l10n.dart';
 import '../load/load_pages.dart';
@@ -137,6 +139,7 @@ class StrengthHomePage extends ConsumerWidget {
     final program = programById(plan?.programId);
     final remindersOn = ref.watch(reminderSettingsProvider).training;
     final weekly = ref.watch(weeklyPlanProvider).value;
+    final week = ref.watch(planWeekProvider(ref.watch(thisMondayProvider)));
 
     return AsyncView(data, builder: (s) {
       final today = todayKey();
@@ -164,7 +167,7 @@ class StrengthHomePage extends ConsumerWidget {
                     final done = trainedDays.contains(date);
                     final isToday = date == today;
                     final future = date.compareTo(today) > 0;
-                    final planned = (plan?.weekdays.contains(i + 1) ?? false) || (weekly?.trainingWeekdays.contains(i + 1) ?? false);
+                    final planned = week == null ? (plan?.weekdays.contains(i + 1) ?? false) : week.sessions.any((s) => !s.skipped && s.weekday == i + 1);
                     return Column(children: [
                       Text(l10n.format.weekdayInitials[i], style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: isToday ? c.primary : c.faint)),
                       const SizedBox(height: 4),
@@ -305,7 +308,7 @@ class StrengthHomePage extends ConsumerWidget {
   }
 }
 
-/// Lo que el plan semanal sugiere para hoy (y, si hoy es descanso, lo próximo).
+/// Lo que la semana pide para hoy (y, si hoy no queda nada, lo próximo).
 class _TodayInPlan extends ConsumerWidget {
   const _TodayInPlan(this.plan);
 
@@ -314,26 +317,22 @@ class _TodayInPlan extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final today = DateTime.now().weekday;
-    var day = today;
-    var sessions = plan.on(day);
-    for (var k = 1; sessions.isEmpty && k < 7; k++) {
-      day = (today - 1 + k) % 7 + 1;
-      sessions = plan.on(day);
-    }
-    final label = day == today ? l10n.strength.todayInPlan : l10n.strength.restTodayThen(l10n.format.weekdays[day - 1]);
+    final today = fromDateKey(ref.watch(todayProvider)).weekday;
+    final upcoming = inOrderFrom(ref.watch(upcomingPlanProvider)?.sessions ?? plan.sessions, today);
+    final day = upcoming.firstOrNull?.weekday ?? today;
+    final names = ref.watch(upcomingNamesProvider);
     return AppCard(
       padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
-      onTap: () => context.push('/bienvenida/plan'),
+      onTap: () => context.push('/semana'),
       child: Row(children: [
         const GradientIcon(Icons.insights, size: 36),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: TextStyle(fontSize: 11, color: c.muted)),
-            for (final s in sessions)
+            Text(day == today ? l10n.strength.todayInPlan : l10n.strength.restTodayThen(l10n.format.weekdays[day - 1]), style: TextStyle(fontSize: 12, color: c.muted)),
+            for (final s in upcoming.where((s) => s.weekday == day))
               ShortText(
-                l10n.strength.planSessionLine(s.title, s.minutes, isStrength: s.kind == SessionKind.strength),
+                l10n.strength.planSessionLine(names[s.id] ?? s.title, s.minutes, isStrength: s.kind == SessionKind.strength),
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong),
               ),
           ]),
@@ -344,7 +343,7 @@ class _TodayInPlan extends ConsumerWidget {
           onSelected: (v) async {
             switch (v) {
               case 'see':
-                context.push('/bienvenida/plan');
+                context.push('/semana');
               case 'hide':
                 ref.read(localFlagProvider(UiFlag.weeklyPlanCardHidden).notifier).set(true);
                 showToast(context, l10n.strength.planHidden, icon: Icons.visibility_off_outlined);
@@ -353,7 +352,7 @@ class _TodayInPlan extends ConsumerWidget {
             }
           },
           itemBuilder: (_) => [
-            PopupMenuItem(value: 'see', child: Text(l10n.strength.seePlan)),
+            PopupMenuItem(value: 'see', child: Text(l10n.adapt.week)),
             PopupMenuItem(value: 'hide', child: Text(l10n.strength.hideFromHere)),
             PopupMenuItem(value: 'decline', child: Text(l10n.strength.leaveSuggestedPlan)),
           ],

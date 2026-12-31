@@ -1,5 +1,6 @@
 import 'package:asistente_deportivo/core/activity/models.dart';
 import 'package:asistente_deportivo/core/common/date.dart';
+import 'package:asistente_deportivo/core/suggestions/readiness.dart' show SleepSpan;
 import 'package:asistente_deportivo/features/activity/steps_card.dart';
 import 'package:asistente_deportivo/platform/capability.dart';
 import 'package:asistente_deportivo/platform/health/health_service.dart';
@@ -40,6 +41,9 @@ class _FakeHealth implements HealthService {
 
   @override
   Future<List<ActivitySession>> sessions({required DateTime from, required DateTime to}) async => const [];
+
+  @override
+  Future<List<SleepSpan>> sleep({required DateTime from, required DateTime to}) async => const [];
 }
 
 void main() {

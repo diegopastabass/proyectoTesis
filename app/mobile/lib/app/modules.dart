@@ -61,7 +61,8 @@ final modules = <AppModule>[
     Section('/cardio/equipo', (t) => t.route.gearShort),
   ]),
   AppModule(id: ModuleId.progreso, text: (t) => t.nav.progress, icon: Icons.show_chart, path: '/progreso', sections: [
-    Section('/progreso', (t) => t.nav.body, exact: true),
+    Section('/progreso', (t) => t.progress.summary, exact: true),
+    Section('/progreso/cuerpo', (t) => t.nav.body),
     Section('/progreso/musculos', (t) => t.nav.muscles),
     Section('/progreso/logros', (t) => t.nav.awards),
     Section('/progreso/fuerza', (t) => t.nav.strength),

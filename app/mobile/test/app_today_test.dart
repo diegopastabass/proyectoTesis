@@ -162,14 +162,15 @@ void main() {
       await press(tester, find.descendant(of: find.byKey(const ValueKey(TodayCard.streak)), matching: find.byType(Switch)));
       expect(container.read(todayLayoutProvider).visible, isNot(contains(TodayCard.streak)));
       container.read(todayLayoutProvider.notifier).move(0, 1);
-      expect(container.read(todayLayoutProvider).order.take(2), [TodayCard.training, TodayCard.food]);
+      expect(container.read(todayLayoutProvider).order.take(3), [TodayCard.readiness, TodayCard.food, TodayCard.training]);
       container.invalidate(todayLayoutProvider);
-      expect(container.read(todayLayoutProvider).order.first, TodayCard.training, reason: 'se guarda en el teléfono');
+      expect(container.read(todayLayoutProvider).order.first, TodayCard.readiness, reason: 'se guarda en el teléfono');
       expect(container.read(todayLayoutProvider).visible, isNot(contains(TodayCard.streak)));
     });
 
     testWidgets('el ritmo se oculta desde el diario y se recupera en Ajustes', (tester) async {
-      final container = await bootApp(tester);
+      final now = DateTime.now();
+      final container = await bootApp(tester, overrides: [clockProvider.overrideWithValue(() => DateTime(now.year, now.month, now.day, 13))]);
       await go(tester, container, '/diario');
       expect(find.textContaining('A esta hora se suele llevar'), findsOneWidget);
       await press(tester, find.byTooltip('Opciones del ritmo'));

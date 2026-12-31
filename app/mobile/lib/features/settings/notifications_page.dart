@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
@@ -27,6 +28,8 @@ class NotificationsPage extends ConsumerWidget {
     final plan = ref.watch(trainingPlanProvider).value ?? const TrainingPlan();
     final nextRoutine = ref.watch(nextRoutineProvider);
     final upcoming = ref.watch(reminderPlanProvider) ?? const [];
+    // Con un plan semanal, los días los pone el plan.
+    final week = ref.watch(weeklyPlanProvider).value;
     final ctrl = ref.read(reminderSettingsProvider.notifier);
 
     Future<void> update(ReminderSettings next, {bool enabling = false}) async {
@@ -66,12 +69,39 @@ class NotificationsPage extends ConsumerWidget {
         CardList(children: [
           _SwitchRow(
             icon: Icons.fitness_center,
-            title: l10n.notices.trainToday,
-            subtitle: nextRoutine != null ? l10n.settings.trainingProgramHint : l10n.settings.trainingDaysHint,
+            title: l10n.nav.strength,
+            subtitle: week != null ? l10n.settings.planDaysHint : (nextRoutine != null ? l10n.settings.trainingProgramHint : l10n.settings.trainingDaysHint),
             value: settings.training,
-            onChanged: (on) => update(settings.copyWith(training: on), enabling: on),
+            // Parte a la hora en que suele entrenar, mientras no haya elegido otra.
+            onChanged: (on) => update(
+                settings.copyWith(training: on, trainingAt: on && settings.trainingAt == ReminderSettings.defaultTrainingAt ? ref.read(usualNoticesProvider).strength : null),
+                enabling: on),
             trailing: timeButton(settings.trainingAt, (m) => update(settings.copyWith(trainingAt: m)), enabled: settings.training),
           ),
+          _SwitchRow(
+            icon: Icons.directions_run,
+            title: l10n.nav.cardio,
+            subtitle: week != null ? l10n.settings.planDaysHint : l10n.settings.cardioDaysHint,
+            value: settings.cardio,
+            onChanged: (on) => update(
+                settings.copyWith(cardio: on, cardioAt: on && settings.cardioAt == ReminderSettings.defaultCardioAt ? ref.read(usualNoticesProvider).cardio : null),
+                enabling: on),
+            trailing: timeButton(settings.cardioAt, (m) => update(settings.copyWith(cardioAt: m)), enabled: settings.cardio),
+          ),
+          if (week != null)
+            ListTile(
+              onTap: () => context.push('/semana'),
+              title: Text(l10n.settings.daysFromWeek, style: TextStyle(fontSize: 13.5, height: 1.35, color: c.fg)),
+              trailing: Icon(Icons.chevron_right, color: c.faint),
+            )
+          else ...[
+            _DayPicker(
+              title: plan.hasProgram ? l10n.settings.programDays : l10n.settings.strengthDays,
+              days: plan.weekdays,
+              onChanged: (days) => runGuarded(context, () => ref.read(nutritionActionsProvider).saveTrainingPlan(plan.copyWith(weekdays: days))),
+            ),
+            if (settings.cardio) _DayPicker(title: l10n.settings.cardioDays, days: settings.cardioDays, onChanged: (days) => update(settings.copyWith(cardioDays: days))),
+          ],
           _SwitchRow(
             icon: Icons.speed,
             title: l10n.settings.fatigueAlerts,
@@ -80,45 +110,57 @@ class NotificationsPage extends ConsumerWidget {
             onChanged: (on) => update(settings.copyWith(fatigue: on), enabling: on),
             trailing: const SizedBox.shrink(),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(plan.hasProgram ? l10n.settings.programDays : l10n.settings.trainingDays, style: TextStyle(fontSize: 12, color: c.muted)),
-              const SizedBox(height: 8),
-              Row(children: [
-                for (var d = 1; d <= 7; d++)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: _DayToggle(
-                        label: l10n.format.weekdayInitials[d - 1],
-                        name: l10n.format.weekdays[d - 1],
-                        selected: plan.weekdays.contains(d),
-                        onTap: () {
-                          final days = {...plan.weekdays};
-                          if (!days.remove(d)) days.add(d);
-                          runGuarded(context, () => ref.read(nutritionActionsProvider).saveTrainingPlan(plan.copyWith(weekdays: days)));
-                        },
-                      ),
-                    ),
-                  ),
-              ]),
-            ]),
-          ),
         ]),
-        if (ref.watch(streakVisibleProvider)) ...[
-        SectionTitle(l10n.settings.streak),
+        SectionTitle(l10n.settings.waterAndWeight),
         CardList(children: [
           _SwitchRow(
-            icon: Icons.local_fire_department_outlined,
-            title: l10n.settings.streakAtRisk,
-            subtitle: l10n.settings.streakAtRiskHint,
-            value: settings.streak,
-            onChanged: (on) => update(settings.copyWith(streak: on), enabling: on),
-            trailing: timeButton(settings.streakAt, (m) => update(settings.copyWith(streakAt: m)), enabled: settings.streak),
+            icon: Icons.water_drop_outlined,
+            title: l10n.settings.water,
+            subtitle: l10n.settings.waterHint,
+            value: settings.water,
+            onChanged: (on) => update(settings.copyWith(water: on), enabling: on),
+            trailing: PopupMenuButton<int>(
+              enabled: settings.water,
+              tooltip: l10n.settings.howOften,
+              initialValue: settings.waterEvery,
+              onSelected: (h) => update(settings.copyWith(waterEvery: h)),
+              itemBuilder: (_) => [for (final h in waterIntervals) PopupMenuItem(value: h, child: Text(l10n.settings.everyHours(h)))],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                child: Text(l10n.settings.everyHours(settings.waterEvery), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: settings.water ? c.primary : c.fg.withValues(alpha: 0.38))),
+              ),
+            ),
+          ),
+          _SwitchRow(
+            icon: Icons.monitor_weight_outlined,
+            title: l10n.settings.weighIn,
+            subtitle: l10n.settings.weighInHint,
+            value: settings.weigh,
+            onChanged: (on) => update(settings.copyWith(weigh: on), enabling: on),
+            trailing: timeButton(settings.weighAt, (m) => update(settings.copyWith(weighAt: m)), enabled: settings.weigh),
+          ),
+          if (settings.weigh) _DayPicker(title: l10n.settings.weighDays, days: settings.weighDays, onChanged: (days) => update(settings.copyWith(weighDays: days))),
+        ]),
+        SectionTitle(l10n.settings.progress),
+        CardList(children: [
+          if (ref.watch(streakVisibleProvider))
+            _SwitchRow(
+              icon: Icons.local_fire_department_outlined,
+              title: l10n.settings.streakAtRisk,
+              subtitle: l10n.settings.streakAtRiskHint,
+              value: settings.streak,
+              onChanged: (on) => update(settings.copyWith(streak: on), enabling: on),
+              trailing: timeButton(settings.streakAt, (m) => update(settings.copyWith(streakAt: m)), enabled: settings.streak),
+            ),
+          _SwitchRow(
+            icon: Icons.auto_awesome,
+            title: l10n.settings.recapReady,
+            subtitle: l10n.settings.recapReadyHint(formatClock(recapAt)),
+            value: settings.recap,
+            onChanged: (on) => update(settings.copyWith(recap: on), enabling: on),
+            trailing: const SizedBox.shrink(),
           ),
         ]),
-        ],
         if (upcoming.isNotEmpty) ...[
           SectionTitle(l10n.settings.nextReminders),
           CardList(children: [
@@ -128,8 +170,12 @@ class NotificationsPage extends ConsumerWidget {
                 leading: Icon(switch (r.kind) {
                   ReminderKind.meal => Icons.restaurant,
                   ReminderKind.training => Icons.fitness_center,
+                  ReminderKind.cardio => Icons.directions_run,
+                  ReminderKind.water => Icons.water_drop_outlined,
+                  ReminderKind.weigh => Icons.monitor_weight_outlined,
                   ReminderKind.streak => Icons.local_fire_department_outlined,
                   ReminderKind.fatigue => Icons.speed,
+                  ReminderKind.recap => Icons.auto_awesome,
                 }, size: 20, color: c.muted),
                 title: Text(r.title, style: TextStyle(fontSize: 13, color: c.fgStrong)),
                 subtitle: Text(
@@ -220,6 +266,38 @@ class _SwitchRow extends StatelessWidget {
   }
 }
 
+/// Los siete días de la semana, para elegir algunos.
+class _DayPicker extends StatelessWidget {
+  const _DayPicker({required this.title, required this.days, required this.onChanged});
+
+  final String title;
+  final Set<int> days;
+  final ValueChanged<Set<int>> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: TextStyle(fontSize: 12.5, color: c.muted)),
+        const SizedBox(height: 6),
+        Row(children: [
+          for (var d = 1; d <= 7; d++)
+            Expanded(
+              child: _DayToggle(
+                label: l10n.format.weekdayInitials[d - 1],
+                name: '$title: ${l10n.format.weekdays[d - 1]}',
+                selected: days.contains(d),
+                onTap: () => onChanged(days.contains(d) ? days.difference({d}) : {...days, d}),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+}
+
 class _DayToggle extends StatelessWidget {
   const _DayToggle({required this.label, required this.name, required this.selected, required this.onTap});
 
@@ -234,13 +312,15 @@ class _DayToggle extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: l10n.settings.trainOn(name),
+      label: name,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
+        // El dibujo mide 36 y la zona que se toca, 44.
         child: Container(
           height: 36,
+          margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             gradient: selected ? c.gradient : null,

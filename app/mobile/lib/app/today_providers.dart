@@ -21,6 +21,7 @@ import '../core/suggestions/today.dart';
 import 'awards_providers.dart';
 import 'cardio_providers.dart';
 import 'language.dart';
+import 'plan_providers.dart';
 import 'providers.dart';
 
 // ---------------------------------------------------------------------------
@@ -94,7 +95,7 @@ final dayPaceProvider = Provider.autoDispose.family<DayPace?, String>((ref, date
   if (entries == null || goals == null) return null;
   // La hora cuenta: se recalcula al volver a la app (ver `reminderClockProvider`).
   ref.watch(reminderClockProvider);
-  final now = DateTime.now();
+  final now = ref.watch(clockProvider)();
   return dayPace(
     totals: sumMacros(entries.map((e) => e.macros)),
     goals: goals,
@@ -138,17 +139,22 @@ final todaySuggestionsProvider = Provider<AsyncValue<List<TodaySuggestion>>>((re
   final cardio = ref.watch(cardioActivitiesProvider);
   final training = ref.watch(trainingPlanProvider);
   final weekly = ref.watch(weeklyPlanProvider);
+  final tuning = ref.watch(tuningProvider);
   final athlete = ref.watch(athleteProfileProvider);
   final alerts = ref.watch(fatigueAlertsProvider);
   return combineAsync(
     [routines, workouts, cardio, training, weekly, athlete, alerts],
     () => todaySuggestions(TodayContext(
-      now: DateTime.now(),
+      now: ref.watch(clockProvider)(),
       routines: routines.requireValue,
       workouts: workouts.requireValue,
       cardio: cardio.requireValue,
       training: training.value ?? const TrainingPlan(),
-      weekly: weekly.value,
+      weekly: ref.watch(upcomingPlanProvider),
+      sessionRoutine: ref.watch(upcomingRoutinesProvider),
+      choice: ref.watch(todayCheckinProvider).choice,
+      volume: tuning.volume,
+      deload: tuning.deload,
       alerts: alerts.requireValue,
       answered: athlete.value != null,
       recovery: ref.watch(recoveryProvider),
@@ -172,6 +178,7 @@ final bodyFigureProvider = Provider<BodyFigure>((ref) => (ref.watch(bodyProfileP
 
 enum TodayCard {
   food,
+  readiness,
   training,
   muscles,
   steps,

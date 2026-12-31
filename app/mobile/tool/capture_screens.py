@@ -80,7 +80,7 @@ SHOTS = [
     ("cu18_descanso", "/metas?dia=descanso", {}),
     ("cu19_calendario", "/progreso/calendario", {"go": True}),
     ("cu19_carga", "/progreso/carga", {"go": True, "scroll": 330}),
-    ("cu19_progreso", "/progreso", {"go": True}),
+    ("cu19_progreso", "/progreso/cuerpo", {"go": True}),
     ("cu20_sesion", "/fuerza/historial/demo-w2?nota=Me%20molest%C3%B3%20un%20poco%20el%20hombro%20en%20la%20%C3%BAltima%20serie.", {"scroll": 300}),
     ("cu20_comida", "/diario/comida/almuerzo?ejemplo=1", {}),
     ("cu21_ajustes", "/ajustes", {}),

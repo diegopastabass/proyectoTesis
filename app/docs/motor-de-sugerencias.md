@@ -13,8 +13,8 @@ La regla para decidir: si la función necesita **una clave secreta, validar un p
 | ~~CU-26 Términos y aviso legal~~ | Hecho el 30-12-2026: `users/{uid}.consent` y redirección hasta aceptar ([hoy-navegacion-e-idiomas.md](hoy-navegacion-e-idiomas.md) §3) | RNF-17. La versión vigente es una constante de la app |
 | ~~CU-12 Cuestionario y plan semanal~~ | Hecho: fase 1 del motor (§3) | — |
 | ~~CU-05 Fatiga y alertas~~ | Hecho: fase 2 del motor (§4), con notificaciones locales | En el MVP el aviso pasa a FCM desde el servidor; la regla es la misma |
-| CU-18 Metas del día según el entrenamiento | Metas dinámicas (§2.5) | `core/body/energy.dart` ya estima el gasto (Mifflin-St Jeor) |
-| CU-19 Progreso en un solo lugar | Línea de tiempo diaria/mensual con los tres módulos | `activityProvider` ya junta los días |
+| ~~CU-18 Metas del día según el entrenamiento~~ | Hecho el 31-12-2026 ([plan-preparacion-y-progreso.md](plan-preparacion-y-progreso.md) §4) | — |
+| ~~CU-19 Progreso en un solo lugar~~ | Hecho el 31-12-2026 ([plan-preparacion-y-progreso.md](plan-preparacion-y-progreso.md) §5) | — |
 | CU-20 Cómo me sentí | Campo `feeling` en la sesión de fuerza, la ruta y la entrada del diario | Hoy vive en `SimState` |
 | CU-17 Cardio sin GPS | Guardar una `CardioActivity` sin ruta (disciplina, duración, distancia opcional, RPE) | Entra a la carga como cualquier ruta |
 | CU-03 Sesiones del reloj | Leer entrenamientos de HealthKit (`health`: tipo, duración, distancia, energía, pulso medio) | Corre en el teléfono; la tesis también lo hace en el teléfono. Con pulso, el RPE se estima por zonas |
@@ -126,6 +126,8 @@ Qué hace falta en los datos: la **hora** de las comidas (hoy solo hay fecha y m
 
 ### 2.5 Metas del día y horario de comidas (R05, RNF-06)
 
+> Hecho el 31-12-2026. La versión final está en [plan-preparacion-y-progreso.md](plan-preparacion-y-progreso.md) §4: la meta elegida es el promedio de la semana y solo cambia el reparto de los carbohidratos. Lo que sigue es el plan original.
+
 - **Calorías:** gasto en reposo (Mifflin-St Jeor, `mifflin1990new`) × factor de actividad sin entrenamiento + energía de las sesiones del día (MET × peso × horas, como ya hace cardio) en vez de un factor fijo semanal.
 - **Proteína:** 1,6–2,2 g/kg (ya se usa en `energy.dart`, con la recomendación de la ISSN).
 - **Carbohidratos según la carga del día:** rangos por g/kg crecientes con la duración e intensidad del cardio (día de descanso o solo fuerza, cardio moderado de ~1 h, sesiones largas). Los valores exactos deben salir de una posición de consenso de nutrición deportiva (ACSM/ISSN) que **todavía no está en la bibliografía de la tesis**: agregarla antes de usar los números.
@@ -133,6 +135,8 @@ Qué hace falta en los datos: la **hora** de las comidas (hoy solo hay fecha y m
 - **Horario:** carbohidratos 2–3 h antes del cardio y proteína dentro de las 2 h después de la fuerza (cap. 5). Se muestra como sugerencia, nunca como prescripción (DFL 725, Ley 20.584).
 
 ### 2.6 Ajuste semanal (RNF-14)
+
+> Hecho el 31-12-2026. Las reglas finales están en [plan-preparacion-y-progreso.md](plan-preparacion-y-progreso.md) §2. Lo que sigue es el plan original.
 
 Cada lunes (o al abrir la app la primera vez en la semana) se revisa la semana anterior:
 
@@ -149,8 +153,8 @@ La sugerencia nunca cambia el plan sola: el usuario la acepta o la ignora, y el 
 
 1. ~~**Perfil y plan:** cuestionario real (reemplaza la pantalla de diseño), clasificación y plan semanal con fuerza y cardio. Hace real CU-12.~~ Hecho (§3).
 2. ~~**Alertas:** reglas de §2.4, la hora de las comidas y las notificaciones locales. Hace real CU-05.~~ Hecho (§4); la hora de las comidas pasa a la fase 3, que es donde la usan las reglas de horario.
-3. **Metas dinámicas:** §2.5 en la pantalla de metas del día. Hace real CU-18.
-4. **Ajuste semanal:** §2.6 con el historial de cambios.
+3. ~~**Metas dinámicas:** §2.5 en la pantalla de metas del día. Hace real CU-18.~~ Hecho.
+4. ~~**Ajuste semanal:** §2.6 con el historial de cambios.~~ Hecho.
 5. **Recetas ajustadas:** escalar recetas propias a lo que falta del día (CU-08).
 
 Cada fase termina con pruebas de valor conocido en `test/core/`, que sirven además como evidencia para el objetivo 5 de la tesis (cálculo de la carga, alerta con datos de los tres módulos, metas según el entrenamiento).
@@ -263,8 +267,8 @@ Ordenadas por valor para el usuario y para la tesis (lo hecho está en §3 a §5
 
 | # | Qué | Caso de uso | Por qué ahora |
 |---|---|---|---|
-| 1 | **Metas del día según el entrenamiento** y horario de comidas (fase 3) | CU-18, R05 | Es la pantalla de diseño que más se nota; ya existen el gasto (Mifflin), la carga del día y el plan. Falta la hora de las comidas y una fuente para los g/kg de carbohidratos |
-| 2 | **Ajuste semanal del plan** (fase 4) | RNF-14 | Cierra el ciclo del motor: adherencia, RPE medio y razón → sugerir subir, mantener o bajar, con historial de cambios |
+| 1 | ~~Metas del día según el entrenamiento y horario de comidas (fase 3)~~ | CU-18, R05 | Hecho el 31-12-2026 |
+| 2 | ~~Ajuste semanal del plan (fase 4)~~ | RNF-14 | Hecho el 31-12-2026 |
 | 3 | **Entrenamientos del Apple Watch** desde Apple Salud | CU-03 | Ya está el permiso de Salud; suma cardio con pulso medio y mejora la confianza del RPE |
 | 4 | **Cardio sin GPS** (disciplina, minutos, RPE) | CU-17 | Pocas horas: entra directo a la carga |
 | 5 | **"Cómo me sentí"** en sesiones y comidas | CU-20, R07 | Texto libre que también puede usar el asistente al explicar la semana |

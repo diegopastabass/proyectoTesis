@@ -153,3 +153,29 @@ class GeoBounds {
   final double north;
   final double east;
 }
+
+/// Metros que se ocultan al inicio y al final de una ruta que se comparte: suelen ser la casa.
+const hiddenEndMeters = 200.0;
+
+/// La ruta sin sus primeros y últimos `meters` metros. Vacía si es tan corta que no queda nada.
+List<List<LatLng>> trimEnds(List<List<LatLng>> segments, [double meters = hiddenEndMeters]) {
+  List<List<LatLng>> cutStart(List<List<LatLng>> segs) {
+    var left = meters;
+    for (final (i, seg) in segs.indexed) {
+      for (var j = 1; j < seg.length; j++) {
+        final step = haversine(seg[j - 1].lat, seg[j - 1].lng, seg[j].lat, seg[j].lng);
+        if (step >= left && step > 0) {
+          // El corte cae entre dos puntos.
+          final f = left / step;
+          final at = LatLng(seg[j - 1].lat + (seg[j].lat - seg[j - 1].lat) * f, seg[j - 1].lng + (seg[j].lng - seg[j - 1].lng) * f);
+          return [[at, ...seg.skip(j)], ...segs.skip(i + 1)];
+        }
+        left -= step;
+      }
+    }
+    return const [];
+  }
+
+  List<List<LatLng>> reversed(List<List<LatLng>> segs) => [for (final s in segs.reversed) s.reversed.toList()];
+  return reversed(cutStart(reversed(cutStart(segments))));
+}

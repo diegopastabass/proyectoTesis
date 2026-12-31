@@ -104,14 +104,15 @@ String? mentionedDay(String text, String today) {
 String setLabel(AiSet s, WeightUnit unit) =>
     s.weight != null && s.weight! > 0 ? '${plainNumber(s.weight!)} ${unit.symbol} × ${plainNumber(s.reps)}' : l10n.ai.reps(plainNumber(s.reps));
 
+/// Duración aproximada para la carga: unos 2,5 minutos por serie con su descanso.
+int estimatedMinutes(List<ImportedExercise> items) => (items.fold<int>(0, (n, i) => n + i.source.sets.length) * 2.5).round().clamp(10, 150);
+
 /// Sesión en curso con todo lo contado ya marcado como hecho: el usuario la revisa
 /// en la pantalla de siempre y la guarda con "Terminar" (y su esfuerzo).
-/// `endedAt`: hora en que terminó, si no fue recién (ms).
-ActiveWorkout workoutFromImport(List<ImportedExercise> items, {required int now, int? endedAt, String? name}) {
-  final sets = items.fold<int>(0, (n, i) => n + i.source.sets.length);
+/// `endedAt`: hora en que terminó, si no fue recién (ms). `minutes`: cuánto duró, si se sabe.
+ActiveWorkout workoutFromImport(List<ImportedExercise> items, {required int now, int? endedAt, int? minutes, String? name}) {
   final end = math.min(now, endedAt ?? now);
-  // Duración aproximada para la carga: unos 2,5 minutos por serie con su descanso.
-  final startedAt = end - (sets * 150000).clamp(10 * 60000, 150 * 60000);
+  final startedAt = end - (minutes ?? estimatedMinutes(items)) * 60000;
   return ActiveWorkout(
     name: name ?? l10n.strength.describedSession,
     startedAt: startedAt,

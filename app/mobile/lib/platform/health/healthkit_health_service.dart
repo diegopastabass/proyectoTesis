@@ -2,6 +2,7 @@ import 'package:health/health.dart';
 
 import '../../core/activity/models.dart';
 import '../../core/common/date.dart';
+import '../../core/suggestions/readiness.dart' show SleepSpan;
 import '../../l10n/l10n.dart';
 import '../capability.dart';
 import 'health_service.dart';
@@ -23,12 +24,22 @@ class HealthKitHealthService implements HealthService {
   bool _configured = false;
 
   static const _types = {
-    HealthMetric.steps: HealthDataType.STEPS,
-    HealthMetric.heartRate: HealthDataType.HEART_RATE,
-    HealthMetric.activeEnergy: HealthDataType.ACTIVE_ENERGY_BURNED,
-    HealthMetric.workouts: HealthDataType.WORKOUT,
-    HealthMetric.bodyMass: HealthDataType.WEIGHT,
+    HealthMetric.steps: [HealthDataType.STEPS],
+    HealthMetric.heartRate: [HealthDataType.HEART_RATE],
+    HealthMetric.activeEnergy: [HealthDataType.ACTIVE_ENERGY_BURNED],
+    HealthMetric.workouts: [HealthDataType.WORKOUT],
+    HealthMetric.bodyMass: [HealthDataType.WEIGHT],
+    HealthMetric.sleep: _sleepTypes,
   };
+
+  /// El reloj separa las fases; sin él solo queda el tiempo en la cama.
+  static const _sleepTypes = [
+    HealthDataType.SLEEP_ASLEEP,
+    HealthDataType.SLEEP_LIGHT,
+    HealthDataType.SLEEP_DEEP,
+    HealthDataType.SLEEP_REM,
+    HealthDataType.SLEEP_IN_BED,
+  ];
 
   Future<void> _ensureConfigured() async {
     if (_configured) return;
@@ -45,10 +56,11 @@ class HealthKitHealthService implements HealthService {
   @override
   Future<CapabilityStatus> requestAccess(Set<HealthMetric> metrics) async {
     await _ensureConfigured();
-    final types = [for (final m in metrics) _types[m]!];
+    final types = [for (final m in metrics) ..._types[m]!];
     final shown = await _health.requestAuthorization(types, permissions: [for (final _ in types) HealthDataAccess.READ]);
     if (!shown) return CapabilityStatus.denied;
-    await markRequested();
+    // Quien solo comparte su sueño no ha conectado los pasos.
+    if (metrics.contains(HealthMetric.steps)) await markRequested();
     return CapabilityStatus.granted;
   }
 
@@ -93,6 +105,13 @@ class HealthKitHealthService implements HealthService {
         if (p.value case NumericHealthValue(:final numericValue))
           HeartRateSample(at: p.dateFrom, bpm: numericValue.toDouble(), source: DataSource.appleHealth),
     ];
+  }
+
+  @override
+  Future<List<SleepSpan>> sleep({required DateTime from, required DateTime to}) async {
+    await _ensureConfigured();
+    final points = await _health.getHealthDataFromTypes(types: _sleepTypes, startTime: from, endTime: to);
+    return [for (final p in points) SleepSpan(start: p.dateFrom, end: p.dateTo, inBed: p.type == HealthDataType.SLEEP_IN_BED)];
   }
 
   /// Pendiente: convertir los entrenamientos (WorkoutHealthValue) cuando exista el módulo de cardio.

@@ -1,9 +1,10 @@
 import '../../core/activity/models.dart';
+import '../../core/suggestions/readiness.dart' show SleepSpan;
 import '../../l10n/l10n.dart';
 import '../capability.dart';
 
 /// Tipos de dato de salud que la app podría leer.
-enum HealthMetric { steps, heartRate, activeEnergy, workouts, bodyMass }
+enum HealthMetric { steps, heartRate, activeEnergy, workouts, bodyMass, sleep }
 
 /// Acceso a la base de salud del sistema (Apple Salud en iOS, Health Connect en Android).
 ///
@@ -33,6 +34,9 @@ abstract interface class HealthService {
 
   /// Entrenamientos registrados por el reloj u otras apps.
   Future<List<ActivitySession>> sessions({required DateTime from, required DateTime to});
+
+  /// Tramos de sueño, o de tiempo en la cama si no hay reloj.
+  Future<List<SleepSpan>> sleep({required DateTime from, required DateTime to});
 }
 
 /// Implementación por defecto mientras no se integre HealthKit (ver docs/arquitectura).
@@ -61,4 +65,7 @@ class UnavailableHealthService implements HealthService {
 
   @override
   Future<List<ActivitySession>> sessions({required DateTime from, required DateTime to}) async => const [];
+
+  @override
+  Future<List<SleepSpan>> sleep({required DateTime from, required DateTime to}) async => const [];
 }

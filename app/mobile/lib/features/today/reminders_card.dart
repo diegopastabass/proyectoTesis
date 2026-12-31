@@ -36,9 +36,11 @@ Future<void> turnOnSuggestedReminders(BuildContext context, WidgetRef ref) async
   final plan = ref.read(trainingPlanProvider).value ?? const TrainingPlan();
   final settings = ref.read(reminderSettingsProvider.notifier);
   final actions = ref.read(nutritionActionsProvider);
+  final usual = ref.read(usualNoticesProvider);
+  final hasWeek = ref.read(weeklyPlanProvider).value != null;
   await ensureNotificationPermission(context, ref);
-  settings.set(ReminderSettings.suggested);
-  if (plan.weekdays.isEmpty) await actions.saveTrainingPlan(plan.copyWith(weekdays: reminderDays(plan)));
+  settings.set(ReminderSettings.suggested.copyWith(trainingAt: usual.strength, cardioAt: usual.cardio));
+  if (plan.weekdays.isEmpty && !hasWeek) await actions.saveTrainingPlan(plan.copyWith(weekdays: reminderDays(plan)));
 }
 
 /// Tarjeta que propone activar los recordatorios. Se responde una sola vez.
@@ -49,7 +51,8 @@ class RemindersCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final t = l10n.welcome;
-    final days = reminderDays(ref.watch(trainingPlanProvider).value ?? const TrainingPlan()).toList()..sort();
+    final week = ref.watch(weeklyPlanProvider).value;
+    final days = (week == null ? reminderDays(ref.watch(trainingPlanProvider).value ?? const TrainingPlan()) : {for (final s in week.sessions) s.weekday}).toList()..sort();
     void answered() => ref.read(localFlagProvider(UiFlag.remindersOffered).notifier).set(true);
     return AppCard(
       borderColor: c.primary.withValues(alpha: 0.5),

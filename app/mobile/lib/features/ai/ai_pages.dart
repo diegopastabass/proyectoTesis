@@ -20,6 +20,7 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/ai/ai_models.dart';
 import '../../core/ai/estimate.dart';
+import '../../core/ai/session_time.dart';
 import '../../core/ai/strength_import.dart';
 import '../../core/common/date.dart';
 import '../../core/common/numbers.dart';
@@ -687,11 +688,12 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
   List<ImportedExercise>? _items;
   Object? _error;
 
-  /// Cuándo fue: el día que dice el texto ("ayer") o hoy, y la hora de término si no
-  /// fue recién (minutos desde medianoche).
+  /// Cuándo fue: el día que dice el texto ("ayer") o hoy, la hora de término si no fue
+  /// recién (minutos desde medianoche) y cuánto duró, si se sabe (R32.3).
   String _day = todayKey();
   int? _minutes;
-  bool _dayFromText = false;
+  int? _length;
+  bool _whenFromText = false;
 
   /// Hora de término (ms); null = recién, y termina al guardar.
   int? get _endedAt {
@@ -732,8 +734,11 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
       setState(() {
         _items = matchExercises(parsed, index);
         final said = mentionedDay(_text.text, todayKey());
+        final time = mentionedTime(_text.text);
         _day = said ?? todayKey();
-        _dayFromText = said != null;
+        _length = time.minutes;
+        _minutes = time.endWith(estimatedMinutes(_items!));
+        _whenFromText = said != null || !time.isEmpty;
         _step = _Step.review;
       });
     } on Object catch (e) {
@@ -757,6 +762,11 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
     if (m != null && mounted) setState(() => _minutes = m);
   }
 
+  Future<void> _pickLength() async {
+    final m = await pickDuration(context, minutes: _length ?? estimatedMinutes(_items!), title: l10n.ai.howLong);
+    if (m != null && mounted) setState(() => _length = m);
+  }
+
   Future<void> _continue() async {
     final items = _items!;
     if (ref.read(activeWorkoutProvider) != null &&
@@ -764,7 +774,7 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
       return;
     }
     if (!mounted) return;
-    ref.read(activeWorkoutProvider.notifier).set(workoutFromImport(items, now: DateTime.now().millisecondsSinceEpoch, endedAt: _endedAt));
+    ref.read(activeWorkoutProvider.notifier).set(workoutFromImport(items, now: DateTime.now().millisecondsSinceEpoch, endedAt: _endedAt, minutes: _length));
     showToast(context, l10n.ai.reviewAndFinish);
     context.go('/fuerza/entrenar');
   }
@@ -863,7 +873,7 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
                       l10n.ai.whenTrained,
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong),
                     ),
-                    if (_dayFromText) Text(l10n.ai.dayFromText, style: TextStyle(fontSize: 12, color: c.muted)),
+                    if (_whenFromText) Text(l10n.ai.whenFromText, style: TextStyle(fontSize: 12, color: c.muted)),
                     const SizedBox(height: 4),
                     Wrap(
                       spacing: 8,
@@ -885,6 +895,11 @@ class _AiStrengthPageState extends ConsumerState<AiStrengthPage> {
                             final end? => l10n.ai.finishedAt(clockAt(end)),
                             null => l10n.ai.justFinished,
                           }),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _pickLength,
+                          icon: const Icon(Icons.timer_outlined, size: 18),
+                          label: Text(_length == null ? l10n.ai.lastedAbout(formatDuration(estimatedMinutes(items))) : l10n.ai.lasted(formatDuration(_length!))),
                         ),
                       ],
                     ),

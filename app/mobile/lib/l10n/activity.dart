@@ -23,8 +23,6 @@ class ActivityTexts {
   String get remindersPrompt => 'Activa recordatorios para no olvidar registrar y entrenar.';
   String get loggedLate => 'Registrado después del día siguiente: no suma a la racha.';
   String entries(int count, int n) => '$count ${n == 1 ? 'registro' : 'registros'}';
-  String get noMeals => 'Sin comidas registradas';
-  String get noWorkouts => 'Sin entrenamientos';
   String get startStreak => 'Registra una comida o un entrenamiento para empezar tu racha.';
   String get restToday => 'Hoy es tu día de descanso: la racha sigue aunque no registres nada.';
   String logToReach(int days) => 'Registra algo hoy para llegar a $days ${days == 1 ? 'día' : 'días'}.';
@@ -117,10 +115,6 @@ class ActivityTextsEn implements ActivityTexts {
   String get loggedLate => "Logged after the next day: it doesn't count toward your streak.";
   @override
   String entries(int count, int n) => '$count ${n == 1 ? 'entry' : 'entries'}';
-  @override
-  String get noMeals => 'No meals logged';
-  @override
-  String get noWorkouts => 'No workouts';
   @override
   String get startStreak => 'Log a meal or a workout to start your streak.';
   @override

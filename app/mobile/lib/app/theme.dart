@@ -137,7 +137,7 @@ class AppColors extends ThemeExtension<AppColors> {
       };
 
   @override
-  AppColors copyWith() => this;
+  AppColors copyWith({Color? muted, Color? faint}) => AppColors(canvas: canvas, card: card, bg: bg, bgHard: bgHard, surface: surface, surface2: surface2, border: border, borderStrong: borderStrong, fg: fg, fgStrong: fgStrong, muted: muted ?? this.muted, faint: faint ?? this.faint, primary: primary, primary2: primary2, onPrimary: onPrimary, success: success, warning: warning, danger: danger, kcal: kcal, protein: protein, carbs: carbs, fat: fat, fiber: fiber, chartLine: chartLine);
 
   @override
   AppColors lerp(ThemeExtension<AppColors>? other, double t) => t < 0.5 || other is! AppColors ? this : other;

@@ -2,20 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/cardio_providers.dart';
-import '../../app/navigation.dart';
-import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/activity/calendar.dart';
 import '../../core/activity/streak.dart';
-import '../../core/cardio/activity.dart';
 import '../../core/common/date.dart';
-import '../../core/nutrition/models.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
-import '../cardio/cardio_widgets.dart';
+import '../progress/day_timeline.dart';
 
 /// "sábado y domingo", "lunes, miércoles y viernes".
 String _restDaysLabel(Set<int> days) => l10n.format.list([for (final d in days.toList()..sort()) l10n.format.weekdays[d - 1]]);
@@ -138,75 +133,13 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                 _direction = m.compareTo(_month) > 0 ? 1 : -1;
                 _month = m;
               }),
-              onDay: (d) => _showDay(d, days[d]),
+              onDay: (d) => showDayTimeline(context, d),
             ),
             _Legend(filter: _filter),
+            MonthTimeline(month: _month, days: days, filter: _filter),
           ]);
         },
       );
-  }
-
-  void _showDay(String date, DayActivity? day) {
-    final workouts = [for (final w in ref.read(workoutsProvider).value ?? const []) if (w.date == date) w];
-    final routes = [for (final a in ref.read(cardioActivitiesProvider).value ?? const <CardioActivity>[]) if (a.date == date) a];
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      showDragHandle: true,
-      builder: (sheet) {
-        final c = sheet.colors;
-        return SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(capitalize(longDate(date)), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.fgStrong)),
-            ),
-            if (day != null && day.late)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(l10n.activity.loggedLate, style: TextStyle(fontSize: 12, color: c.muted)),
-              ),
-            ListTile(
-              leading: Icon(Icons.restaurant, color: kindColor(c, ActivityKind.nutrition)),
-              title: Text(day?.has(ActivityKind.nutrition) ?? false ? l10n.activity.entries(day!.entries, day.entries) : l10n.activity.noMeals),
-              subtitle: shown.kcal && (day?.has(ActivityKind.nutrition) ?? false) ? Text('${formatMacro(MacroKey.kcal, day!.kcal)} kcal') : null,
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Navigator.pop(sheet);
-                context.openDiary(date);
-              },
-            ),
-            for (final w in workouts)
-              ListTile(
-                leading: Icon(Icons.fitness_center, color: kindColor(c, ActivityKind.strength)),
-                title: Text(w.name),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  context.go('/fuerza/historial/${w.id}');
-                },
-              ),
-            if (workouts.isEmpty)
-              ListTile(
-                leading: Icon(Icons.fitness_center, color: c.faint),
-                title: Text(l10n.activity.noWorkouts, style: TextStyle(color: c.muted)),
-              ),
-            for (final a in routes)
-              ListTile(
-                leading: Icon(disciplineIcon(a.discipline), color: kindColor(c, ActivityKind.cardio)),
-                title: Text(a.title),
-                subtitle: Text(headlineMetrics(a.discipline, a.stats).map((m) => m.value).join(' · ')),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  context.go('/cardio/historial/${a.id}');
-                },
-              ),
-            const SizedBox(height: 8),
-          ]),
-        );
-      },
-    );
   }
 }
 

@@ -16,6 +16,7 @@ import 'cardio_widgets.dart';
 import 'gear_page.dart';
 import 'route_charts.dart';
 import 'route_photos.dart';
+import '../share/share_page.dart';
 
 /// Detalle de una actividad: mapa, métricas de su disciplina, parciales y perfil de altura.
 class ActivityDetailPage extends ConsumerWidget {
@@ -107,16 +108,18 @@ class ActivityDetailPage extends ConsumerWidget {
               subtitle: '${capitalize(weekdayDateYear(a.date))} · ${start.hour}:${start.minute.toString().padLeft(2, '0')}',
               onBack: () => context.canPop() ? context.pop() : context.go('/cardio/historial'),
               actions: [
-                if (!a.manual) IconButton(tooltip: l10n.cardio.shareImage, onPressed: () => context.push('/cardio/historial/$id/exportar'), icon: const Icon(Icons.ios_share)),
+                ShareButton(ShareKind.ruta, id),
                 PopupMenuButton<String>(
                   tooltip: l10n.cardio.options,
                   onSelected: (v) => switch (v) {
                     'edit' when a.manual => context.push('/cardio/manual?id=${a.id}'),
                     'edit' => _edit(context, ref, a),
+                    'compare' => context.push('/progreso/comparar?ruta=${a.id}'),
                     _ => _delete(context, ref, a),
                   },
                   itemBuilder: (_) => [
                     PopupMenuItem(value: 'edit', child: Text(a.manual ? l10n.route.editByHand : l10n.cardio.editTitleAndDescription)),
+                    PopupMenuItem(value: 'compare', child: Text(l10n.progress.compare)),
                     PopupMenuItem(
                       value: 'delete',
                       child: Text(l10n.common.delete, style: TextStyle(color: c.danger)),
@@ -204,7 +207,7 @@ class ActivityDetailPage extends ConsumerWidget {
             if (hasRoute && a.stats.distanceM >= 100) SplitsCard(discipline: a.discipline, track: track, distanceM: a.stats.distanceM),
             if (!a.manual)
               FilledButton.icon(
-                onPressed: () => context.push('/cardio/historial/$id/exportar'),
+                onPressed: () => context.push(sharePath(ShareKind.ruta, id)),
                 icon: const Icon(Icons.ios_share),
                 label: Text(l10n.cardio.shareStory),
               ),

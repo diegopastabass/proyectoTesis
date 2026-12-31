@@ -88,7 +88,7 @@ class AiTexts {
   String get sortOut => 'Ordenar con el asistente';
   String get useForm => 'Usar el formulario';
   String get reviewAndSave => 'Revisar y guardar';
-  String get describeSessionHint => 'Cuéntalo como se lo dirías a alguien: qué ejercicios hiciste, cuántas series y con cuánto peso (en kilos o libras).';
+  String get describeSessionHint => 'Cuéntalo como se lo dirías a alguien: qué ejercicios hiciste, cuántas series y con cuánto peso (en kilos o libras). Si quieres, di cuándo fue y cuánto duró: «ayer, 50 minutos».';
   String get describeSessionExample => 'Sentadilla, 4 series de 8 con 80 kilos…';
   String get seeExample => 'Ver un ejemplo';
   String get theText => 'El texto';
@@ -100,7 +100,10 @@ class AiTexts {
   String get oneUnknown => 'No reconocimos un ejercicio en la lista. Elígelo para poder guardar.';
   String get someUnknown => 'No reconocimos algunos ejercicios en la lista. Elígelos para poder guardar.';
   String get whenTrained => '¿Cuándo entrenaste?';
-  String get dayFromText => 'El día salió de tu texto. Cámbialo si no es ese.';
+  String get whenFromText => 'Salió de tu texto. Cámbialo si no fue así.';
+  String lasted(String time) => 'Duró $time';
+  String lastedAbout(String time) => 'Duró cerca de $time';
+  String get howLong => '¿Cuánto duró?';
   String finishedAt(String time) => 'Terminé a las $time';
   String get justFinished => 'Terminé recién';
   String get opensAsWorkout => 'Al continuar se abre como un entrenamiento con todo marcado: revisa las series y toca Terminar para guardarlo.';
@@ -281,7 +284,7 @@ class AiTextsEn implements AiTexts {
   @override
   String get reviewAndSave => 'Review and save';
   @override
-  String get describeSessionHint => "Tell it like you'd tell someone: which exercises you did, how many sets and with how much weight (in kilos or pounds).";
+  String get describeSessionHint => "Tell it like you'd tell someone: which exercises you did, how many sets and with how much weight (in kilos or pounds). You can also say when it was and how long it took: “yesterday, 50 minutes”.";
   @override
   String get describeSessionExample => 'Squat, 4 sets of 8 with 80 kilos…';
   @override
@@ -305,7 +308,13 @@ class AiTextsEn implements AiTexts {
   @override
   String get whenTrained => 'When did you train?';
   @override
-  String get dayFromText => "The day came from your text. Change it if it's a different one.";
+  String get whenFromText => "This came from your text. Change it if it's not right.";
+  @override
+  String lasted(String time) => 'It lasted $time';
+  @override
+  String lastedAbout(String time) => 'It lasted about $time';
+  @override
+  String get howLong => 'How long was it?';
   @override
   String finishedAt(String time) => 'I finished at $time';
   @override

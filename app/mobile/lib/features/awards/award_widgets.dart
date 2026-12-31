@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
@@ -10,6 +11,7 @@ import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/otter.dart';
 import '../../ui/widgets.dart';
+import '../share/share_page.dart';
 
 /// Un decimal como mucho: "22,5".
 String pointsText(double v) => formatNumber(v, maxFractionDigits: 1);
@@ -183,15 +185,26 @@ Future<void> showMedal(BuildContext context, Medal m) => showModalBottomSheet<vo
                 const SizedBox(height: 6),
                 Text(t.progress(t.amount(m.kind, m.value), t.amount(m.kind, m.target)), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.muted)),
               ],
-              if (source != null) ...[
+              if (m.earned) ...[
                 const SizedBox(height: 16),
-                OutlinedButton(
-                  onPressed: () {
-                    Navigator.pop(sheet);
-                    context.openDetail(source);
-                  },
-                  child: Text(t.seeSource),
-                ),
+                ButtonRow(children: [
+                  if (source != null)
+                    OutlinedButton(
+                      onPressed: () {
+                        Navigator.pop(sheet);
+                        context.openDetail(source);
+                      },
+                      child: Text(t.seeSource),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheet);
+                      context.push(sharePath(ShareKind.medalla, m.id));
+                    },
+                    icon: const Icon(Icons.ios_share, size: 19),
+                    label: Text(l10n.progress.share),
+                  ),
+                ]),
               ],
             ]),
           ),

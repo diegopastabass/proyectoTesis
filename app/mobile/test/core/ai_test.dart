@@ -182,6 +182,9 @@ void main() {
       expect(saved.date, '2026-12-29');
       expect(saved.finishedAt, ended);
       expect(saved.finishedAt - saved.startedAt, 10 * 60000);
+      // Con la duración que dice el texto no se estima nada (R32.3).
+      final said = finishWorkout(workoutFromImport(matchExercises(parsed, index), now: now, endedAt: ended, minutes: 50), now, (id) => id);
+      expect(said.finishedAt - said.startedAt, 50 * 60000);
     });
   });
 

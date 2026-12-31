@@ -16,6 +16,7 @@ Future<void> showCustomizeToday(BuildContext context) => showSheet<void>(context
   final t = l10n.today;
   return switch (card) {
     TodayCard.food => (t.food, Icons.restaurant),
+    TodayCard.readiness => (l10n.adapt.readiness, Icons.self_improvement),
     TodayCard.training => (t.training, Icons.fitness_center),
     TodayCard.muscles => (t.muscles, Icons.accessibility_new),
     TodayCard.steps => (t.steps, Icons.directions_walk),

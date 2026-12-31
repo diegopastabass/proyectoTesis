@@ -5,11 +5,14 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/cardio_providers.dart';
+import '../../app/plan_providers.dart';
+import '../../app/providers.dart' show todayProvider;
 import '../../app/sim_providers.dart';
-import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/geo.dart';
+import '../../core/suggestions/week_plan.dart';
+import '../../core/suggestions/weekly_plan.dart';
 import '../../l10n/l10n.dart';
 import '../../platform/capability.dart';
 import '../../platform/platform_providers.dart';
@@ -28,13 +31,10 @@ class CardioHomePage extends ConsumerStatefulWidget {
 }
 
 class _CardioHomePageState extends ConsumerState<CardioHomePage> {
-  late Discipline _discipline = Discipline.from(ref.read(localStoreProvider).cardioDiscipline);
+  Discipline get _discipline => ref.read(cardioDisciplineProvider);
   bool _starting = false;
 
-  void _pick(Discipline d) {
-    setState(() => _discipline = d);
-    ref.read(localStoreProvider).setCardioDiscipline(d.name);
-  }
+  void _pick(Discipline d) => ref.read(cardioDisciplineProvider.notifier).set(d);
 
   Future<void> _start() async {
     if (ref.read(recordingProvider) != null) {
@@ -60,6 +60,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    ref.watch(cardioDisciplineProvider);
     final status = ref.watch(locationStatusProvider).value;
     final recording = ref.watch(recordingProvider);
     // El GPS solo busca señal con la pestaña a la vista y sin una grabación en curso
@@ -94,6 +95,8 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
         Center(
           child: DisciplinePicker(value: recording?.recording.discipline ?? _discipline, onChanged: recording == null ? _pick : (_) {}),
         ),
+        if (recording == null)
+          if (_todayOuting(ref) case final due?) _TodayOuting(due),
         if (recording == null) OutingOptions(discipline: _discipline),
         Center(
           child: Semantics(
@@ -162,6 +165,50 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
           for (final a in recent.take(2)) ActivityTile(activity: a),
         ],
       ],
+    );
+  }
+}
+
+/// La salida que pide el plan para hoy; null si no hay, ya se hizo o ya es la meta.
+PlannedSession? _todayOuting(WidgetRef ref) {
+  final today = ref.watch(todayProvider);
+  final progress = ref.watch(weekProgressProvider(ref.watch(thisMondayProvider)));
+  if (progress == null) return null;
+  final due = progress.week.sessions
+      .where((s) => s.session.kind == SessionKind.cardio && progress.week.dateOf(s) == today && progress.statusOf(s) == SessionStatus.pending)
+      .firstOrNull;
+  if (due == null) return null;
+  final s = progress.week.tuned(due);
+  return ref.watch(cardioDisciplineProvider) == s.discipline && ref.watch(nextPlanProvider(s.discipline!)) != null ? null : s;
+}
+
+/// La salida que pide el plan para hoy, a un toque de quedar como meta.
+class _TodayOuting extends ConsumerWidget {
+  const _TodayOuting(this.session);
+
+  final PlannedSession session;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = session;
+    final c = context.colors;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      child: SideBySide(
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(l10n.adapt.todayInPlan, style: TextStyle(fontSize: 12.5, color: c.muted)),
+          Text(s.title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+          Text(sessionDetail(s), style: TextStyle(fontSize: 13, height: 1.3, color: c.muted)),
+        ]),
+        TextButton(
+          onPressed: () {
+            ref.read(cardioDisciplineProvider.notifier).set(s.discipline!);
+            ref.read(nextPlanProvider(s.discipline!).notifier).set(outingGoal(s));
+          },
+          child: Text(l10n.adapt.useAsGoal),
+        ),
+        gap: 8,
+      ),
     );
   }
 }

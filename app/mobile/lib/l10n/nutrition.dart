@@ -37,20 +37,38 @@ class NutritionTexts {
   String get noCamera => 'Sin permiso para usar la cámara. Actívalo en Ajustes › NutriApp, o escribe el código abajo.';
   String get cameraFailed => 'No se pudo abrir la cámara (el simulador no tiene). Escribe el código abajo.';
   String get orTypeCode => 'O escribe el código';
-  String get todaysTargets => 'Metas de hoy';
-  String get withTraining => 'Con entrenamiento';
-  String get restDay => 'Descanso';
-  String get trainingDayTitle => 'Hoy: Fuerza de pierna, 19:00';
-  String get restDayTitle => 'Hoy es tu día de descanso';
-  String get trainingDayHint => 'Subimos tus calorías y carbohidratos para que llegues con energía y te recuperes bien.';
-  String get restDayHint => 'Bajamos un poco tus calorías y carbohidratos, y mantenemos la proteína.';
-  String get youNeed => 'Te faltan';
-  String get proteinLeft => 'Proteína pendiente';
-  String get whenToEat => 'Cuándo te conviene comer';
+  String get dayTargets => 'Metas del día';
+  String get followTraining => 'Seguir mi entrenamiento';
+  String get followTrainingHint => 'Más comida los días que entrenas y menos los de descanso. La semana suma lo mismo.';
+  String get targetPreview => 'Así quedaría';
+  String get carbsUnit => 'g de carbohidratos';
+  String get yourUsualTarget => 'Tu meta de siempre';
+  String get weekBalance => 'Reparto de la semana';
+  String get outingDone => 'Cardio de este día';
+  String get outingPlanned => 'Cardio planificado';
+  String get othersSame => 'Proteína, grasa y fibra no cambian.';
+  String get noTraining => 'Día de descanso';
+  String get noTrainingHint => 'Baja solo lo que otros días subió, y nunca queda por debajo de lo que tu cuerpo gasta en reposo.';
+  String get noWeight => 'Falta tu peso';
+  String get noWeightHint => 'Con él se estima el gasto de cada entrenamiento.';
   String get beforeTraining => 'Antes de entrenar';
-  String get beforeTrainingHint => 'Una colación con carbohidratos, como pan con palta o un plátano.';
-  String get afterTraining => 'Después de entrenar';
-  String get afterTrainingHint => 'Una comida con proteína y carbohidratos, dentro de las 2 horas siguientes.';
+  String get beforeNormal => 'Basta con tus comidas de siempre. Si llevas más de 3 horas sin comer, un plátano o un pan.';
+  String beforeLong(String min, String max) => 'De $min a $max g de carbohidratos entre 1 y 4 horas antes, con poca grasa y fibra. Mientras más cerca, menos.';
+  String get duringTraining => 'Durante';
+  String duringLong(String min, String max) => 'De $min a $max g de carbohidratos por hora, y agua según la sed.';
+  String get afterTraining => 'Después';
+  String afterProtein(String min, String max) => 'De $min a $max g de proteína en las 2 horas siguientes, con carbohidratos.';
+  String get carbGuide => 'Guía para deportistas';
+  String carbGuideHint(int min, int max, String grams) => 'Para un día así se recomiendan de $min a $max g de carbohidratos por kilo, unos $grams g para ti. Es una referencia general: tu meta depende también de si quieres subir, mantener o bajar.';
+  String targetUp(String kcal, String why) => 'Hoy tu meta sube $kcal kcal: $why';
+  String targetDown(String kcal) => 'Hoy tu meta baja $kcal kcal: es día de descanso';
+  String targetUpCarbs(String grams, String why) => 'Hoy conviene comer $grams g más de carbohidratos: $why';
+  String targetDownCarbs(String grams) => 'Hoy conviene comer $grams g menos de carbohidratos: es día de descanso';
+  String get targetSame => 'Hoy tu meta es la de siempre';
+  String get offerFollow => 'Ajusta tu comida a lo que entrenas';
+  String get trainingEnergy => 'El gasto de fuerza ya está en tu meta: solo cambia de día. El del cardio se suma.';
+  String get trainingEnergyAll => 'El gasto de tus entrenamientos ya está en tu meta: solo cambia de día.';
+  String weekTargetsLabel(String days) => 'Meta de cada día de la semana: $days';
   String get suggestionsNotDiet => 'Son sugerencias y no una dieta. Ante una condición de salud, consulta a un profesional.';
   String get mealNoteExample => 'Por ejemplo: me cayó pesada antes de entrenar.';
   String get mealNoteSample => 'Me cayó un poco pesada. La próxima vez como menos arroz antes de entrenar.';
@@ -59,7 +77,6 @@ class NutritionTexts {
   String get logMeal => 'Registrar comida';
   String get oneWithoutFiber => 'Un alimento no trae su fibra: puede ser más.';
   String someWithoutFiber(int count) => '$count alimentos no traen su fibra: puede ser más.';
-  String get targetsHint => 'Según tu entrenamiento, y cuándo conviene comer';
   String dayTotal(String kcal) => 'Total del día: $kcal kcal';
   String entryDeleted(String name) => '«$name» eliminado';
   String entriesCopied(int count) => '$count ${count == 1 ? 'registro copiado' : 'registros copiados'}';
@@ -231,33 +248,69 @@ class NutritionTextsEn implements NutritionTexts {
   @override
   String get orTypeCode => 'Or type the code';
   @override
-  String get todaysTargets => "Today's targets";
+  String get dayTargets => 'Targets for the day';
   @override
-  String get withTraining => 'Training';
+  String get followTraining => 'Follow my training';
   @override
-  String get restDay => 'Rest';
+  String get followTrainingHint => 'More food on training days and less on rest days. The week adds up to the same.';
   @override
-  String get trainingDayTitle => 'Today: leg strength, 7:00 PM';
+  String get targetPreview => 'How it would look';
   @override
-  String get restDayTitle => 'Today is your rest day';
+  String get carbsUnit => 'g of carbs';
   @override
-  String get trainingDayHint => 'We raised your calories and carbs so you have energy and recover well.';
+  String get yourUsualTarget => 'Your usual target';
   @override
-  String get restDayHint => 'We lowered your calories and carbs a little, and kept protein the same.';
+  String get weekBalance => 'Spread over the week';
   @override
-  String get youNeed => 'Left for today';
+  String get outingDone => "This day's cardio";
   @override
-  String get proteinLeft => 'Protein left';
+  String get outingPlanned => 'Planned cardio';
   @override
-  String get whenToEat => 'When to eat';
+  String get othersSame => "Protein, fat and fiber don't change.";
+  @override
+  String get noTraining => 'Rest day';
+  @override
+  String get noTrainingHint => 'It only goes down by what other days went up, and never below what your body burns at rest.';
+  @override
+  String get noWeight => 'Your weight is missing';
+  @override
+  String get noWeightHint => 'It is used to estimate what each session burns.';
   @override
   String get beforeTraining => 'Before training';
   @override
-  String get beforeTrainingHint => 'A snack with carbs, like toast with avocado or a banana.';
+  String get beforeNormal => "Your usual meals are enough. If it's been over 3 hours since you ate, a banana or some bread.";
   @override
-  String get afterTraining => 'After training';
+  String beforeLong(String min, String max) => '$min to $max g of carbs 1 to 4 hours before, low in fat and fiber. The closer to it, the less.';
   @override
-  String get afterTrainingHint => 'A meal with protein and carbs, within the next 2 hours.';
+  String get duringTraining => 'During';
+  @override
+  String duringLong(String min, String max) => '$min to $max g of carbs per hour, and water as you get thirsty.';
+  @override
+  String get afterTraining => 'After';
+  @override
+  String afterProtein(String min, String max) => '$min to $max g of protein within the next 2 hours, with carbs.';
+  @override
+  String get carbGuide => 'Guide for athletes';
+  @override
+  String carbGuideHint(int min, int max, String grams) => 'For a day like this, $min to $max g of carbs per kilo are recommended, about $grams g for you. It is a general reference: your target also depends on whether you want to gain, maintain or lose.';
+  @override
+  String targetUp(String kcal, String why) => 'Your target goes up $kcal kcal today: $why';
+  @override
+  String targetDown(String kcal) => 'Your target goes down $kcal kcal today: rest day';
+  @override
+  String targetUpCarbs(String grams, String why) => 'Have $grams g more carbs today: $why';
+  @override
+  String targetDownCarbs(String grams) => 'Have $grams g fewer carbs today: rest day';
+  @override
+  String get targetSame => 'Your target today is the usual one';
+  @override
+  String get offerFollow => 'Match your food to your training';
+  @override
+  String get trainingEnergy => 'What strength burns is already in your target: it only changes days. Cardio is added on top.';
+  @override
+  String get trainingEnergyAll => 'What your training burns is already in your target: it only changes days.';
+  @override
+  String weekTargetsLabel(String days) => 'Target for each day of the week: $days';
   @override
   String get suggestionsNotDiet => 'These are suggestions, not a diet. If you have a health condition, talk to a professional.';
   @override
@@ -274,8 +327,6 @@ class NutritionTextsEn implements NutritionTexts {
   String get oneWithoutFiber => 'One food has no fiber data: it could be more.';
   @override
   String someWithoutFiber(int count) => '$count foods have no fiber data: it could be more.';
-  @override
-  String get targetsHint => 'Based on your training, and when to eat';
   @override
   String dayTotal(String kcal) => 'Day total: $kcal kcal';
   @override

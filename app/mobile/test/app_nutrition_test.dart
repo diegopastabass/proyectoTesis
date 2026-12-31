@@ -271,7 +271,7 @@ void main() {
       await actions.saveWeight(WeightEntry(date: addDays(today, -30), kg: 80));
       await actions.saveBodyGoal(BodyGoal(type: GoalType.lose, targetKg: 75, startDate: addDays(today, -30)));
     });
-    await go(tester, container, '/progreso');
+    await go(tester, container, '/progreso/cuerpo');
     expect(find.text('Para llegar a la meta'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).last, '74,6');

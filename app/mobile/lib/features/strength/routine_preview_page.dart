@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/awards_providers.dart';
 import '../../app/navigation.dart';
+import '../../app/plan_providers.dart';
 import '../../app/providers.dart';
 import '../../app/strength_providers.dart';
 import '../../app/theme.dart';
@@ -57,11 +58,17 @@ class _PreviewState extends ConsumerState<_Preview> {
   final _skipped = <int>{};
   final _extra = <int, int>{};
 
+  /// Se prefiere la rutina completa a la versión de hoy (más suave o con el volumen del plan).
+  bool _full = false;
+
+  /// La rutina de la que se parte.
+  Routine get _base => _full ? widget.routine : ref.read(tunedRoutineProvider(widget.routine.id)) ?? widget.routine;
+
   bool get _changed => _skipped.isNotEmpty || _extra.values.any((n) => n != 0);
 
   /// Las series de hoy: las que se quitan son las últimas; las que se agregan copian la última.
   List<StrengthSet> _setsOf(int i) {
-    final sets = widget.routine.exercises[i].sets;
+    final sets = _base.exercises[i].sets;
     final n = _extra[i] ?? 0;
     if (n >= 0) return [...sets, for (var k = 0; k < n; k++) sets.isEmpty ? const StrengthSet() : _plain(sets.last)];
     return sets.take(sets.length + n).toList();
@@ -69,8 +76,8 @@ class _PreviewState extends ConsumerState<_Preview> {
 
   StrengthSet _plain(StrengthSet s) => s.type == SetType.normal ? s : StrengthSet(kg: s.kg, reps: s.reps, repsMax: s.repsMax);
 
-  Routine get _today => widget.routine.copyWith(exercises: [
-        for (final (i, e) in widget.routine.exercises.indexed)
+  Routine get _today => _base.copyWith(exercises: [
+        for (final (i, e) in _base.exercises.indexed)
           if (!_skipped.contains(i)) e.withSets(_setsOf(i)),
       ]);
 
@@ -86,11 +93,15 @@ class _PreviewState extends ConsumerState<_Preview> {
     final t = l10n.gym;
     final data = widget.data;
     final r = widget.routine;
+    final tuning = ref.watch(tuningProvider);
+    final tuned = ref.watch(tunedRoutineProvider(r.id)) ?? r;
+    int count(Routine x) => x.exercises.fold(0, (n, e) => n + e.sets.where(countsAsSet).length);
+    final difference = count(tuned) - count(r);
     final today = _today;
-    final estimate = _changed ? estimateRoutine(today.exercises) : estimateRoutine(r.exercises, routineId: r.id, workouts: data.workouts);
+    final estimate = _changed || !identical(_base.exercises, r.exercises) ? estimateRoutine(today.exercises) : estimateRoutine(r.exercises, routineId: r.id, workouts: data.workouts);
     final last = lastOfRoutine(r.id, data.workouts);
     final reason = routineReadiness(r, data.exercise, ref.watch(recoveryProvider)).reason(todayKey());
-    final sets = today.exercises.fold(0, (n, e) => n + e.sets.where(countsAsSet).length);
+    final sets = count(today);
     return Column(children: [
       Expanded(
         child: PageBody(gap: 12, children: [
@@ -121,6 +132,19 @@ class _PreviewState extends ConsumerState<_Preview> {
               onTap: last == null ? null : () => context.openDetail('/fuerza/historial/${last.id}'),
             ),
           ]),
+          if (difference != 0)
+            AppCard(
+              child: SwitchListTile.adaptive(
+                value: !_full,
+                onChanged: (on) => setState(() => _full = !on),
+                secondary: Icon(difference < 0 ? Icons.spa_outlined : Icons.trending_up, color: c.primary),
+                title: Text(tuning.easier || tuning.deload ? l10n.adapt.lighterRoutine : l10n.adapt.volumeTag(tuning.volume), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+                subtitle: Text(
+                  tuning.easier || tuning.deload ? l10n.adapt.lighterRoutineHint(-difference) : l10n.adapt.volumeHint(difference),
+                  style: TextStyle(fontSize: 13, height: 1.35, color: c.muted),
+                ),
+              ),
+            ),
           if (r.note.isNotEmpty)
             AppCard(
               padding: const EdgeInsets.all(12),

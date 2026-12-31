@@ -240,6 +240,12 @@ enum SettingsDoc {
 
   /// Revisión semanal: lo ya respondido.
   review,
+
+  /// Semanas del plan con cambios propios y la respuesta a su ajuste.
+  weeks,
+
+  /// Cómo amaneció cada día y qué decidió hacer.
+  checkins,
 }
 
 abstract interface class SettingsRepository {

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/plan_providers.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
@@ -229,6 +230,8 @@ class _FinishSheetState extends ConsumerState<_FinishSheet> {
         ),
       );
     }
+    // Hoy se hizo más suave o con el volumen de la semana: eso no es un cambio de la rutina.
+    if (ref.read(tunedRoutineProvider(r.id))?.exercises case final tuned? when !identical(tuned, r.exercises)) return null;
     // Mientras no se responda, se compara con lo planeado: así solo se ve lo que de verdad cambió.
     final diff = routineDiff(r, widget.done(pending: _didPending ?? true));
     if (diff.isEmpty) return null;

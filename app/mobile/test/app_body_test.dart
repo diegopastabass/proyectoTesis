@@ -48,7 +48,7 @@ void main() {
       await tester.runAsync(() => container.read(nutritionActionsProvider).saveGoals(
             Goals(ranges: {for (final k in MacroKey.values) k: k == MacroKey.kcal ? const Range(2400, 2600) : defaultGoals.range(k)}, weights: defaultGoals.weights),
           ));
-      await go(tester, container, '/progreso');
+      await go(tester, container, '/progreso/cuerpo');
       expect(find.text('Revisión de la semana'), findsOneWidget);
       await tap(tester, find.text('Revisión de la semana'));
       expect(find.text('Te conviene comer un poco menos.'), findsOneWidget);
@@ -91,7 +91,7 @@ void main() {
     await tester.runAsync(() => container.read(nutritionActionsProvider).saveMeasurement(MeasurementEntry.of(addDays(todayKey(), -30), const {}, {
           BodyMeasure.arm: {Side.left: 33, Side.right: 34},
         })));
-    await go(tester, container, '/progreso');
+    await go(tester, container, '/progreso/cuerpo');
     await tap(tester, find.widgetWithText(TextButton, 'Registrar'));
     // No se anota en el futuro.
     expect(tester.widget<IconButton>(find.ancestor(of: find.byIcon(Icons.chevron_right), matching: find.byType(IconButton)).last).onPressed, isNull);
@@ -112,7 +112,7 @@ void main() {
   testWidgets('fotos: la cámara muestra la silueta y la anterior, y se compara la misma pose', (tester) async {
     final device = FakeDevice(photo: _pixel);
     final container = await bootApp(tester, withSampleData: false, device: device);
-    await go(tester, container, '/progreso');
+    await go(tester, container, '/progreso/cuerpo');
     Future<void> shoot(String pose) async {
       await tap(tester, find.text('Agregar'));
       await tap(tester, find.text(pose));
@@ -168,12 +168,12 @@ void main() {
     container.read(localFlagProvider(UiFlag.weightHidden).notifier).set(true);
     await settle(tester);
     expect(shown, const Shown(kcal: false, weight: false));
-    for (final route in ['/', '/diario', '/registrar', '/objetivos', '/recetas', '/progreso', '/progreso/revision', '/perfil', '/cardio/historial/demo-running-1', '/pasos']) {
+    for (final route in ['/', '/diario', '/registrar', '/objetivos', '/recetas', '/progreso', '/progreso/cuerpo', '/progreso/resumenes', '/progreso/comparar', '/progreso/revision', '/perfil', '/cardio/historial/demo-running-1', '/pasos']) {
       await go(tester, container, route);
       final seen = texts(tester).where((t) => RegExp('kcal|calor[ií]as', caseSensitive: false).hasMatch(t) && !t.contains('gasto')).toList();
       expect(seen, isEmpty, reason: route);
     }
-    await go(tester, container, '/progreso');
+    await go(tester, container, '/progreso/cuerpo');
     expect(texts(tester).where((t) => RegExp(r'\d ?kg').hasMatch(t)), isEmpty);
     await tester.enterText(find.byType(TextField).first, '81,5');
     await settle(tester);
@@ -198,7 +198,7 @@ void main() {
     device.passcode = true;
     await tap(tester, find.text('Proteger fotos y medidas'));
     expect(container.read(localFlagProvider(UiFlag.bodyLocked)), isTrue);
-    await go(tester, container, '/progreso');
+    await go(tester, container, '/progreso/cuerpo');
     expect(find.text('Medidas'), findsOneWidget, reason: 'se acaba de identificar');
 
     // Al volver a abrir la app parte bloqueado.

@@ -23,6 +23,7 @@ import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 import '../cardio/cardio_widgets.dart';
 import '../strength/exercise_widgets.dart';
+import '../share/share_page.dart';
 
 /// Filtro que muestra solo el cardio (los demás son partes del cuerpo).
 const _cardio = 'cardio';
@@ -172,27 +173,28 @@ class _CardioCard extends ConsumerWidget {
     final rows = [
       // Mejores tiempos en las distancias de siempre (R26.8), aunque la salida fuera más larga.
       for (final m in effortRecords(r.discipline, activities))
-        (l10n.route.effort(m.meters), formatClockDuration(m.seconds.toDouble()), RecordMark(value: m.seconds.toDouble(), date: m.date, sourceId: m.activityId)),
-      if (r.distance case final m?) (t.longestDistance, formatKm(m.value), m),
-      if (r.duration case final m?) (t.longestTime, formatDuration((m.value / 60).round()), m),
-      if (r.climb case final m? when m.value >= 1) (t.mostClimb, '${formatNumber(m.value, maxFractionDigits: 0)} m', m),
+        (l10n.route.effort(m.meters), formatClockDuration(m.seconds.toDouble()), RecordMark(value: m.seconds.toDouble(), date: m.date, sourceId: m.activityId), '${r.discipline.name}-${m.meters}'),
+      if (r.distance case final m?) (t.longestDistance, formatKm(m.value), m, null),
+      if (r.duration case final m?) (t.longestTime, formatDuration((m.value / 60).round()), m, null),
+      if (r.climb case final m? when m.value >= 1) (t.mostClimb, '${formatNumber(m.value, maxFractionDigits: 0)} m', m, null),
       if (r.speed case final m?)
         (
           t.bestSpeed(pace: pace, from: r.discipline == Discipline.cycling ? '10' : '3'),
           pace ? formatPace(1000 / m.value) : formatSpeed(m.value),
           m,
+          null,
         ),
     ];
     return CardList(
       header: CardHeader(r.discipline.label, icon: disciplineIcon(r.discipline), trailing: Text(t.activities(r.activities), style: TextStyle(fontSize: 13, color: c.muted))),
       children: [
-        for (final (label, value, mark) in rows)
+        for (final (label, value, mark, share) in rows)
           InkWell(
             onTap: () => context.openDetail('/cardio/historial/${mark.sourceId}'),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+                padding: EdgeInsets.fromLTRB(14, share == null ? 8 : 2, share == null ? 10 : 0, share == null ? 8 : 2),
                 child: Row(children: [
                   Expanded(
                     child: SideBySide(
@@ -204,7 +206,7 @@ class _CardioCard extends ConsumerWidget {
                       Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.fgStrong, fontFeatures: tabular)),
                     ),
                   ),
-                  Icon(Icons.chevron_right, size: 20, color: c.faint),
+                  if (share == null) Icon(Icons.chevron_right, size: 20, color: c.faint) else ShareButton(ShareKind.marca, share, quiet: true),
                 ]),
               ),
             ),

@@ -49,7 +49,7 @@ Future<void> showWeightSheet(BuildContext context, WidgetRef ref) async {
     () => (before == null ? actions.deleteWeight(today) : actions.saveWeight(before)).ignore(),
     icon: Icons.monitor_weight_outlined,
   );
-  await afterWeight(context, ref, weights, goal, entry, onNewGoal: () => context.go('/progreso'));
+  await afterWeight(context, ref, weights, goal, entry, onNewGoal: () => context.go('/progreso/cuerpo'));
 }
 
 class _WeightSheet extends StatefulWidget {

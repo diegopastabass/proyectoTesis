@@ -2,7 +2,7 @@
 "NSAlarmKitUsageDescription" = "To show the countdown of the rest between sets in the Dynamic Island and on the Lock Screen, and to sound an alarm when it ends.";
 "NSCameraUsageDescription" = "The camera is used to scan food barcodes and to take photos of meals and nutrition labels.";
 "NSFaceIDUsageDescription" = "So only you can see your progress photos and measurements.";
-"NSHealthShareUsageDescription" = "NutriApp reads your steps from Apple Health to show them in your diary next to your food.";
+"NSHealthShareUsageDescription" = "NutriApp reads your steps from Apple Health, to show them next to your food, and your sleep, if you turn on the readiness of the day. It doesn't store them outside your phone.";
 "NSHealthUpdateUsageDescription" = "NutriApp does not write data to Apple Health for now; this permission will be used to save your workouts.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "NutriApp uses GPS to keep recording your route with the screen locked.";
 "NSLocationWhenInUseUsageDescription" = "NutriApp uses GPS to record your running, cycling and hiking routes: distance, pace and elevation gain.";

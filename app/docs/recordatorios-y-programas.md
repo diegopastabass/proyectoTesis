@@ -1,6 +1,6 @@
 # Recordatorios, programas sugeridos y marca NutriApp
 
-> Estado al 28-10-2026. App iOS (Flutter). Complementa [actividad-y-perfil.md](actividad-y-perfil.md).
+> Estado al 31-12-2026. App iOS (Flutter). Complementa [actividad-y-perfil.md](actividad-y-perfil.md).
 
 ## 1. Recordatorios (notificaciones locales)
 
@@ -9,15 +9,19 @@ Se configuran en **Ajustes → Notificaciones** (ruta `/notificaciones`). Tambi�
 | Aviso | Cuándo suena | Al tocarlo |
 |---|---|---|
 | Comidas (desayuno, almuerzo, once, cena, snack; cada una con su hora) | Si esa comida aún no está registrada ese día | Registrar, con la fecha y la comida ya elegidas |
-| Hoy toca entrenar | Los días de entrenamiento, si aún no hay sesión ese día. Si se sigue un programa, dice qué rutina toca | Fuerza |
+| Hoy toca entrenar | Los días de fuerza, si aún no hay sesión ese día. Con un plan semanal sigue sus sesiones; si no, los días elegidos. Dice qué rutina toca | Fuerza |
+| Hoy toca cardio | Igual, con las salidas del plan o los días elegidos, si aún no hay una ese día | Cardio |
+| ¿Un vaso de agua? | Cada 2, 3 o 4 horas entre las 9:00 y las 21:00, solo si va por debajo de lo que tocaría a esa hora para llegar a la meta. Se programa para hoy y mañana | Diario |
+| Hoy toca pesarte | Los días elegidos, si aún no hay un peso ese día | Progreso, Cuerpo |
+| Resumen listo | A las 10:00 del día siguiente al cierre de una semana, un mes o un año con entrenamientos, si no se ha abierto. Viene activado | El resumen |
 | Racha en riesgo | Si hay racha y ese día aún no suma ("Tu racha de 12 días está en riesgo") | Calendario de actividad |
 
-- **Cómo funcionan:** las notificaciones locales no pueden revisar los datos al momento de sonar. Por eso la app programa los avisos de los próximos 7 días y los vuelve a calcular cada vez que cambia algo y cada vez que vuelve a primer plano. Registrar el almuerzo quita el aviso del almuerzo de hoy, y entrenar quita el de entrenamiento. iOS admite 64 avisos pendientes; el máximo posible aquí es 49.
+- **Cómo funcionan:** las notificaciones locales no pueden revisar los datos al momento de sonar. Por eso la app programa los avisos de los próximos 7 días y los vuelve a calcular cada vez que cambia algo y cada vez que vuelve a primer plano. Registrar el almuerzo quita el aviso del almuerzo de hoy, y entrenar quita el de entrenamiento. iOS admite 64 avisos pendientes: se programan los 56 más cercanos y se reservan los del descanso entre series y los de una ruta en curso.
 - **Permiso:** se pide al activar el primer recordatorio, o con **Permitir** en la pantalla. Si se negó, la pantalla lleva a Ajustes de iOS.
 - **Dónde se guarda:**
   - Qué avisos y a qué hora: en el dispositivo (`SharedPreferences`).
-  - Días de entrenamiento: en la cuenta (`users/{uid}.trainingPlan.weekdays`), compartidos con la pantalla de Fuerza.
-- **"Activar los recordatorios sugeridos":** almuerzo 15:00, cena 21:30, entrenamiento 18:00 y racha 21:00. Si no había días elegidos, propone lunes, miércoles y viernes.
+  - Días de fuerza: en la cuenta (`users/{uid}.trainingPlan.weekdays`), compartidos con la pantalla de Fuerza. Con un plan semanal, los días los pone el plan.
+- **"Activar los recordatorios sugeridos":** almuerzo 15:00, cena 21:30, fuerza 18:00, cardio 8:00 y racha 21:00. Con tres sesiones o más, los de entrenar parten media hora antes de la hora habitual. Sin plan ni días elegidos, propone lunes, miércoles y viernes.
 - **Código:**
   - Planificación (lógica pura, con pruebas): `lib/core/activity/reminders.dart`.
   - Servicio: `lib/platform/notifications/` (paquete `flutter_local_notifications`, zona horaria con `timezone` y `flutter_timezone`).

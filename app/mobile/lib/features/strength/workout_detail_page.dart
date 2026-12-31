@@ -31,6 +31,7 @@ import 'edit_workout_page.dart';
 import 'set_options.dart';
 import 'start_workout.dart';
 import 'unit_history_widgets.dart';
+import '../share/share_page.dart';
 
 const _insightIcon = {
   InsightKind.first: Icons.auto_awesome,
@@ -141,6 +142,7 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
       itemBuilder: (_) => [
         item(Icons.edit_outlined, t.editWorkout, () => context.push('/fuerza/editar/${widget.workout.id}')),
         item(Icons.replay, t.repeatWorkout, _repeat),
+        item(Icons.compare_arrows, l10n.progress.compare, () => context.push('/progreso/comparar?sesion=${widget.workout.id}')),
         item(Icons.playlist_add, t.saveAsRoutine, _saveAsRoutine),
         if (routine != null) item(Icons.restart_alt, t.updateRoutine(routine.name), () => _updateRoutine(routine)),
         const PopupMenuDivider(),
@@ -176,7 +178,7 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
         title: w.name,
         subtitle: capitalize(longDate(w.date)),
         onBack: _back,
-        actions: [_menu(routine)],
+        actions: [ShareButton(ShareKind.sesion, w.id), _menu(routine)],
       ),
       UnitIssuesBanner(workoutId: w.id),
       if (widget.isNew)
@@ -190,6 +192,7 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
           ),
           const SizedBox(height: 8),
           Text(l10n.strength.workoutDone, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.fgStrong)),
+          TextButton.icon(onPressed: () => context.push(sharePath(ShareKind.sesion, w.id)), icon: const Icon(Icons.ios_share, size: 19), label: Text(l10n.progress.shareImage)),
         ]),
       if (w.note.isNotEmpty)
         AppCard(

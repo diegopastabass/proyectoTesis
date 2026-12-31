@@ -23,6 +23,7 @@ import '../../ui/body_map.dart';
 import '../../ui/otter.dart';
 import '../../ui/widgets.dart';
 import 'radar.dart';
+import '../share/share_page.dart';
 
 /// Lo que muestra el color del mapa (R18.4).
 enum MapLayer { sets, recovery, ranks }
@@ -88,12 +89,17 @@ class _MusclesPageState extends ConsumerState<MusclesPage> {
         ChoicePills<MusclePeriod>(scrollable: true, options: MusclePeriod.values, selected: _period, onSelected: (p) => setState(() => _period = p), label: (p) => p.label),
       if (layer != MapLayer.ranks && gap != null) GapNotice(gap: gap),
       AppCard(
-        padding: const EdgeInsets.fromLTRB(12, 16, 12, 14),
+        padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
         child: Column(children: [
-          Semantics(
-            label: switch (layer) { MapLayer.sets => t.mapLabel(_period), MapLayer.recovery => t.recoveryMapLabel, MapLayer.ranks => t.ranksMapLabel },
-            child: BodyMapPair(figure: figure, colors: colors, height: height, onMuscle: open),
-          ),
+          Stack(children: [
+            Center(
+              child: Semantics(
+                label: switch (layer) { MapLayer.sets => t.mapLabel(_period), MapLayer.recovery => t.recoveryMapLabel, MapLayer.ranks => t.ranksMapLabel },
+                child: BodyMapPair(figure: figure, colors: colors, height: height, onMuscle: open),
+              ),
+            ),
+            if (layer == MapLayer.sets && !empty) Positioned(top: 0, right: 0, child: ShareButton(ShareKind.musculos, _period.name)),
+          ]),
           const SizedBox(height: 12),
           if (empty)
             _Empty(period: _period, onWider: (p) => setState(() => _period = p))
@@ -272,12 +278,17 @@ class _RecoveryList extends ConsumerWidget {
         _Row(
           color: recoveryColor(c, r.state),
           name: muscleLabel(r.muscle),
-          detail: r.feel != null
-              ? t.youSaid
-              : r.state == RecoveryState.ready
-                  ? null
-                  : [?switch (r.cause) { final cause? => t.because(cause.describe(today)), null => null }, t.readyIn(r.hoursLeft)].join(' · '),
-          value: '${t.recovery(r.state)} · ${t.percent(r.percent.round())}',
+          // El estado va bajo el nombre: al lado, los nombres largos se cortaban.
+          detail: [
+            t.recovery(r.state),
+            if (r.feel != null)
+              t.youSaid
+            else if (r.state != RecoveryState.ready) ...[
+              ?switch (r.cause) { final cause? => t.because(cause.describe(today)), null => null },
+              t.readyIn(r.hoursLeft),
+            ],
+          ].join(' · '),
+          value: t.percent(r.percent.round()),
           onTap: () => onOpen(r.muscle),
         ),
     ]);

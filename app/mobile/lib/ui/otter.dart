@@ -464,7 +464,7 @@ const _metal = {
 
 /// Color de un rango fuera de la medalla: barras, puntos y el mapa del cuerpo. En claro va
 /// más oscuro, porque la plata y el platino se pierden sobre la tarjeta.
-Color rankTint(AppColors c, Rank r) => c == AppColors.dark ? _metal[r]!.$1 : Color.lerp(_metal[r]!.$1, _metal[r]!.$2, 0.6)!;
+Color rankTint(AppColors c, Rank r) => c != AppColors.light ? _metal[r]!.$1 : Color.lerp(_metal[r]!.$1, _metal[r]!.$2, 0.6)!;
 
 /// Medalla: el dibujo en un disco y el borde del rango, con un punto por nivel para quien
 /// no distingue los colores. `badge` reemplaza los puntos por un texto corto ("10K").

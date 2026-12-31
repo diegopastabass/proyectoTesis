@@ -5,6 +5,7 @@ import 'package:asistente_deportivo/app/strength_providers.dart';
 import 'package:asistente_deportivo/core/strength/gyms.dart';
 import 'package:asistente_deportivo/features/strength/exercise_block.dart';
 import 'package:asistente_deportivo/features/strength/exercise_picker.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -291,5 +292,26 @@ Date;Workout Name;Duration;Exercise Name;Set Order;Weight;Reps;Distance;Seconds;
     expect(find.text('Editar ejercicio'), findsOneWidget);
     expect(find.text('Unir con otro'), findsOneWidget);
     expect(find.text('Borrar ejercicio'), findsOneWidget);
+  });
+
+  testWidgets('contar una sesión de otro día: lee cuánto duró y a qué hora fue', (tester) async {
+    final container = await bootApp(tester);
+    await go(tester, container, '/ia/fuerza');
+    await tester.enterText(find.byType(TextField).first, 'Ayer a las 19:00, 50 minutos: sentadilla 4 de 8 con 80');
+    await settle(tester);
+    await tester.tap(find.text('Ordenar con el asistente'));
+    await settle(tester);
+    expect(find.text('Salió de tu texto. Cámbialo si no fue así.'), findsOneWidget);
+    expect(find.text('Terminé a las 19:50'), findsOneWidget);
+    expect(find.text('Duró 50 min'), findsOneWidget);
+    // Se puede corregir con la rueda.
+    await tap(tester, find.text('Duró 50 min'));
+    expect(find.text('¿Cuánto duró?'), findsOneWidget);
+    await tester.drag(find.byType(CupertinoPicker).last, const Offset(0, -100));
+    await settle(tester);
+    await tester.tap(find.text('Listo'));
+    await settle(tester);
+    expect(find.text('Duró 50 min'), findsNothing);
+    expect(find.textContaining('Duró '), findsOneWidget);
   });
 }

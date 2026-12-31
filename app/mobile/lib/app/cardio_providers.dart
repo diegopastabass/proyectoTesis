@@ -722,6 +722,19 @@ class AutoPauseController extends Notifier<bool> {
 
 final autoPauseProvider = NotifierProvider.family<AutoPauseController, bool, Discipline>(AutoPauseController.new);
 
+/// Deporte elegido para salir: el último que se usó o el que pide el plan.
+class CardioDisciplineController extends Notifier<Discipline> {
+  @override
+  Discipline build() => Discipline.from(ref.read(localStoreProvider).cardioDiscipline);
+
+  void set(Discipline d) {
+    state = d;
+    ref.read(localStoreProvider).setCardioDiscipline(d.name);
+  }
+}
+
+final cardioDisciplineProvider = NotifierProvider<CardioDisciplineController, Discipline>(CardioDisciplineController.new);
+
 /// Meta elegida para la próxima salida de cada disciplina. Vale una vez: al empezar se gasta, y
 /// queda como «la última» para repetirla.
 class NextPlanController extends Notifier<RoutePlan?> {

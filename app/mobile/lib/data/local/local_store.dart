@@ -93,6 +93,11 @@ class LocalStore {
 
   Future<void> setRouteLiveActivity(bool on) => _prefs.setBool('route-live-activity', on);
 
+  /// Día desde el que las metas de comida siguen al entrenamiento (null = no lo siguen).
+  String? get trainingGoalsSince => _prefs.getString('training-goals-since');
+
+  Future<void> setTrainingGoalsSince(String? date) => date == null ? _prefs.remove('training-goals-since') : _prefs.setString('training-goals-since', date);
+
   bool? get routeBonus => _prefs.getBool('route-bonus');
 
   Future<void> setRouteBonus(bool on) => _prefs.setBool('route-bonus', on);
@@ -161,6 +166,11 @@ class LocalStore {
   String? usualSplit(String uid) => _prefs.getString('reparto-comidas:$uid');
 
   Future<void> setUsualSplit(String uid, String json) => _prefs.setString('reparto-comidas:$uid', json);
+
+  /// Resúmenes ya vistos ("month-2026-11-01"), para no volver a avisar de ellos.
+  Set<String> get seenRecaps => {...?_prefs.getStringList('resumenes-vistos')};
+
+  Future<void> setSeenRecaps(Set<String> ids) => _prefs.setStringList('resumenes-vistos', [...ids]);
 
   /// Lunes de la semana en que se cerró el aviso de la parte del cuerpo sin entrenar.
   String? get gapDismissedWeek => _prefs.getString('parte-sin-entrenar');

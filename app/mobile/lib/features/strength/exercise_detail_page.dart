@@ -29,6 +29,7 @@ import 'log_sheets.dart';
 import 'unit_history_widgets.dart';
 import '../../data/ai/ai_service.dart';
 import '../../l10n/l10n.dart';
+import '../share/share_page.dart';
 
 enum _Metric {
   e1rm,
@@ -156,6 +157,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
       onSelected: (run) => run(),
       itemBuilder: (_) => [
         item(Icons.tune, t.howToLog, _logMode),
+        if (exerciseHistory(widget.workouts, widget.id).isNotEmpty) item(Icons.ios_share, l10n.progress.shareRecord, () => context.push(sharePath(ShareKind.marca, widget.id))),
         if (e.custom) ...[
           item(Icons.edit_outlined, t.editExercise, () => _edit(e)),
           item(Icons.merge, t.mergeExercise, () => _merge(e)),

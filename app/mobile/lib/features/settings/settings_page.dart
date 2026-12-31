@@ -76,7 +76,7 @@ class SettingsPage extends ConsumerWidget {
             trailing: Icon(Icons.chevron_right, color: c.faint),
           ),
           ListTile(
-            onTap: () => context.push('/bienvenida/plan'),
+            onTap: () => context.push('/semana'),
             leading: const Icon(Icons.insights),
             title: Text(l10n.settings.weeklyPlan, style: TextStyle(fontSize: 14, color: c.fgStrong)),
             subtitle: Text(l10n.settings.weeklyPlanHint, style: TextStyle(fontSize: 12, color: c.muted)),

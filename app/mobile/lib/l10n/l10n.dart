@@ -10,6 +10,7 @@ library;
 
 import 'account.dart';
 import 'activity.dart';
+import 'adapt.dart';
 import 'ai.dart';
 import 'awards.dart';
 import 'body.dart';
@@ -27,6 +28,7 @@ import 'nutrition.dart';
 import 'pace.dart';
 import 'plan.dart';
 import 'programs.dart';
+import 'progress.dart';
 import 'quick.dart';
 import 'route.dart';
 import 'settings.dart';
@@ -67,6 +69,8 @@ class L10n {
   AwardsTexts get awards => const AwardsTexts();
   LoadTexts get load => const LoadTexts();
   PlanTexts get plan => const PlanTexts();
+  AdaptTexts get adapt => const AdaptTexts();
+  ProgressTexts get progress => const ProgressTexts();
   CardioTexts get cardio => const CardioTexts();
   RouteTexts get route => const RouteTexts();
   ProgramsTexts get programs => const ProgramsTexts();
@@ -121,6 +125,10 @@ class L10nEn implements L10n {
   LoadTexts get load => const LoadTextsEn();
   @override
   PlanTexts get plan => const PlanTextsEn();
+  @override
+  AdaptTexts get adapt => const AdaptTextsEn();
+  @override
+  ProgressTexts get progress => const ProgressTextsEn();
   @override
   CardioTexts get cardio => const CardioTextsEn();
   @override

@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/cardio_providers.dart';
 import '../../app/navigation.dart';
+import '../../app/plan_providers.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/ai/ai_models.dart';
@@ -72,7 +73,7 @@ class TrainingLoadPage extends ConsumerWidget {
       today: today,
       threshold: threshold,
       alerts: alerts,
-      plan: ref.watch(weeklyPlanProvider).value,
+      plan: ref.watch(upcomingPlanProvider),
       deficitPct: deficit != null && deficit > 0 ? deficit : null,
     );
 

@@ -67,7 +67,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Para que solo tú puedas ver tus fotos de progreso y tus medidas.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>NutriApp lee tus pasos de Apple Salud para mostrarlos en tu diario junto a tu alimentación.</string>
+	<string>NutriApp lee de Apple Salud tus pasos, para mostrarlos junto a tu alimentación, y tu sueño, si activas la preparación del día. No los guarda fuera de tu teléfono.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>NutriApp no escribe datos en Apple Salud por ahora; este permiso se usará para guardar tus entrenamientos.</string>
 	<key>UIApplicationSceneManifest</key>

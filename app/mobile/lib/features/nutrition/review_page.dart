@@ -83,7 +83,7 @@ class _WeeklyReviewPageState extends ConsumerState<WeeklyReviewPage> {
     if (!ok) return;
     final messenger = ScaffoldMessenger.of(context);
     final colors = context.colors;
-    context.canPop() ? context.pop() : context.go('/progreso');
+    context.canPop() ? context.pop() : context.go('/progreso/cuerpo');
     if (change && previous != null) {
       showUndoOn(messenger, colors, t.goalsChanged, () {
         nutrition.saveGoals(previous).ignore();

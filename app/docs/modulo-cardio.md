@@ -13,7 +13,7 @@
 | Guardar | `/cardio/guardar` | Título, descripción y disciplina; guardar, seguir grabando o descartar |
 | Historial | `/cardio/historial` | Resumen de la semana y actividades con miniatura de la ruta y estado del respaldo |
 | Detalle | `/cardio/historial/:id` | Mapa, métricas, perfil de altura y parciales por kilómetro; editar, cambiar disciplina, eliminar |
-| Imagen para historias | `/cardio/historial/:id/exportar` | PNG de 1080 × 1920 con la ruta en verde y las métricas; se comparte con el menú de iOS |
+| Compartir imagen | `/compartir/ruta/:id` | PNG para historias o cuadrado con el dibujo de la ruta y las métricas. El inicio y el final parten ocultos ([plan-preparacion-y-progreso.md](plan-preparacion-y-progreso.md) §6) |
 
 ### Fricción mínima al empezar
 

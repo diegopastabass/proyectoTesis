@@ -89,7 +89,7 @@ class WelcomeTexts {
   String get planEmpty => 'Primero, cuéntanos de ti';
   String get planEmptyText => 'Con 10 preguntas te armamos una semana de fuerza y cardio a tu medida.';
   String get answerQuestions => 'Responder el cuestionario';
-  String get start => 'Empezar';
+  String get seeWeek => 'Ver mi semana';
   String get showInStrength => 'Mostrar en Fuerza';
   String get leavePlan => 'Dejar el plan sugerido';
   String get acceptPlan => 'Aceptar el plan';
@@ -102,6 +102,8 @@ class WelcomeTexts {
   String get currentPlanText => 'Es una sugerencia: si un día no puedes, entrena otro.';
   String get newPlan => 'Plan nuevo según tus respuestas';
   String get newPlanText => 'Si lo aceptas, reemplaza al plan que tienes ahora.';
+  String get suggestedPlan => 'Plan sugerido según tus respuestas';
+  String get suggestedPlanText => 'Tu plan de ahora tiene cambios tuyos. Si aceptas este, los reemplaza.';
   String planProfile(Level level, Orientation orientation) => switch (orientation) {
         Orientation.strength => '${_level(level)}, con más fuerza que resistencia',
         Orientation.balanced => '${_level(level)}, con fuerza y resistencia parejas',
@@ -281,7 +283,7 @@ class WelcomeTextsEn implements WelcomeTexts {
   @override
   String get answerQuestions => 'Answer the questions';
   @override
-  String get start => 'Start';
+  String get seeWeek => 'See my week';
   @override
   String get showInStrength => 'Show in Strength';
   @override
@@ -306,6 +308,10 @@ class WelcomeTextsEn implements WelcomeTexts {
   String get newPlan => 'New plan based on your answers';
   @override
   String get newPlanText => 'If you accept it, it replaces the plan you have now.';
+  @override
+  String get suggestedPlan => 'Suggested plan from your answers';
+  @override
+  String get suggestedPlanText => 'Your current plan has your own changes. If you accept this one, it replaces them.';
   @override
   String planProfile(Level level, Orientation orientation) => switch (orientation) {
         Orientation.strength => '${_level(level)}, with more strength than endurance',

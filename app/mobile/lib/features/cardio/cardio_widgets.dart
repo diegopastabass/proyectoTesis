@@ -188,7 +188,7 @@ class DisciplinePicker extends StatelessWidget {
 
 /// Dibuja la ruta escalada al espacio disponible, sin mapa (miniaturas e imagen exportada).
 class RoutePainter extends CustomPainter {
-  RoutePainter(this.segments, {this.color = routeGreen, this.strokeWidth = 3, this.shadow = false, this.runs = const [], this.marks = const []});
+  RoutePainter(this.segments, {this.color = routeGreen, this.strokeWidth = 3, this.shadow = false, this.runs = const [], this.marks = const [], this.ends = true});
 
   final List<List<LatLng>> segments;
 
@@ -202,6 +202,9 @@ class RoutePainter extends CustomPainter {
 
   /// Sombra oscura para que la línea se vea sobre fotos claras.
   final bool shadow;
+
+  /// Marca dónde empieza y dónde termina.
+  final bool ends;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -257,7 +260,7 @@ class RoutePainter extends CustomPainter {
       canvas.drawCircle(at(m), strokeWidth * 2, Paint()..color = Colors.white);
       canvas.drawCircle(at(m), strokeWidth * 1.3, Paint()..color = Colors.deepOrange);
     }
-    // Inicio y fin.
+    if (!ends) return;
     final first = segments.firstWhere((s) => s.isNotEmpty, orElse: () => const []);
     final last = segments.lastWhere((s) => s.isNotEmpty, orElse: () => const []);
     if (first.isNotEmpty) canvas.drawCircle(at(first.first), strokeWidth * 1.3, Paint()..color = color);
@@ -268,7 +271,7 @@ class RoutePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(RoutePainter old) => old.segments != segments || old.color != color || old.strokeWidth != strokeWidth || old.runs != runs || old.marks != marks;
+  bool shouldRepaint(RoutePainter old) => old.segments != segments || old.color != color || old.strokeWidth != strokeWidth || old.runs != runs || old.marks != marks || old.ends != ends;
 }
 
 /// Una foto en el mapa.

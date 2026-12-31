@@ -2,6 +2,8 @@
 library;
 
 import '../core/nutrition/models.dart';
+import '../core/progress/period.dart';
+import 'progress.dart';
 
 class NoticesTexts {
   const NoticesTexts();
@@ -19,6 +21,16 @@ class NoticesTexts {
   String get trainToday => 'Hoy toca entrenar';
   String trainRoutine(String? routine) => 'Te toca $routine. ¡A darle!';
   String get trainAny => 'Tu sesión de fuerza te espera.';
+  String get cardioToday => 'Hoy toca cardio';
+  String get cardioAny => 'Una salida corta también cuenta.';
+  String cardioSession(String name, int minutes) => '$name, $minutes min. Si hoy no puedes, cámbiala de día.';
+  String get waterTitle => '¿Un vaso de agua?';
+  String waterSoFar(int ml, int goal) => 'Llevas $ml ml de $goal.';
+  String get waterBody => 'Anótalo y sigue la cuenta del día.';
+  String get weighTitle => 'Hoy toca pesarte';
+  String get weighBody => 'En ayunas y con poca ropa se compara mejor.';
+  String recapTitle(Period p) => '${const ProgressTexts().yours(p)} en resumen';
+  String get recapBody => 'Lo mejor, lo que cambió y qué sigue.';
   String streakAtRisk(int days) => 'Tu racha de $days ${days == 1 ? 'día' : 'días'} está en riesgo';
   String get keepStreak => 'Mantén tu racha';
   String get streakBody => 'Registra una comida o un entrenamiento antes de medianoche.';
@@ -52,6 +64,26 @@ class NoticesTextsEn implements NoticesTexts {
   String trainRoutine(String? routine) => "It's $routine today. Let's go!";
   @override
   String get trainAny => 'Your strength workout is waiting for you.';
+  @override
+  String get cardioToday => 'Today is a cardio day';
+  @override
+  String get cardioAny => 'A short outing counts too.';
+  @override
+  String cardioSession(String name, int minutes) => "$name, $minutes min. If today doesn't work, move it to another day.";
+  @override
+  String get waterTitle => 'Time for a glass of water?';
+  @override
+  String waterSoFar(int ml, int goal) => "You're at $ml of $goal ml.";
+  @override
+  String get waterBody => 'Log it to keep track of your day.';
+  @override
+  String get weighTitle => 'Weigh-in day';
+  @override
+  String get weighBody => 'Before breakfast and in light clothes, numbers compare better.';
+  @override
+  String recapTitle(Period p) => '${const ProgressTextsEn().yours(p)} in review';
+  @override
+  String get recapBody => 'The highlights, what changed and what comes next.';
   @override
   String streakAtRisk(int days) => 'Your $days-day streak is at risk${days == 1 ? '' : ''}';
   @override

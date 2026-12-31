@@ -40,6 +40,7 @@ import '../core/suggestions/alerts.dart';
 import '../core/suggestions/profile.dart';
 import '../core/suggestions/reason.dart';
 import '../core/training/load.dart';
+import '../core/suggestions/week_plan.dart';
 import '../core/suggestions/weekly_plan.dart';
 import '../data/assets/catalog_assets.dart';
 import '../data/ai/ai_service.dart';
@@ -51,7 +52,10 @@ import '../data/repositories.dart';
 import '../l10n/l10n.dart';
 import '../platform/home_widget/home_widget_service.dart';
 import '../platform/platform_providers.dart';
+import 'day_goal_providers.dart';
 import 'language.dart';
+import 'plan_providers.dart';
+import 'progress_providers.dart';
 import 'cardio_providers.dart';
 import 'config.dart';
 
@@ -81,6 +85,9 @@ final aiServiceProvider = Provider<AiService>((ref) {
   }
   return ref.watch(backendProvider).kind == BackendKind.memory ? const DemoAiService() : const OffAiService();
 });
+
+/// La hora, para poder fijarla en las pruebas.
+final clockProvider = Provider<DateTime Function()>((_) => DateTime.now);
 
 /// Fecha de hoy. Cambia sola a la medianoche y al volver a abrir la app (ver
 /// `NotificationHost`): lo que se calcula con ella se rehace ese mismo momento.
@@ -298,10 +305,15 @@ final routeWindowKcalProvider = Provider<double>((ref) {
   return ref.watch(routeBonusesProvider).entries.where((e) => e.key.compareTo(from) >= 0 && e.key.compareTo(today) < 0).fold(0.0, (s, e) => s + e.value.fold(0, (t, b) => t + b.kcal));
 });
 
-/// Objetivos de un día: los propios más el gasto de las rutas de ese día.
+/// Objetivos de un día: los propios más el gasto de las rutas de ese día o, si la persona lo
+/// activó, los que siguen a su entrenamiento.
 final dayGoalsProvider = Provider.family<Goals?, String>((ref, date) {
   final base = ref.watch(goalsProvider).value;
   if (base == null) return null;
+  final since = ref.watch(trainingGoalsProvider);
+  if (since != null && date.compareTo(since) >= 0) {
+    if (ref.watch(dayTargetProvider(date)) case final target?) return target.goals;
+  }
   return addRouteBonus(base, ref.watch(routeBonusKcalProvider(date)));
 });
 
@@ -704,12 +716,14 @@ final pendingMilestoneProvider = Provider<int?>((ref) {
 
 final trainingPlanProvider = StreamProvider<TrainingPlan>((ref) => _forUser(ref, ref.watch(backendProvider).profile.watchTrainingPlan));
 
-/// Rutina que toca según el programa que se sigue (null sin programa).
+/// Rutina que toca: la de la próxima sesión de la semana o, sin plan semanal, la que sigue en
+/// el programa (null sin programa).
 final nextRoutineProvider = Provider<Routine?>((ref) {
   final plan = ref.watch(trainingPlanProvider).value;
   final data = ref.watch(strengthDataProvider).value;
   if (plan == null || data == null) return null;
-  final id = nextRoutineId(plan, data.workouts);
+  // Vienen en el orden en que se harán.
+  final id = ref.watch(upcomingRoutinesProvider).values.firstOrNull ?? nextRoutineId(plan, data.workouts);
   return data.routines.where((r) => r.id == id).firstOrNull;
 });
 
@@ -784,7 +798,7 @@ final fatigueAlertsProvider = Provider<AsyncValue<List<FatigueAlert>>>((ref) {
         now: DateTime.now(),
         workouts: workouts.requireValue,
         cardio: cardio.requireValue,
-        plan: ref.watch(weeklyPlanProvider).value,
+        plan: ref.watch(upcomingPlanProvider),
         days: ref.watch(loggedDaysProvider).value ?? const [],
         dailyExpenditure: ref.watch(dailyExpenditureProvider),
         ratioThreshold: ref.watch(fatigueThresholdProvider),
@@ -822,7 +836,7 @@ final reminderPlanProvider = Provider<List<PlannedReminder>?>((ref) {
   ref.watch(reminderClockProvider);
   final settings = ref.watch(reminderSettingsProvider);
   if (ref.watch(sessionUserProvider) == null || !settings.any) return const [];
-  final now = DateTime.now();
+  final now = ref.watch(clockProvider)();
   final today = toDateKey(now);
   final entries = ref.watch(dayEntriesProvider(today));
   final workouts = ref.watch(workoutsProvider);
@@ -830,22 +844,41 @@ final reminderPlanProvider = Provider<List<PlannedReminder>?>((ref) {
   final streak = ref.watch(streakProvider);
   if (!entries.hasValue || !workouts.hasValue || !plan.hasValue || !streak.hasValue) return null;
   final alerts = settings.fatigue ? ref.watch(fatigueAlertsProvider).value ?? const <FatigueAlert>[] : const <FatigueAlert>[];
+  final week = settings.training || settings.cardio ? ref.watch(upcomingPlanProvider) : null;
+  final names = week == null ? const <String, String>{} : ref.watch(upcomingNamesProvider);
   final reminders = planReminders(
     settings,
     ReminderContext(
       now: now,
       mealsLoggedToday: entries.requireValue.map((e) => e.meal).toSet(),
       trainedToday: workouts.requireValue.any((w) => w.date == today),
+      cardioToday: settings.cardio && (ref.watch(cardioActivitiesProvider).value?.any((a) => a.date == today) ?? false),
       trainingWeekdays: plan.requireValue.weekdays,
       nextRoutine: ref.watch(nextRoutineProvider)?.name,
+      sessions: week == null
+          ? null
+          : {
+              for (var d = 1; d <= 7; d++) d: [for (final s in week.on(d)) (name: names[s.id] ?? s.title, cardio: s.kind == SessionKind.cardio, minutes: s.minutes)],
+            },
+      waterMl: settings.water ? ref.watch(waterProvider(today)).value ?? 0 : 0,
+      waterGoalMl: ref.watch(waterGoalProvider),
+      weighedToday: settings.weigh && (ref.watch(weightsProvider).value?.any((w) => w.date == today) ?? false),
       // Con la racha oculta, ningún aviso la nombra.
       streak: ref.watch(streakVisibleProvider) ? streak.requireValue.current : 0,
       activeToday: streak.requireValue.activeToday,
       restWeekdays: ref.watch(streakRestDaysProvider).value ?? const {},
+      recaps: settings.recap ? ref.watch(comingRecapsProvider) : const {},
     ),
   );
-  return [...reminders, ...fatigueReminders(alerts, now: now, trainingAt: settings.trainingAt)]..sort((a, b) => a.at.compareTo(b.at));
+  final all = [...reminders, ...fatigueReminders(alerts, now: now, trainingAt: settings.trainingAt)]..sort((a, b) => a.at.compareTo(b.at));
+  return all.take(maxReminders).toList();
 });
+
+/// A qué hora conviene avisar según cuándo suele entrenar (null si aún no se sabe).
+final usualNoticesProvider = Provider<({int? strength, int? cardio})>((ref) => (
+      strength: usualNotice((ref.watch(workoutsProvider).value ?? const []).map((w) => w.startedAt)),
+      cardio: usualNotice((ref.watch(cardioActivitiesProvider).value ?? const []).map((a) => a.startedAt)),
+    ));
 
 /// Resumen del día para los widgets de la pantalla de inicio (null mientras cargan los datos).
 final homeWidgetDataProvider = Provider<HomeWidgetData?>((ref) {
@@ -933,6 +966,9 @@ enum UiFlag {
 
   /// Pide Face ID para ver las fotos y las medidas.
   bodyLocked,
+
+  /// Usa el sueño de Apple Salud en la preparación del día.
+  sleepConnected,
 }
 
 final localFlagProvider = NotifierProvider.family<LocalFlagController, bool, UiFlag>(LocalFlagController.new);
@@ -1247,6 +1283,7 @@ class StrengthActions {
     final program = programById(plan.programId);
     var created = 0;
     if (program != null) created = await adoptProgram(program, weekdays: plan.strengthWeekdays, offset: plan.routineOffset);
+    await saveSettingsDoc(_ref, SettingsDoc.weeks, forgetWeeks(await readSettingsDoc(_ref, SettingsDoc.weeks), todayKey()));
     await _ref.read(backendProvider).profile.saveWeeklyPlan(_uid, plan.accepted(todayKey()));
     return created;
   }

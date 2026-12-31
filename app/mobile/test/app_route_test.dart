@@ -284,7 +284,8 @@ void main() {
     final saved = container.read(cardioActivitiesProvider).value!.single;
     expect((saved.manual, saved.sport, saved.stats.durationS, saved.syncState), (true, OtherSport.swimming, 2400, SyncState.synced));
     expect(find.text('Natación · Anotada a mano'), findsOneWidget);
-    expect(container.read(streakProvider).value!.activeToday, isTrue);
+    // Pasada la medianoche, una sesión que termina ahora empezó ayer.
+    expect(container.read(streakProvider).value!.activeToday, saved.date == todayKey());
     expect(container.read(routeBonusKcalProvider(saved.date)), 317);
   });
 

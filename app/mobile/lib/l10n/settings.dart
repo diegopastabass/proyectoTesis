@@ -46,21 +46,34 @@ class SettingsTexts {
   String get training => 'Entrenamiento';
   String get trainingProgramHint => 'Dice qué rutina de tu programa sigue';
   String get trainingDaysHint => 'Los días que elijas, si aún no entrenas';
+  String get cardioDaysHint => 'Los días que elijas, si aún no sales';
+  String get planDaysHint => 'Los días de tu plan, con la sesión que toca';
+  String get daysFromWeek => 'Los días salen de tu semana. Si mueves una sesión, el aviso se mueve con ella.';
   String get fatigueAlerts => 'Alertas de fatiga';
   String get fatigueAlertsHint => 'El día de una sesión exigente si vienes con mucha carga, 2 h antes de tu hora de entrenar';
   String get programDays => 'Días de tu programa';
-  String get trainingDays => 'Días de entrenamiento';
-  String get streak => 'Racha';
+  String get strengthDays => 'Días de fuerza';
+  String get cardioDays => 'Días de cardio';
+  String get waterAndWeight => 'Agua y peso';
+  String get water => 'Agua';
+  String get waterHint => 'De 9:00 a 21:00. Si vas al día con tu meta, no suena';
+  String get howOften => 'Cada cuánto';
+  String everyHours(int h) => 'Cada $h h';
+  String get weighIn => 'Pesarme';
+  String get weighInHint => 'Los días que elijas, si aún no te pesas';
+  String get weighDays => 'Días para pesarte';
+  String get progress => 'Progreso';
+  String get recapReady => 'Resumen listo';
+  String recapReadyHint(String time) => 'Al cerrar la semana, el mes y el año, a las $time';
   String get streakAtRisk => 'Racha en riesgo';
   String get streakAtRiskHint => 'Si llega la noche y aún no registras nada';
   String get nextReminders => 'Próximos avisos';
-  String get remindersHow => 'Los avisos se programan en el teléfono para los próximos 7 días y se actualizan al registrar: si ya anotaste el almuerzo o entrenaste, el aviso de hoy no llega. Las preferencias son de este dispositivo; los días de entrenamiento se comparten con tu cuenta.';
+  String get remindersHow => 'Los avisos se programan en el teléfono para los próximos 7 días y se actualizan al registrar: si ya anotaste el almuerzo, entrenaste o te pesaste, el aviso de hoy no llega. Los del agua se programan para hoy y mañana. Las preferencias son de este dispositivo; los días de fuerza se comparten con tu cuenta.';
   String get notificationsAllowed => 'Notificaciones permitidas.';
   String get notificationsBlocked => 'iOS tiene bloqueadas las notificaciones de la app. Actívalas en Ajustes.';
   String get notificationsWillAsk => 'Al activar un recordatorio, iOS te pedirá permiso.';
   String get notificationsOnIphone => 'Las notificaciones funcionan en el iPhone. Aquí puedes revisar qué avisos se programarían.';
   String get allow => 'Permitir';
-  String trainOn(String weekday) => 'Entrenar el $weekday';
   String get signOutAsk => '¿Cerrar sesión?';
   String get signOut => 'Cerrar sesión';
   String get leave => 'Salir';
@@ -179,15 +192,43 @@ class SettingsTextsEn implements SettingsTexts {
   @override
   String get trainingDaysHint => "On the days you choose, if you haven't trained yet";
   @override
+  String get cardioDaysHint => "On the days you choose, if you haven't been out yet";
+  @override
+  String get planDaysHint => 'On the days of your plan, with the session that is due';
+  @override
+  String get daysFromWeek => 'The days come from your week. If you move a session, its reminder moves with it.';
+  @override
   String get fatigueAlerts => 'Fatigue alerts';
   @override
   String get fatigueAlertsHint => 'On the day of a hard session if your load is high, 2 h before your training time';
   @override
   String get programDays => 'Days of your program';
   @override
-  String get trainingDays => 'Training days';
+  String get strengthDays => 'Strength days';
   @override
-  String get streak => 'Streak';
+  String get cardioDays => 'Cardio days';
+  @override
+  String get waterAndWeight => 'Water and weight';
+  @override
+  String get water => 'Water';
+  @override
+  String get waterHint => "From 9:00 to 21:00. If you're on track for your goal, it stays quiet";
+  @override
+  String get howOften => 'How often';
+  @override
+  String everyHours(int h) => 'Every $h h';
+  @override
+  String get weighIn => 'Weigh-in';
+  @override
+  String get weighInHint => "On the days you choose, if you haven't weighed in yet";
+  @override
+  String get weighDays => 'Weigh-in days';
+  @override
+  String get progress => 'Progress';
+  @override
+  String get recapReady => 'Recap ready';
+  @override
+  String recapReadyHint(String time) => 'When a week, a month or a year closes, at $time';
   @override
   String get streakAtRisk => 'Streak at risk';
   @override
@@ -195,7 +236,7 @@ class SettingsTextsEn implements SettingsTexts {
   @override
   String get nextReminders => 'Next reminders';
   @override
-  String get remindersHow => "Reminders are scheduled on your phone for the next 7 days and updated when you log: if you've already logged lunch or trained, today's reminder doesn't arrive. These preferences belong to this device; your training days are shared with your account.";
+  String get remindersHow => "Reminders are scheduled on your phone for the next 7 days and updated when you log: if you've already logged lunch, trained or weighed in, today's reminder doesn't arrive. Water reminders are scheduled for today and tomorrow. These preferences belong to this device; your strength days are shared with your account.";
   @override
   String get notificationsAllowed => 'Notifications allowed.';
   @override
@@ -206,8 +247,6 @@ class SettingsTextsEn implements SettingsTexts {
   String get notificationsOnIphone => 'Notifications work on the iPhone. Here you can check which reminders would be scheduled.';
   @override
   String get allow => 'Allow';
-  @override
-  String trainOn(String weekday) => 'Train on $weekday';
   @override
   String get signOutAsk => 'Sign out?';
   @override

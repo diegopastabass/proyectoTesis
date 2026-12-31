@@ -22,30 +22,19 @@ Future<void> finish(WidgetTester tester, {bool pending = true, int? rpe}) async 
 
 void main() {
   testWidgets('el historial con mil sesiones arma solo las filas a la vista', (tester) async {
-    final container = await bootApp(tester);
-    final repository = container.read(backendProvider).strength;
-    final example = container.read(workoutsProvider).value!.first;
-    await tester.runAsync(() async {
-      for (var i = 0; i < 1000; i++) {
-        final start = example.startedAt - i * 2 * Duration.millisecondsPerDay;
-        await repository.saveWorkout(
+    final container = await bootApp(tester, historyWeeks: 360);
+    // Una con nombre propio, ochenta sesiones atrás.
+    final old = ([...container.read(workoutsProvider).value!]..sort((a, b) => b.startedAt.compareTo(a.startedAt)))[80];
+    await tester.runAsync(() => container.read(backendProvider).strength.saveWorkout(
           demoUser.uid,
-          NewWorkout(
-            routineId: null,
-            name: 'Sesión $i',
-            date: toDateKey(DateTime.fromMillisecondsSinceEpoch(start)),
-            startedAt: start,
-            finishedAt: start + 3600000,
-            exercises: example.exercises,
-          ),
-        );
-      }
-    });
+          NewWorkout(routineId: null, name: 'Sesión marcada', date: old.date, startedAt: old.startedAt - 7200000, finishedAt: old.startedAt - 3600000, exercises: old.exercises),
+        ));
     await go(tester, container, '/fuerza/historial');
     expect(container.read(workoutsProvider).value!.length, greaterThanOrEqualTo(1000));
     expect(find.byType(CardRow).evaluate().length, lessThan(60));
-    await tester.scrollUntilVisible(find.text('Sesión 80'), 600, scrollable: find.descendant(of: find.byType(PageBody), matching: find.byType(Scrollable)).first);
-    expect(find.text('Sesión 80'), findsOneWidget);
+    expect(find.text('Sesión marcada'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Sesión marcada'), 600, scrollable: find.descendant(of: find.byType(PageBody), matching: find.byType(Scrollable)).first);
+    expect(find.text('Sesión marcada'), findsOneWidget);
   });
 
   testWidgets('CU-02: la sesión contada pide elegir lo que no reconoce y se abre como entrenamiento', (tester) async {
@@ -237,7 +226,8 @@ void main() {
     expect(find.text('Nivel intermedio, con fuerza y resistencia parejas'), findsOneWidget);
     expect(find.text('¿Por qué este plan?'), findsOneWidget);
     await tap(tester, find.text('Aceptar el plan'));
-    expect(find.text('Es tu plan de esta semana'), findsOneWidget);
+    expect(find.text('Tu semana'), findsOneWidget);
+    expect(find.text('Agregar sesión'), findsOneWidget);
 
     final strengthRepo = container.read(backendProvider).strength;
     final weekly = (await tester.runAsync(() => profileRepo.watchWeeklyPlan(demoUser.uid).first))!;
@@ -252,7 +242,7 @@ void main() {
     await settle(tester);
     expect(await tester.runAsync(() => strengthRepo.watchRoutines(demoUser.uid).first), hasLength(routines.length));
 
-    await tap(tester, find.text('Empezar'));
+    await go(tester, container, '/fuerza');
     expect(find.textContaining(RegExp('Hoy en tu plan|Hoy descansas')), findsOneWidget);
 
     // Quien tiene su propio entrenamiento puede dejar el plan (y su programa).

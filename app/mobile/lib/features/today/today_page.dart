@@ -10,7 +10,9 @@ import 'package:go_router/go_router.dart';
 import '../../app/awards_providers.dart';
 import '../../app/body_providers.dart';
 import '../../app/navigation.dart';
+import '../../app/plan_providers.dart';
 import '../../app/privacy.dart';
+import '../../app/progress_providers.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/today_providers.dart';
@@ -30,8 +32,10 @@ import '../awards/award_widgets.dart';
 import '../muscles/muscles_page.dart';
 import '../nutrition/pace_card.dart';
 import '../nutrition/review_page.dart';
+import '../progress/recap_page.dart' show RecapCardInvite;
 import '../nutrition/weight_sheet.dart';
 import 'customize_sheet.dart';
+import 'readiness_card.dart';
 import 'reminders_card.dart';
 import 'training_card.dart';
 
@@ -58,8 +62,10 @@ class TodayPage extends ConsumerWidget {
     final streak = ref.watch(streakVisibleProvider);
     for (final card in cards) {
       if (card == TodayCard.streak && !streak) continue;
+      if (card == TodayCard.readiness && !ref.watch(readinessVisibleProvider)) continue;
       final Widget child = switch (card) {
         TodayCard.food => _FoodCard(date: today),
+        TodayCard.readiness => const ReadinessCard(),
         TodayCard.training => const TrainingCard(),
         TodayCard.muscles => const _MusclesCard(),
         TodayCard.steps => _StepsTile(date: today),
@@ -93,7 +99,11 @@ class TodayPage extends ConsumerWidget {
         ),
       ]),
       if (setup) const _SetupCard() else if (ref.watch(remindersOfferProvider)) const RemindersCard(),
-      if (reviewWeekday(today) && ref.watch(reviewPendingProvider)) const ReviewCard(),
+      // De a uno: el resumen lleva a revisar las metas de comida.
+      if (ref.watch(recapReadyProvider) case final period?)
+        RecapCardInvite(period)
+      else if (reviewWeekday(today) && ref.watch(reviewPendingProvider))
+        const ReviewCard(),
       ...blocks,
       if (blocks.isEmpty)
         AppCard(
@@ -485,7 +495,7 @@ class _WeightTile extends ConsumerWidget {
         _ => '${formatKgValue(last.kg)} kg',
       },
       caption: last == null ? t.noWeight : (shown.weight ? capitalize(_when(last.date, ref.watch(todayProvider))) : l10n.tracking.lastEntry),
-      onTap: () => context.go('/progreso'),
+      onTap: () => context.go('/progreso/cuerpo'),
       action: _RoundButton(icon: Icons.add, label: t.logWeight, onPressed: () => showWeightSheet(context, ref)),
     );
   }

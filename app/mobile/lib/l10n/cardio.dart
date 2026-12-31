@@ -130,11 +130,8 @@ class CardioTexts {
   String get waitingGps => 'Esperando señal del GPS…';
   String get osmMap => 'Mapa de OpenStreetMap';
   String get shareOnIphone => 'Compartir la imagen funciona en el iPhone.';
-  String get storyImage => 'Imagen para historias';
   String get transparent => 'Transparente';
-  String get darkBackground => 'Fondo oscuro';
   String get share => 'Compartir';
-  String get shareHint => 'Se abre el menú para compartir de iOS: elige Instagram para ponerla en una historia o "Guardar imagen" para dejarla en Fotos. Con fondo transparente, la ruta y los datos quedan sobre tu foto.';
   String get noticesOff => 'Las notificaciones están desactivadas: verás los avisos solo en la pantalla de la ruta.';
   String get fuelingPitch => 'En rutas de más de 1 h conviene comer. Te recordamos cuándo.';
   String get whatDoYouCarry => '¿Qué llevas?';
@@ -449,15 +446,9 @@ class CardioTextsEn implements CardioTexts {
   @override
   String get shareOnIphone => 'Sharing the image works on the iPhone.';
   @override
-  String get storyImage => 'Image for stories';
-  @override
   String get transparent => 'Transparent';
   @override
-  String get darkBackground => 'Dark background';
-  @override
   String get share => 'Share';
-  @override
-  String get shareHint => 'The iOS share menu opens: choose Instagram to add it to a story, or "Save Image" to keep it in Photos. With a transparent background, the route and the data sit on top of your photo.';
   @override
   String get noticesOff => "Notifications are off: you'll only see the reminders on the route screen.";
   @override

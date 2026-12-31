@@ -15,12 +15,12 @@ import '../../core/common/date.dart';
 import '../../core/common/numbers.dart';
 import '../../core/strength/programs.dart';
 import '../../core/suggestions/profile.dart';
-import '../../core/suggestions/reason.dart';
 import '../../core/suggestions/weekly_plan.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
+import '../plan/reason_tile.dart';
 import '../strength/strength_home_page.dart';
 import '../today/reminders_card.dart';
 import 'figure_picker.dart';
@@ -286,7 +286,7 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
     if (!ok) return;
     ref.read(localFlagProvider(UiFlag.weeklyPlanCardHidden).notifier).set(false);
     showToast(context, created > 0 ? l10n.welcome.planDoneWith(created) : l10n.welcome.planDone);
-    if (widget.welcome) context.go('/bienvenida/listo');
+    widget.welcome ? context.go('/bienvenida/listo') : context.pushReplacement('/semana');
   }
 
   @override
@@ -324,7 +324,7 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
       appBar: AppBar(title: BarTitle(t.plan)),
       bottomNavigationBar: BottomActions(children: [
         if (isCurrent) ...[
-          FilledButton(onPressed: () => context.go('/fuerza'), child: Text(t.start)),
+          FilledButton(onPressed: () => context.push('/semana'), child: Text(t.seeWeek)),
           ButtonRow(children: [
             if (ref.watch(localFlagProvider(UiFlag.weeklyPlanCardHidden)))
               TextButton(
@@ -358,7 +358,7 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
         if (isCurrent)
           InfoNote(icon: Icons.check_circle, color: c.success, title: t.currentPlan, text: t.currentPlanText)
         else if (saved != null)
-          InfoNote(icon: Icons.update, color: c.warning, title: t.newPlan, text: t.newPlanText),
+          InfoNote(icon: Icons.update, color: c.warning, title: saved.edited ? t.suggestedPlan : t.newPlan, text: saved.edited ? t.suggestedPlanText : t.newPlanText),
         if (isCurrent && ref.watch(remindersOfferProvider)) const RemindersCard(),
         AppCard(
           padding: const EdgeInsets.all(14),
@@ -415,7 +415,7 @@ class _WeeklyPlanPageState extends ConsumerState<WeeklyPlanPage> {
             }(),
         ]),
         CardList(header: CardHeader(t.whyPlan, icon: Icons.help_outline), children: [
-          for (final r in plan.why) _ReasonTile(r),
+          for (final r in plan.why) ReasonTile(r),
         ]),
         Text(
           t.planNotice,
@@ -441,28 +441,4 @@ bool _sameSessions(WeeklyPlan a, WeeklyPlan b) {
     if (x.weekday != y.weekday || x.kind != y.kind || x.title != y.title || x.minutes != y.minutes) return false;
   }
   return true;
-}
-
-class _ReasonTile extends StatelessWidget {
-  const _ReasonTile(this.reason);
-
-  final Reason reason;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.only(top: 2), child: Icon(Icons.check, size: 16, color: c.primary)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(reason.text, style: TextStyle(fontSize: 13, height: 1.35, color: c.fg)),
-            if (reason.source != null) Text(Sources.label(reason.source!), style: TextStyle(fontSize: 10, color: c.faint)),
-          ]),
-        ),
-      ]),
-    );
-  }
 }

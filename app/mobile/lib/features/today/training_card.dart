@@ -3,14 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/cardio_providers.dart';
+import '../../app/body_providers.dart' show reviewWeekday;
 import '../../app/navigation.dart';
+import '../../app/plan_providers.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/today_providers.dart';
+import '../../core/common/date.dart';
 import '../../core/suggestions/today.dart';
+import '../../core/suggestions/week_plan.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 import '../cardio/cardio_widgets.dart';
+import '../plan/session_sheet.dart';
+import '../plan/start_session.dart';
 import '../strength/start_workout.dart';
 import 'today_page.dart';
 
@@ -29,8 +35,12 @@ void openSuggestion(BuildContext context, WidgetRef ref, TodaySuggestion s) {
       final routine = ref.read(routinesProvider).value?.where((r) => r.id == s.routineId).firstOrNull;
       if (routine != null) openRoutine(context, ref, routine);
     case TodayKind.cardio:
-      if (s.discipline case final d?) ref.read(localStoreProvider).setCardioDiscipline(d.name);
-      context.go('/cardio', extra: newRequest());
+      if (s.session case final planned?) {
+        startSession(context, ref, planned);
+      } else {
+        if (s.discipline case final d?) ref.read(cardioDisciplineProvider.notifier).set(d);
+        context.go('/cardio');
+      }
     case TodayKind.done:
       if (s.workoutId case final id?) context.openDetail('/fuerza/historial/$id');
     case TodayKind.questionnaire:
@@ -101,10 +111,21 @@ class _TrainingCardState extends ConsumerState<TrainingCard> {
     if (workout != null) return _live(Icons.fitness_center, workout, t.backToWorkout, '/fuerza/entrenar');
 
     final setup = ref.watch(setupPendingProvider);
+    final week = ref.watch(weekProgressProvider(ref.watch(thisMondayProvider)));
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        TodayHeader(Icons.fitness_center, t.training, link: false),
+        if (week == null)
+          Padding(padding: const EdgeInsets.only(top: 12), child: TodayHeader(Icons.fitness_center, t.training, link: false))
+        else
+          // Con un plan, el encabezado lleva a la semana completa.
+          InkWell(
+            onTap: () => context.push('/semana'),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 2),
+              child: TodayHeader(Icons.fitness_center, t.training, note: l10n.adapt.weekNote(week.doneCount, week.expected)),
+            ),
+          ),
         const SizedBox(height: 10),
         AsyncView(
           ref.watch(todaySuggestionsProvider),
@@ -114,6 +135,8 @@ class _TrainingCardState extends ConsumerState<TrainingCard> {
             return _suggestions(list);
           },
         ),
+        const _LateSession(),
+        const _AdjustRow(),
       ]),
     );
   }
@@ -182,6 +205,78 @@ class _TrainingCardState extends ConsumerState<TrainingCard> {
         ),
       ] else
         const SizedBox(height: 8),
+    ]);
+  }
+}
+
+/// La sesión de esta semana que quedó sin hacer: se ofrece otro día o saltarla (CU-42).
+class _LateSession extends ConsumerWidget {
+  const _LateSession();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final late = ref.watch(lateSessionsProvider);
+    final monday = ref.watch(thisMondayProvider);
+    final week = ref.watch(planWeekProvider(monday));
+    if (late.isEmpty || week == null) return const SizedBox.shrink();
+    final c = context.colors;
+    final t = l10n.adapt;
+    final s = late.first;
+    final today = fromDateKey(ref.watch(todayProvider)).weekday;
+    final to = bestDay(s.session, [for (final o in week.sessions) if (!o.skipped && o.id != s.id) o.session], from: today) ?? today;
+    final name = ref.watch(weekNamesProvider(monday))[s.id] ?? s.session.title;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Divider(),
+      const SizedBox(height: 10),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.schedule, size: 18, color: c.muted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            [t.lateSession(name, s.weekday), if (late.length > 1) t.moreLate(late.length - 1)].join('. '),
+            style: TextStyle(fontSize: 14, height: 1.35, color: c.fg),
+          ),
+        ),
+      ]),
+      const SizedBox(height: 8),
+      ButtonRow(children: [
+        OutlinedButton(onPressed: () => applyPlanChange(context, ref, t.moved(to), (a) => a.move(monday, s.id, to), close: false), child: Text(t.moveTo(to, today: today), textAlign: TextAlign.center)),
+        TextButton(onPressed: () => applyPlanChange(context, ref, t.sessionSkipped, (a) => a.skip(monday, s.id), icon: Icons.remove_circle_outline, close: false), child: Text(t.skip, textAlign: TextAlign.center)),
+      ]),
+      const SizedBox(height: 6),
+    ]);
+  }
+}
+
+/// Los primeros días de la semana, la propuesta de subir, bajar o descargar (R29.3).
+class _AdjustRow extends ConsumerWidget {
+  const _AdjustRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final proposal = ref.watch(volumeProposalProvider);
+    if (proposal == null || !proposal.changes || ref.watch(volumeAnswerProvider) != null || !reviewWeekday(ref.watch(todayProvider))) return const SizedBox.shrink();
+    final c = context.colors;
+    final t = l10n.adapt;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Divider(),
+      InkWell(
+        onTap: () => context.push('/semana'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Row(children: [
+            Icon(Icons.tune, size: 20, color: c.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(t.weeklyAdjust, style: TextStyle(fontSize: 12.5, color: c.muted)),
+                Text(t.advice(proposal.advice), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+              ]),
+            ),
+            Icon(Icons.chevron_right, size: 20, color: c.faint),
+          ]),
+        ),
+      ),
     ]);
   }
 }

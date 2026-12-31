@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:asistente_deportivo/app/app.dart';
 import 'package:asistente_deportivo/app/cardio_providers.dart';
 import 'package:asistente_deportivo/app/failures.dart';
+import 'package:asistente_deportivo/app/progress_providers.dart';
 import 'package:asistente_deportivo/app/providers.dart';
 import 'package:asistente_deportivo/app/router.dart';
 import 'package:asistente_deportivo/core/activity/models.dart';
@@ -26,6 +27,8 @@ import 'package:asistente_deportivo/core/cardio/fueling.dart';
 import 'package:asistente_deportivo/core/common/date.dart';
 import 'package:asistente_deportivo/core/nutrition/models.dart';
 import 'package:asistente_deportivo/core/nutrition/seed.dart';
+import 'package:asistente_deportivo/core/progress/period.dart';
+import 'package:asistente_deportivo/core/suggestions/readiness.dart';
 import 'package:asistente_deportivo/data/local/local_store.dart';
 import 'package:asistente_deportivo/data/memory/memory_backend.dart';
 import 'package:asistente_deportivo/data/repositories.dart' show LookupRepository;
@@ -192,6 +195,20 @@ class FakeDevice implements DeviceService {
 
 /// Apple Salud con pasos fijos: 1000 × (día del mes) y 100 × hora.
 class StepsHealth implements HealthService {
+  StepsHealth({this.nights = const []});
+
+  /// Horas dormidas, de la última noche hacia atrás.
+  final List<double> nights;
+
+  @override
+  Future<List<SleepSpan>> sleep({required DateTime from, required DateTime to}) async => [
+        for (final (i, h) in nights.indexed)
+          () {
+            final end = DateTime(to.year, to.month, to.day - i, 7);
+            return SleepSpan(start: end.subtract(Duration(minutes: (h * 60).round())), end: end);
+          }(),
+      ];
+
   @override
   String get providerName => 'Apple Salud';
 
@@ -236,6 +253,9 @@ Future<ProviderContainer> bootApp(
   List<Food> Function(List<Food> seed)? editFoods,
   LookupRepository? lookup,
   DeviceService? device,
+
+  /// Deja el aviso de resumen listo, que sale según la fecha en que corren las pruebas.
+  bool recapNotice = false,
   List<Override> overrides = const [],
 }) async {
   // Una lectura que quedó a medias en la prueba anterior no terminaría nunca en esta.
@@ -243,7 +263,9 @@ Future<ProviderContainer> bootApp(
   tester.platformDispatcher.localesTestValue = locales;
   addTearDown(tester.platformDispatcher.clearLocalesTestValue);
   addTearDown(() => useLanguage(AppLanguage.es));
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({
+    if (!recapNotice) 'resumenes-vistos': [for (final k in PeriodKind.values) recapId(Period.of(k, todayKey()).previous)],
+  });
   final prefs = await SharedPreferences.getInstance();
   final seed = seedFoodsFromJson(jsonDecode(File('assets/data/foods.seed.json').readAsStringSync()) as Map<String, dynamic>, demoUser.uid);
   final container = ProviderContainer(observers: [failedProviders], retry: retryQuickly, overrides: [

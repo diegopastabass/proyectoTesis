@@ -30,7 +30,10 @@ void main() {
       '/alimentos': 'Arroz blanco cocido',
       '/recetas': 'Aún no tienes recetas',
       '/recetas/nueva': 'Nueva receta',
-      '/progreso': 'Registrar peso',
+      '/progreso': 'Tus resúmenes',
+      '/progreso/cuerpo': 'Registrar peso',
+      '/progreso/resumenes': 'Meses',
+      '/progreso/comparar': 'Períodos',
       '/objetivos': 'Objetivos diarios',
       '/fuerza': 'Rutina de pecho',
       '/fuerza/rutinas/demo-pecho': 'Editar rutina',
@@ -42,7 +45,7 @@ void main() {
       '/cardio': 'INICIAR',
       '/cardio/historial': 'Carrera de la mañana',
       '/cardio/historial/demo-running-1': 'Parciales cada 1 km',
-      '/cardio/historial/demo-trekking-6/exportar': 'Imagen para historias',
+      '/cardio/historial/demo-trekking-6/exportar': 'Compartir imagen',
       '/ajustes': 'Integraciones del sistema',
       '/progreso/calendario': '12 días seguidos',
       '/ajustes/creditos': 'Ryan Graves',
@@ -150,8 +153,8 @@ void main() {
       '/carga': 'Carga de esta semana',
       '/carga?estado=faltan': 'Faltan datos',
       '/carga/alerta': 'Baja un 10 a 20 %',
-      '/metas': 'Cuándo te conviene comer',
-      '/metas?dia=descanso': 'día de descanso',
+      '/metas': 'Seguir mi entrenamiento',
+      '/metas?dia=descanso': 'Día de descanso',
       '/cardio/manual?ejemplo=1': 'Datos de la sesión',
       '/cardio/reloj': 'Conectar con Salud',
       '/cardio/reloj?estado=conectado': 'Sesiones nuevas',
@@ -189,8 +192,11 @@ void main() {
     final container = await bootApp(tester);
     await go(tester, container, '/actividad');
     final yesterday = addDays(todayKey(), -1);
+    // El día 1, ayer está en el mes anterior.
+    if (yesterday.substring(0, 7) != todayKey().substring(0, 7)) await tap(tester, find.byTooltip('Mes anterior'));
     await tap(tester, find.bySemanticsLabel(RegExp('^${longDate(yesterday)}, con registro')));
-    expect(find.text('4 registros'), findsOneWidget);
+    expect(find.text('Abrir el diario'), findsOneWidget);
+    expect(find.textContaining('kcal'), findsWidgets, reason: 'cada comida con lo que suma');
   });
 
   testWidgets('el perfil calcula el gasto y aplica los objetivos sugeridos', (tester) async {
@@ -211,7 +217,7 @@ void main() {
   testWidgets('programa los recordatorios y abre la pantalla del aviso tocado', (tester) async {
     final fake = FakeNotifications();
     final container = await bootApp(tester, notifications: fake);
-    expect(fake.scheduled, isEmpty);
+    expect(fake.scheduled.where((r) => r.kind != ReminderKind.recap), isEmpty, reason: 'solo el del resumen viene activado');
     container.read(reminderSettingsProvider.notifier).set(ReminderSettings.suggested);
     await settle(tester);
     expect(fake.scheduled.where((r) => r.kind == ReminderKind.meal), isNotEmpty);
@@ -222,7 +228,7 @@ void main() {
     expect(container.read(routerProvider).state.uri.path, '/fuerza');
 
     // Desactivar todo cancela los avisos.
-    container.read(reminderSettingsProvider.notifier).set(const ReminderSettings());
+    container.read(reminderSettingsProvider.notifier).set(const ReminderSettings(fatigue: false, recap: false));
     await settle(tester);
     expect(fake.scheduled, isEmpty);
   });

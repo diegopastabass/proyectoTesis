@@ -6,6 +6,13 @@ import 'package:go_router/go_router.dart';
 
 import '../core/nutrition/models.dart';
 import '../data/repositories.dart';
+import '../core/common/date.dart' show isDateKey;
+import '../core/progress/period.dart';
+import '../features/progress/compare_page.dart';
+import '../features/progress/recap_page.dart';
+import '../features/progress/summary_page.dart';
+import '../features/share/card_face.dart';
+import '../features/share/share_page.dart';
 import '../features/account/account_pages.dart';
 import '../features/account/first_log_page.dart';
 import '../features/account/onboarding_pages.dart';
@@ -20,7 +27,6 @@ import '../features/cardio/activity_detail_page.dart';
 import '../features/cardio/cardio_history_page.dart';
 import '../features/cardio/cardio_sources_pages.dart';
 import '../features/cardio/cardio_home_page.dart';
-import '../features/cardio/export_page.dart';
 import '../features/cardio/gear_page.dart';
 import '../features/cardio/manual_page.dart';
 import '../features/cardio/recording_page.dart';
@@ -41,6 +47,7 @@ import '../features/nutrition/progress_page.dart';
 import '../features/nutrition/recipe_editor_page.dart';
 import '../features/nutrition/recipes_page.dart';
 import '../features/nutrition/review_page.dart';
+import '../features/plan/week_page.dart';
 import '../features/settings/body_profile_page.dart';
 import '../features/settings/credits_page.dart';
 import '../features/settings/notifications_page.dart';
@@ -139,13 +146,14 @@ final _tabs = {
       GoRoute(
         path: ':id',
         builder: (_, s) => ActivityDetailPage(id: s.pathParameters['id']!),
-        routes: [GoRoute(path: 'exportar', builder: (_, s) => ExportPage(id: s.pathParameters['id']!))],
+        routes: [GoRoute(path: 'exportar', redirect: (_, s) => sharePath(ShareKind.ruta, s.pathParameters['id']!))],
       ),
     ]),
     _tab('/cardio/equipo', (_) => const GearPage()),
-    // Progreso: el cuerpo, los músculos, los rangos, la fuerza, la carga (suma fuerza y
-    // cardio) y la constancia.
-    _tab('/progreso', (_) => const ProgressPage(), daily: true),
+    // Progreso: todo junto y, en detalle, el cuerpo, los músculos, los rangos, la fuerza, la
+    // carga (suma fuerza y cardio) y la constancia.
+    _tab('/progreso', (_) => const SummaryPage(), daily: true),
+    _tab('/progreso/cuerpo', (_) => const ProgressPage(), daily: true),
     _tab(
       '/progreso/musculos',
       (s) => MusclesPage(initialLayer: MapLayer.values.where((l) => l.name == s.uri.queryParameters['capa']).firstOrNull ?? MapLayer.sets),
@@ -169,7 +177,7 @@ final _tabs = {
 };
 
 /// Rutas de las pantallas de diseño con datos simulados (solo en modo demostración).
-const _previewPaths = ['/escaner', '/comunidad', '/metas', '/premium', '/ajustes/datos', '/cardio/reloj', '/cardio/archivo', '/diario/comida'];
+const _previewPaths = ['/escaner', '/comunidad', '/premium', '/ajustes/datos', '/cardio/reloj', '/cardio/archivo', '/diario/comida'];
 
 const _termsPath = '/bienvenida/terminos';
 
@@ -208,6 +216,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/pasos', builder: (_, s) => StepsPage(initialDate: s.uri.queryParameters['d'])),
       GoRoute(path: '/perfil', builder: (_, _) => const BodyProfilePage()),
       GoRoute(path: '/progreso/revision', builder: (_, _) => const WeeklyReviewPage()),
+      GoRoute(path: '/progreso/resumenes', builder: (_, _) => const RecapsPage()),
+      GoRoute(
+        path: '/progreso/resumen/:tipo/:desde',
+        redirect: (_, s) => PeriodKind.from(s.pathParameters['tipo']) == null || !isDateKey(s.pathParameters['desde']) ? '/progreso' : null,
+        builder: (_, s) => RecapPage(key: ValueKey(s.uri.path), period: Period.of(PeriodKind.from(s.pathParameters['tipo'])!, s.pathParameters['desde']!)),
+      ),
+      GoRoute(path: '/progreso/comparar', builder: (_, s) => ComparePage(key: ValueKey(s.uri.query), workoutId: s.uri.queryParameters['sesion'], activityId: s.uri.queryParameters['ruta'])),
+      GoRoute(
+        path: '/compartir/:tipo/:id',
+        redirect: (_, s) => ShareKind.from(s.pathParameters['tipo']) == null ? '/' : null,
+        builder: (_, s) => SharePage(
+          key: ValueKey(s.uri.toString()),
+          kind: ShareKind.from(s.pathParameters['tipo'])!,
+          id: s.pathParameters['id']!,
+          card: RecapCard.values.where((c) => c.name == s.uri.queryParameters['tarjeta']).firstOrNull,
+        ),
+      ),
+      GoRoute(path: '/semana', builder: (_, s) => WeekPage(key: ValueKey(s.uri.query), next: s.uri.queryParameters['semana'] == 'proxima')),
       GoRoute(path: '/notificaciones', builder: (_, _) => const NotificationsPage()),
       // Entrenar, grabar y guardar ocupan toda la pantalla (sin barras), para no tocar nada
       // por error. Al minimizar se vuelve a donde se estaba.
@@ -218,6 +244,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Lo que se consulta desde la sesión en curso se abre sobre ella (ver `openDetail`).
       GoRoute(path: '/ver/fuerza/ejercicios/:id', builder: (_, s) => Scaffold(body: ExerciseDetailPage(id: s.pathParameters['id']!))),
       GoRoute(path: '/ver/fuerza/historial/:id', builder: (_, s) => Scaffold(body: WorkoutDetailPage(id: s.pathParameters['id']!))),
+      GoRoute(path: '/ver/cardio/historial/:id', builder: (_, s) => Scaffold(body: ActivityDetailPage(id: s.pathParameters['id']!))),
       GoRoute(path: '/cardio/grabar', pageBuilder: (_, s) => _fullScreen(s, const RecordingPage())),
       GoRoute(path: '/cardio/guardar', pageBuilder: (_, s) => _fullScreen(s, const SaveActivityPage())),
       // Pantallas de diseño con datos simulados (solo en modo demostración, ver _previewPaths).

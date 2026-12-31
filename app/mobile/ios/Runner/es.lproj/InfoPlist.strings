@@ -2,7 +2,7 @@
 "NSAlarmKitUsageDescription" = "Para mostrar la cuenta regresiva del descanso entre series en la isla dinámica y en la pantalla bloqueada, y sonar una alarma cuando termine.";
 "NSCameraUsageDescription" = "La cámara se usa para escanear el código de barras de los alimentos y para sacar fotos de platos y tablas nutricionales.";
 "NSFaceIDUsageDescription" = "Para que solo tú puedas ver tus fotos de progreso y tus medidas.";
-"NSHealthShareUsageDescription" = "NutriApp lee tus pasos de Apple Salud para mostrarlos en tu diario junto a tu alimentación.";
+"NSHealthShareUsageDescription" = "NutriApp lee de Apple Salud tus pasos, para mostrarlos junto a tu alimentación, y tu sueño, si activas la preparación del día. No los guarda fuera de tu teléfono.";
 "NSHealthUpdateUsageDescription" = "NutriApp no escribe datos en Apple Salud por ahora; este permiso se usará para guardar tus entrenamientos.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "NutriApp usa el GPS para seguir grabando tu ruta con la pantalla bloqueada.";
 "NSLocationWhenInUseUsageDescription" = "NutriApp usa el GPS para grabar tus rutas de running, ciclismo y trekking: distancia, ritmo y desnivel.";

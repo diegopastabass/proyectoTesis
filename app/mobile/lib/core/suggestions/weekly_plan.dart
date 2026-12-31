@@ -36,6 +36,7 @@ enum CardioIntensity {
 
 class PlannedSession {
   const PlannedSession({
+    this.id = '',
     required this.kind,
     required this.weekday,
     this._title = '',
@@ -43,14 +44,18 @@ class PlannedSession {
     required this.rpe,
     this.discipline,
     this.intensity,
+    this.km,
     this.routineIndex,
+    this.routineId,
     this.legHeavy = false,
     this.sharedDay = false,
   });
 
-  factory PlannedSession.fromMap(Object? data) {
+  /// `fallbackId`: el de los planes guardados antes de que las sesiones llevaran uno.
+  factory PlannedSession.fromMap(Object? data, {String fallbackId = ''}) {
     final m = data is Map ? data : const {};
     return PlannedSession(
+      id: m['id'] as String? ?? fallbackId,
       kind: SessionKind.values.where((k) => k.name == m['kind']).firstOrNull ?? SessionKind.strength,
       weekday: ((m['weekday'] as num?)?.toInt() ?? 1).clamp(1, 7),
       title: m['title'] as String? ?? '',
@@ -58,12 +63,16 @@ class PlannedSession {
       rpe: (m['rpe'] as num?)?.toInt() ?? 0,
       discipline: m['discipline'] == null ? null : Discipline.from(m['discipline']),
       intensity: CardioIntensity.values.where((i) => i.name == m['intensity']).firstOrNull,
+      km: (m['km'] as num?)?.toDouble(),
+      routineId: m['routineId'] as String?,
       routineIndex: (m['routineIndex'] as num?)?.toInt(),
       legHeavy: m['legHeavy'] == true,
       sharedDay: m['sharedDay'] == true,
     );
   }
 
+  /// La identifica dentro de su plan aunque cambie de día (ver `week_plan.dart`).
+  final String id;
   final SessionKind kind;
 
   /// 1 = lunes … 7 = domingo.
@@ -76,8 +85,14 @@ class PlannedSession {
   final Discipline? discipline;
   final CardioIntensity? intensity;
 
+  /// Distancia que pide un plan de carrera; null si la sesión se mide solo en minutos.
+  final double? km;
+
   /// Rutina del programa (índice en `Program.routines`).
   final int? routineIndex;
+
+  /// Rutina que eligió la persona para esta sesión; manda sobre la del programa.
+  final String? routineId;
 
   /// Rutina con mucho trabajo de pierna.
   final bool legHeavy;
@@ -95,7 +110,24 @@ class PlannedSession {
   /// Exigente para las piernas al día siguiente: pierna pesada, sesión larga o intervalos.
   bool get demanding => kind == SessionKind.cardio && intensity != CardioIntensity.easy;
 
+  PlannedSession copyWith({String? id, int? weekday, int? minutes, int? rpe, CardioIntensity? intensity, double? km, bool? sharedDay}) => PlannedSession(
+        id: id ?? this.id,
+        kind: kind,
+        weekday: weekday ?? this.weekday,
+        title: _title,
+        minutes: minutes ?? this.minutes,
+        rpe: rpe ?? this.rpe,
+        discipline: discipline,
+        intensity: intensity ?? this.intensity,
+        km: km ?? this.km,
+        routineIndex: routineIndex,
+        routineId: routineId,
+        legHeavy: legHeavy,
+        sharedDay: sharedDay ?? this.sharedDay,
+      );
+
   Map<String, dynamic> toMap() => {
+        if (id.isNotEmpty) 'id': id,
         'kind': kind.name,
         'weekday': weekday,
         'title': title,
@@ -103,6 +135,8 @@ class PlannedSession {
         'rpe': rpe,
         'discipline': ?discipline?.name,
         'intensity': ?intensity?.name,
+        'km': ?km,
+        'routineId': ?routineId,
         'routineIndex': ?routineIndex,
         if (legHeavy) 'legHeavy': true,
         if (sharedDay) 'sharedDay': true,
@@ -120,6 +154,8 @@ class WeeklyPlan {
     required this.why,
     this.programId,
     this.routineOffset = 0,
+    this.volume = 0,
+    this.edited = false,
     this.createdAt,
   });
 
@@ -130,7 +166,9 @@ class WeeklyPlan {
       orientation: Orientation.values.where((o) => o.name == data['orientation']).firstOrNull ?? Orientation.balanced,
       programId: data['programId'] as String?,
       routineOffset: (data['routineOffset'] as num?)?.toInt() ?? 0,
-      sessions: [for (final s in data['sessions'] as List? ?? const []) PlannedSession.fromMap(s)]..sort(_byDay),
+      sessions: [for (final (i, s) in (data['sessions'] as List? ?? const []).indexed) PlannedSession.fromMap(s, fallbackId: 's$i')]..sort(byWeekday),
+      volume: (data['volume'] as num?)?.toInt() ?? 0,
+      edited: data['edited'] == true,
       why: [for (final r in data['why'] as List? ?? const []) Reason.fromMap(r)],
       createdAt: data['createdAt'] as String?,
     );
@@ -149,6 +187,13 @@ class WeeklyPlan {
   final List<PlannedSession> sessions;
   final List<Reason> why;
 
+  /// Escalones de volumen sobre el plan original: lo suben o bajan los ajustes semanales que
+  /// la persona acepta (ver `volume.dart`).
+  final int volume;
+
+  /// La persona cambió sus sesiones para todas las semanas.
+  final bool edited;
+
   /// Cuándo se aceptó (YYYY-MM-DD).
   final String? createdAt;
 
@@ -166,8 +211,24 @@ class WeeklyPlan {
   /// Carga planificada de la semana (UA).
   int get plannedLoad => sessions.fold(0, (a, s) => a + s.load);
 
-  WeeklyPlan accepted(String date) =>
-      WeeklyPlan(level: level, orientation: orientation, sessions: sessions, why: why, programId: programId, routineOffset: routineOffset, createdAt: date);
+  WeeklyPlan accepted(String date) => _with(createdAt: date);
+
+  /// El mismo plan con otras sesiones (R29.1) u otro volumen (R29.3).
+  WeeklyPlan withSessions(Iterable<PlannedSession> sessions) => _with(sessions: markShared(sessions), edited: true);
+
+  WeeklyPlan withVolume(int volume) => _with(volume: volume);
+
+  WeeklyPlan _with({List<PlannedSession>? sessions, int? volume, bool? edited, String? createdAt}) => WeeklyPlan(
+        level: level,
+        orientation: orientation,
+        sessions: sessions ?? this.sessions,
+        why: why,
+        programId: programId,
+        routineOffset: routineOffset,
+        volume: volume ?? this.volume,
+        edited: edited ?? this.edited,
+        createdAt: createdAt ?? this.createdAt,
+      );
 
   Map<String, dynamic> toMap() => {
         'level': level.name,
@@ -176,13 +237,24 @@ class WeeklyPlan {
         'routineOffset': routineOffset,
         'sessions': [for (final s in sessions) s.toMap()],
         'why': [for (final r in why) r.toMap()],
+        if (volume != 0) 'volume': volume,
+        if (edited) 'edited': true,
         'createdAt': ?createdAt,
       };
 }
 
-int _byDay(PlannedSession a, PlannedSession b) {
+/// Por día y, en un mismo día, la fuerza antes que el cardio.
+int byWeekday(PlannedSession a, PlannedSession b) {
   final d = a.weekday.compareTo(b.weekday);
   return d != 0 ? d : a.kind.index.compareTo(b.kind.index);
+}
+
+/// Ordena las sesiones y marca las que comparten día con una del otro tipo.
+List<PlannedSession> markShared(Iterable<PlannedSession> sessions) {
+  final list = sessions.toList();
+  return [
+    for (final s in list) s.copyWith(sharedDay: list.any((o) => o.weekday == s.weekday && o.kind != s.kind)),
+  ]..sort(byWeekday);
 }
 
 // ---------------------------------------------------------------------------
@@ -517,7 +589,7 @@ WeeklyPlan buildWeeklyPlan(AthleteProfile p, {Program? program}) {
         intensity: w.cardio[i].intensity,
         sharedDay: w.strengthDay.containsKey(day),
       ),
-  ]..sort(_byDay);
+  ]..sort(byWeekday);
 
   final why = <Reason>[
     ...c.why,
@@ -531,7 +603,14 @@ WeeklyPlan buildWeeklyPlan(AthleteProfile p, {Program? program}) {
     if (cardio.any((x) => x.intensity == CardioIntensity.long))
       _longReason(w),
   ];
-  return WeeklyPlan(level: c.level, orientation: c.orientation, sessions: sessions, why: why, programId: prog.id, routineOffset: placement.offset);
+  return WeeklyPlan(
+    level: c.level,
+    orientation: c.orientation,
+    sessions: [for (final (i, s) in sessions.indexed) s.copyWith(id: 's$i')],
+    why: why,
+    programId: prog.id,
+    routineOffset: placement.offset,
+  );
 }
 
 Reason _legsReason(_Week w) {

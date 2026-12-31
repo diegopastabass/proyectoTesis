@@ -103,6 +103,18 @@ abstract final class Sources {
   /// Personalización y cambio de conducta en apps móviles.
   static const personalization = 'tong2021personalized';
 
+  /// Las respuestas de la persona siguen la carga mejor que las medidas objetivas.
+  static const selfReport = 'saw2016monitoring';
+
+  /// Semanas de descarga: cada cuánto, cuánto duran y qué se baja.
+  static const deload = 'bell2023integrating';
+
+  /// Cuánto baja el rendimiento después de dormir poco.
+  static const sleep = 'craven2022effects';
+
+  /// Carbohidratos, proteína y líquido según el entrenamiento.
+  static const nutrition = 'thomas2016position';
+
   /// Reglas propias del proyecto (umbrales a ajustar con las evaluaciones del prototipo).
   static const design = 'Decisión de diseño';
 
@@ -117,6 +129,10 @@ abstract final class Sources {
         mifflin => 'Mifflin et al., 1990',
         adherence => l10n.plan.sourceAdherence,
         personalization => l10n.plan.sourcePersonalization,
+        selfReport => l10n.adapt.sourceSelfReport,
+        deload => l10n.adapt.sourceDeload,
+        sleep => l10n.adapt.sourceSleep,
+        nutrition => l10n.adapt.sourceNutrition,
         design => l10n.plan.sourceOwn,
         _ => source,
       };

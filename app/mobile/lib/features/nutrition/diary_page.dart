@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../app/day_goal_providers.dart';
 import '../../app/privacy.dart';
 import '../../app/providers.dart';
-import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
 import '../../app/today_providers.dart';
 import '../../core/common/date.dart';
@@ -15,9 +14,9 @@ import '../../core/common/numbers.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/macros.dart';
-import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
 import '../activity/steps_card.dart';
+import 'day_targets_page.dart';
 import 'diary_meals.dart';
 import 'ideas_card.dart';
 import 'pace_card.dart';
@@ -56,6 +55,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
     final c = context.colors;
     final goals = ref.watch(dayGoalsProvider(_date)) ?? defaultGoals;
     final bonus = ref.watch(routeBonusKcalProvider(_date));
+    // Si las metas siguen al entrenamiento, lo explica su propia nota.
+    final since = ref.watch(trainingGoalsProvider);
+    final follows = since != null && _date.compareTo(since) >= 0;
     final entries = ref.watch(dayEntriesProvider(_date));
     final list = entries.value;
     final totals = sumMacros((list ?? const <DiaryEntry>[]).map((e) => e.macros));
@@ -83,9 +85,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
         },
       ),
       if (_date == ref.watch(todayProvider) && showIdeas(ref)) IdeasCard(date: _date),
-      if (bonus > 0 && shown.kcal) RouteBonusNote(date: _date, kcal: bonus),
-      if (ref.watch(previewEnabledProvider) && _date == todayKey())
-        EntryCard(icon: Icons.track_changes, title: l10n.nutrition.todaysTargets, subtitle: l10n.nutrition.targetsHint, onTap: () => context.push('/metas')),
+      if (bonus > 0 && shown.kcal && !follows) RouteBonusNote(date: _date, kcal: bonus),
+      if (_date == ref.watch(todayProvider) && DayTargetNote.visible(ref)) const DayTargetNote(),
       if (StepsCard.available(ref)) StepsCard(date: _date),
       WaterCard(date: _date),
       if (entries is AsyncError) ErrorView(entries.error!),
