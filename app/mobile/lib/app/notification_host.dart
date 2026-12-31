@@ -7,11 +7,15 @@ import '../core/activity/reminders.dart';
 import '../platform/home_widget/home_widget_service.dart';
 import '../platform/platform_providers.dart';
 import 'cardio_providers.dart';
+import 'group_providers.dart';
 import 'navigation.dart';
 import 'providers.dart';
 import 'router.dart';
 
 /// Mantiene programados los recordatorios y abre la pantalla de cada aviso tocado.
+///
+/// También actualiza lo que se ve o se comparte fuera de la app: los widgets de la pantalla de
+/// inicio y la cifra de los retos en grupo.
 ///
 /// Los avisos se recalculan cuando cambian los datos (registrar una comida quita
 /// el aviso de esa comida de hoy) y cada vez que la app vuelve a primer plano.
@@ -28,6 +32,7 @@ class _NotificationHostState extends ConsumerState<NotificationHost> {
   StreamSubscription<String>? _taps;
   ProviderSubscription<List<PlannedReminder>?>? _plan;
   ProviderSubscription<HomeWidgetData?>? _widget;
+  ProviderSubscription<GroupPending>? _groups;
   Timer? _widgetDebounce;
   late final AppLifecycleListener _lifecycle;
   Timer? _debounce;
@@ -60,6 +65,8 @@ class _NotificationHostState extends ConsumerState<NotificationHost> {
       _widgetDebounce?.cancel();
       _widgetDebounce = Timer(const Duration(seconds: 1), () => ref.read(homeWidgetServiceProvider).update(data));
     }, fireImmediately: true);
+    // La cifra de los retos en grupo se envía desde cualquier pantalla, sin tener que entrar a ellos.
+    _groups = ref.listenManual(groupPendingProvider, (_, pending) => ref.read(groupActionsProvider).send(pending).ignore(), fireImmediately: true);
   }
 
   void _open(String route) {
@@ -95,6 +102,7 @@ class _NotificationHostState extends ConsumerState<NotificationHost> {
     _taps?.cancel();
     _plan?.close();
     _widget?.close();
+    _groups?.close();
     _lifecycle.dispose();
     super.dispose();
   }

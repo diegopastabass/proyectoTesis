@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/plan_providers.dart';
 import '../../app/providers.dart';
@@ -94,7 +95,10 @@ class _SessionSheetState extends ConsumerState<_SessionSheet> {
     final conflicts = moving ? conflictsOn(s.session, day, others) : const <({PlanConflict kind, PlannedSession other})>[];
     final joins = conflicts.any((x) => x.kind.warns);
     final better = joins && best != null && best != day ? best : null;
-    final inPlan = ref.watch(weeklyPlanProvider).value?.sessions.any((x) => x.id == s.id) ?? false;
+    // De una salida de la carrera se puede fijar el día; lo demás lo decide su plan.
+    final run = s.session.race;
+    final inPlan = run || (ref.watch(weeklyPlanProvider).value?.sessions.any((x) => x.id == s.id) ?? false);
+    final event = s.session.intensity == CardioIntensity.race;
 
     void move(int to) => applyPlanChange(context, ref, t.moved(to), (a) => a.move(widget.monday, s.id, to, everyWeek: _every && inPlan));
 
@@ -128,47 +132,59 @@ class _SessionSheetState extends ConsumerState<_SessionSheet> {
           final icon = const Icon(Icons.play_arrow_rounded, size: 22);
           return now ? FilledButton.icon(onPressed: start, icon: icon, label: Text(t.start)) : OutlinedButton.icon(onPressed: start, icon: icon, label: Text(t.startToday));
         }(),
-      const SizedBox(height: 22),
-      Text(t.move, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.fgStrong)),
-      const SizedBox(height: 10),
-      DayPicker(
-        monday: widget.monday,
-        value: day,
-        from: from,
-        best: best,
-        joins: (d) => d != s.weekday && conflictsOn(s.session, d, others).any((x) => x.kind.warns),
-        onChanged: (d) => setState(() => _day0 = d),
-      ),
-      ConflictNotes(conflicts),
-      if (inPlan) ...[
-        const SizedBox(height: 6),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          value: _every,
-          onChanged: (v) => setState(() => _every = v),
-          title: Text(t.everyWeek, style: TextStyle(fontSize: 15, color: c.fgStrong)),
-          subtitle: Text(t.everyWeekHint, style: TextStyle(fontSize: 13, color: c.muted)),
-        ),
-      ],
-      if (moving) ...[
+      if (event) ...[
         const SizedBox(height: 10),
-        if (better != null) ...[
-          // Si donde está es lo mejor, lo que se propone es no moverla.
-          better == s.weekday && status == SessionStatus.pending
-              ? FilledButton(onPressed: () => Navigator.pop(context), child: Text(t.leaveOn(better)))
-              : FilledButton(onPressed: () => move(better), child: Text(t.betterOn(better))),
-          const SizedBox(height: 8),
-          OutlinedButton(onPressed: () => move(day), child: Text(t.moveAnyway)),
-        ] else
-          FilledButton(onPressed: () => move(day), child: Text(t.moveTo(day, today: current ? today : null))),
+        OutlinedButton(
+          onPressed: () {
+            final router = GoRouter.of(context);
+            Navigator.pop(context);
+            router.push('/carrera');
+          },
+          child: Text(l10n.race.seeRace),
+        ),
+      ] else ...[
+        const SizedBox(height: 22),
+        Text(t.move, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.fgStrong)),
+        const SizedBox(height: 10),
+        DayPicker(
+          monday: widget.monday,
+          value: day,
+          from: from,
+          best: best,
+          joins: (d) => d != s.weekday && conflictsOn(s.session, d, others).any((x) => x.kind.warns),
+          onChanged: (d) => setState(() => _day0 = d),
+        ),
+        ConflictNotes(conflicts),
+        if (inPlan) ...[
+          const SizedBox(height: 6),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            value: _every,
+            onChanged: (v) => setState(() => _every = v),
+            title: Text(t.everyWeek, style: TextStyle(fontSize: 15, color: c.fgStrong)),
+            subtitle: Text(t.everyWeekHint, style: TextStyle(fontSize: 13, color: c.muted)),
+          ),
+        ],
+        if (moving) ...[
+          const SizedBox(height: 10),
+          if (better != null) ...[
+            // Si donde está es lo mejor, lo que se propone es no moverla.
+            better == s.weekday && status == SessionStatus.pending
+                ? FilledButton(onPressed: () => Navigator.pop(context), child: Text(t.leaveOn(better)))
+                : FilledButton(onPressed: () => move(better), child: Text(t.betterOn(better))),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: () => move(day), child: Text(t.moveAnyway)),
+          ] else
+            FilledButton(onPressed: () => move(day), child: Text(t.moveTo(day, today: current ? today : null))),
+        ],
+        const SizedBox(height: 14),
+        const Divider(),
+        _Action(Icons.swap_horiz, t.change, () => setState(() => _changing = true)),
+        if (status != SessionStatus.skipped)
+          _Action(Icons.remove_circle_outline, t.skip, () => applyPlanChange(context, ref, t.sessionSkipped, (a) => a.skip(widget.monday, s.id), icon: Icons.remove_circle_outline)),
+        if (s.added || _every && !run)
+          _Action(Icons.delete_outline, s.added && !_every ? t.remove : t.removeEvery, () => applyPlanChange(context, ref, t.sessionRemoved, (a) => a.remove(widget.monday, s.id, everyWeek: _every && inPlan), icon: Icons.delete_outline), danger: true),
       ],
-      const SizedBox(height: 14),
-      const Divider(),
-      _Action(Icons.swap_horiz, t.change, () => setState(() => _changing = true)),
-      if (status != SessionStatus.skipped)
-        _Action(Icons.remove_circle_outline, t.skip, () => applyPlanChange(context, ref, t.sessionSkipped, (a) => a.skip(widget.monday, s.id), icon: Icons.remove_circle_outline)),
-      if (s.added || _every)
-        _Action(Icons.delete_outline, s.added && !_every ? t.remove : t.removeEvery, () => applyPlanChange(context, ref, t.sessionRemoved, (a) => a.remove(widget.monday, s.id, everyWeek: _every && inPlan), icon: Icons.delete_outline), danger: true),
     ]);
   }
 }
@@ -392,12 +408,12 @@ class _SessionFormState extends ConsumerState<_SessionForm> {
             ),
             const SizedBox(height: 12),
             ChoicePills<CardioIntensity>(
-              options: CardioIntensity.values,
+              options: CardioIntensity.choices,
               selected: _intensity,
               label: t.intensityName,
               onSelected: (i) => setState(() {
                 _intensity = i;
-                _minutes = switch (i) { CardioIntensity.easy => 40, CardioIntensity.long => 75, CardioIntensity.intervals => 45 };
+                _minutes = switch (i) { CardioIntensity.long => 75, CardioIntensity.intervals => 45, _ => 40 };
               }),
             ),
             const SizedBox(height: 6),
@@ -420,7 +436,7 @@ class _SessionFormState extends ConsumerState<_SessionForm> {
           ],
           ConflictNotes(conflicts),
           const SizedBox(height: 6),
-          SwitchListTile.adaptive(
+          if (!(replaces?.session.race ?? false)) SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: _every,
             onChanged: (v) => setState(() => _every = v),

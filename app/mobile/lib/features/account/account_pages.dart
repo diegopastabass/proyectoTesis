@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
+import '../../core/account/consent.dart' show termsVersion;
 import '../../core/common/date.dart';
 import '../../data/simulated/sim_data.dart';
 import '../../l10n/l10n.dart';
@@ -83,7 +84,7 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
             onTap: () => context.push('/bienvenida/terminos'),
             leading: const Icon(Icons.description_outlined),
             title: Text(l10n.account.terms, style: title()),
-            subtitle: Text(l10n.account.termsAccepted, style: sub()),
+            subtitle: Text(l10n.account.termsAccepted(termsVersion), style: sub()),
             trailing: Icon(Icons.chevron_right, color: c.faint),
           ),
           ListTile(

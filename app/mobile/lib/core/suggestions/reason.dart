@@ -115,6 +115,21 @@ abstract final class Sources {
   /// Carbohidratos, proteína y líquido según el entrenamiento.
   static const nutrition = 'thomas2016position';
 
+  /// Cuánto suben los planes de maratón y cuánto miden sus salidas largas.
+  static const runningPlans = 'knopp2024quantitative';
+
+  /// Alargar de golpe una sola salida y las lesiones.
+  static const runSpikes = 'frandsen2025session';
+
+  /// Bajar la cantidad antes de competir, sin bajar la intensidad.
+  static const taper = 'bosquet2007taper';
+
+  /// Cuánto correr suave.
+  static const easyRunning = 'munoz2014polarized';
+
+  /// Estimar el tiempo en una distancia desde otra.
+  static const racePrediction = 'vickers2016race';
+
   /// Reglas propias del proyecto (umbrales a ajustar con las evaluaciones del prototipo).
   static const design = 'Decisión de diseño';
 
@@ -133,6 +148,11 @@ abstract final class Sources {
         deload => l10n.adapt.sourceDeload,
         sleep => l10n.adapt.sourceSleep,
         nutrition => l10n.adapt.sourceNutrition,
+        runningPlans => l10n.race.sourceKnopp,
+        runSpikes => l10n.race.sourceFrandsen,
+        taper => l10n.race.sourceBosquet,
+        easyRunning => l10n.race.sourceMunoz,
+        racePrediction => l10n.race.sourceVickers,
         design => l10n.plan.sourceOwn,
         _ => source,
       };

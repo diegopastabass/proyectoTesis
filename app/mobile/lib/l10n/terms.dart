@@ -203,12 +203,14 @@ class TermsTexts {
         CardioIntensity.easy => 'suave',
         CardioIntensity.long => 'larga',
         CardioIntensity.intervals => 'intervalos',
+        CardioIntensity.race => 'carrera',
       };
 
   String intensityHint(CardioIntensity i) => switch (i) {
         CardioIntensity.easy => 'zona cómoda, puedes conversar',
         CardioIntensity.long => 'ritmo constante y cómodo',
         CardioIntensity.intervals => 'bloques intensos con pausas',
+        CardioIntensity.race => 'para esto te preparaste',
       };
 
   String plannedDuration(PlannedDuration d) => switch (d) {
@@ -491,6 +493,7 @@ class TermsTextsEn implements TermsTexts {
         CardioIntensity.easy => 'easy',
         CardioIntensity.long => 'long',
         CardioIntensity.intervals => 'intervals',
+        CardioIntensity.race => 'race',
       };
 
   @override
@@ -498,6 +501,7 @@ class TermsTextsEn implements TermsTexts {
         CardioIntensity.easy => 'comfortable zone, you can hold a conversation',
         CardioIntensity.long => 'steady, comfortable pace',
         CardioIntensity.intervals => 'hard blocks with breaks',
+        CardioIntensity.race => 'this is what you trained for',
       };
 
   @override

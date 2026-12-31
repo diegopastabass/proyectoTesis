@@ -14,6 +14,7 @@ class PlanTexts {
         CardioIntensity.intervals => '${_sport(d)}: intervalos',
         CardioIntensity.long => '${_sport(d)} largo',
         CardioIntensity.easy => d == Discipline.trekking ? 'Caminata o trekking suave' : '${_sport(d)} suave',
+        CardioIntensity.race => 'Carrera',
       };
   static String _sport(Discipline d) => switch (d) { Discipline.running => 'Running', Discipline.cycling => 'Ciclismo', Discipline.trekking => 'Trekking', Discipline.other => 'Cardio' };
 
@@ -107,6 +108,7 @@ class PlanTextsEn implements PlanTexts {
         CardioIntensity.intervals => switch (d) { Discipline.running => 'Running intervals', Discipline.cycling => 'Cycling intervals', Discipline.trekking => 'Hiking intervals', Discipline.other => 'Cardio intervals' },
         CardioIntensity.long => 'Long ${_outing(d)}',
         CardioIntensity.easy => d == Discipline.trekking ? 'Walk or easy hike' : 'Easy ${_outing(d)}',
+        CardioIntensity.race => 'Race',
       };
   static String _outing(Discipline d) => switch (d) { Discipline.running => 'run', Discipline.cycling => 'ride', Discipline.trekking => 'hike', Discipline.other => 'cardio' };
 

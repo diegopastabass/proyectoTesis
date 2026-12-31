@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/awards_providers.dart';
+import '../../app/group_providers.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/awards/medals.dart';
@@ -36,6 +37,12 @@ class AwardsPage extends ConsumerWidget {
       builder: (data) {
         final (options, ranks, medals) = data;
         final records = LinkRow(icon: Icons.emoji_events_outlined, title: t.records, subtitle: t.recordsHint, onTap: () => context.push('/progreso/logros/marcas'));
+        final groups = LinkRow(
+          icon: Icons.groups_outlined,
+          title: l10n.groups.title,
+          subtitle: switch (ref.watch(todayGroupsProvider).length) { 0 => l10n.groups.entryHint, final n => l10n.groups.active(n) },
+          onTap: () => context.push('/retos'),
+        );
         final settings = Align(
           alignment: Alignment.centerRight,
           child: TextButton.icon(onPressed: () => showAwardOptions(context), icon: const Icon(Icons.tune_rounded, size: 20), label: Text(t.options)),
@@ -58,6 +65,7 @@ class AwardsPage extends ConsumerWidget {
                 ),
               ]),
             ),
+            groups,
             records,
           ]);
         }
@@ -77,6 +85,7 @@ class AwardsPage extends ConsumerWidget {
           _GeneralCard(ranks: ranks),
           if (!ranks.isEmpty) _PartsCard(ranks: ranks),
           const MonthlyChallengeCard(),
+          groups,
           AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               InkWell(

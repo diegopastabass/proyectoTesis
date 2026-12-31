@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/plan_providers.dart';
 import '../../app/providers.dart';
+import '../../app/race_providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
 import '../../core/strength/calendar.dart';
@@ -25,7 +26,7 @@ import 'start_workout.dart';
 Future<bool> confirmDeclineWeeklyPlan(BuildContext context, WidgetRef ref, WeeklyPlan plan) async {
   if (!await confirm(
     context,
-    l10n.strength.leavePlanConfirm(withProgram: plan.programId != null),
+    l10n.strength.leavePlanConfirm(withProgram: plan.programId != null, withRace: ref.read(raceGoalProvider) != null),
     accept: l10n.strength.leavePlan,
     destructive: true,
   )) {
@@ -354,7 +355,7 @@ class _TodayInPlan extends ConsumerWidget {
           itemBuilder: (_) => [
             PopupMenuItem(value: 'see', child: Text(l10n.adapt.week)),
             PopupMenuItem(value: 'hide', child: Text(l10n.strength.hideFromHere)),
-            PopupMenuItem(value: 'decline', child: Text(l10n.strength.leaveSuggestedPlan)),
+            if (!plan.forRace) PopupMenuItem(value: 'decline', child: Text(l10n.strength.leaveSuggestedPlan)),
           ],
         ),
       ]),

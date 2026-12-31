@@ -8,9 +8,16 @@ import '../core/nutrition/models.dart';
 import '../data/repositories.dart';
 import '../core/common/date.dart' show isDateKey;
 import '../core/progress/period.dart';
+import '../features/groups/group_form_page.dart';
+import '../features/groups/group_join_page.dart';
+import '../features/groups/group_page.dart';
+import '../features/groups/groups_page.dart';
 import '../features/progress/compare_page.dart';
 import '../features/progress/recap_page.dart';
 import '../features/progress/summary_page.dart';
+import '../features/race/race_day_page.dart';
+import '../features/race/race_form_page.dart';
+import '../features/race/race_page.dart';
 import '../features/share/card_face.dart';
 import '../features/share/share_page.dart';
 import '../features/account/account_pages.dart';
@@ -234,6 +241,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: '/semana', builder: (_, s) => WeekPage(key: ValueKey(s.uri.query), next: s.uri.queryParameters['semana'] == 'proxima')),
+      GoRoute(path: '/carrera', builder: (_, _) => const RacePage()),
+      GoRoute(path: '/carrera/meta', builder: (_, s) => RaceFormPage(fixing: s.uri.queryParameters['corro'] == '1')),
+      GoRoute(path: '/carrera/dia', builder: (_, _) => const RaceDayPage()),
+      GoRoute(path: '/retos', builder: (_, _) => const GroupsPage()),
+      GoRoute(path: '/retos/nuevo', builder: (_, _) => const GroupFormPage()),
+      GoRoute(path: '/retos/entrar', builder: (_, _) => const GroupJoinPage()),
+      GoRoute(path: '/retos/:codigo', builder: (_, s) => GroupPage(s.pathParameters['codigo']!, key: ValueKey(s.uri.path))),
       GoRoute(path: '/notificaciones', builder: (_, _) => const NotificationsPage()),
       // Entrenar, grabar y guardar ocupan toda la pantalla (sin barras), para no tocar nada
       // por error. Al minimizar se vuelve a donde se estaba.

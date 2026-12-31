@@ -3,6 +3,8 @@
 > Estado al 28-10-2026. App iOS (Flutter). Rutas de running, ciclismo y trekking con el GPS del teléfono. Los wearables (Apple Watch vía HealthKit) quedan para una versión siguiente.
 >
 > Desde el 30-12-2026 hay también pausa automática, vueltas, metas, voz, fotos, sesiones sin GPS, mejores marcas, tendencias y equipo: ver [registro-experto.md](registro-experto.md) §4.
+>
+> Desde el 31-12-2026 se puede preparar una carrera de 5, 10, 21 o 42 km: ver [plan-de-carrera.md](plan-de-carrera.md).
 
 ## 1. Qué hace
 

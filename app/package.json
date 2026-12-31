@@ -10,6 +10,7 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-nutricion \"node scripts/reglas.test.mjs\"",
     "lint": "oxlint",
     "preview": "vite preview",
     "deploy": "npm run build && firebase deploy --only hosting,firestore"

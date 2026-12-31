@@ -24,7 +24,7 @@ La app abre en **Hoy**. Abajo flota una barra con cinco módulos y, a su derecha
 
 `features/today/` arma las tarjetas y `core/suggestions/today.dart` decide qué sugerir.
 
-- **Tarjetas:** comida, entrenamiento, músculos, pasos, agua, racha y peso. Se eligen y se ordenan con el botón de ajustes de arriba (`customize_sheet.dart`); se guarda en el teléfono.
+- **Tarjetas:** comida, cómo amaneciste, entrenamiento, músculos, retos en grupo (solo si hay uno en marcha), pasos, agua, racha y peso. Se eligen y se ordenan con el botón de ajustes de arriba (`customize_sheet.dart`); se guarda en el teléfono.
 - **Entrenamiento:** una sola sugerencia con su razón; las demás quedan plegadas («Otras 2 opciones»).
 - **Ritmo de la comida** (`core/nutrition/pace.dart`): reemplaza al puntaje de 0 a 100. Compara lo comido con lo que se suele llevar a esta hora y lo dice en palabras: «Vas al ritmo», «Vas un poco atrás», «Pasaste tu rango». El reparto del día sale de los últimos días de la persona y, si no hay, de uno habitual.
 - **Mapa de músculos** (`ui/body_map.dart`, `core/strength/muscles.dart`): tres figuras a elección. Los dibujos están en `assets/data/body.json`, que se genera con `tool/body_map.py`; su crédito es obligatorio ([licencias.md](licencias.md)).

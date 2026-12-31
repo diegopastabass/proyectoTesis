@@ -5,7 +5,9 @@ library;
 import '../common/date.dart';
 
 /// Versión vigente del texto. Al cambiarlo se sube, y la app vuelve a pedir la aceptación.
-const termsVersion = '1.0';
+///
+/// 1.1 (31-12-2026): qué ve el grupo de un reto.
+const termsVersion = '1.1';
 
 class Consent {
   const Consent({required this.version, required this.date, this.dataProcessing = true});

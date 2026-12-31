@@ -53,21 +53,53 @@ class WeekSession {
   Map<String, dynamic> toMap() => {...session.toMap(), if (skipped) 'skipped': true, 'from': ?from, if (added) 'added': true};
 }
 
+/// Lo que pide una semana cuando no es la que se repite: la de un plan de carrera.
+class WeekTemplate {
+  const WeekTemplate(this.sessions, {this.light = false});
+
+  final List<PlannedSession> sessions;
+
+  /// Las salidas ya vienen más cortas: la fuerza también baja.
+  final bool light;
+}
+
+/// Lo que pide cada semana (por su lunes); null si es la que se repite.
+typedef WeekTemplates = WeekTemplate? Function(String monday);
+
 class PlanWeek {
-  const PlanWeek({required this.monday, required this.sessions, this.since, this.volume = 0, this.deload = false, this.edited = false});
+  const PlanWeek({required this.monday, required this.sessions, this.since, this.volume = 0, this.deload = false, this.light = false, this.edited = false});
 
   /// La semana de `monday`: su copia guardada, si se cambió algo, o lo que dice el plan.
-  factory PlanWeek.of(WeeklyPlan plan, String monday, Map<String, dynamic> saved) {
+  /// `template`: lo que pide un plan de carrera en esa semana.
+  factory PlanWeek.of(WeeklyPlan plan, String monday, Map<String, dynamic> saved, {WeekTemplate? template}) {
     final own = saved[monday];
     final sessions = own is Map ? own['sessions'] : null;
+    final asked = template?.sessions ?? plan.sessions;
     return PlanWeek(
       monday: monday,
-      sessions: sessions is List ? [for (final s in sessions) if (s is Map) WeekSession.fromMap(s)] : [for (final s in plan.sessions) WeekSession(s)],
+      sessions: sessions is List ? _current([for (final s in sessions) if (s is Map) WeekSession.fromMap(s)], template) : [for (final s in asked) WeekSession(s)],
       since: plan.createdAt,
       volume: (own is Map ? (own['volume'] as num?)?.toInt() : null) ?? plan.volume,
       deload: own is Map && own['deload'] == true,
+      light: template?.light ?? (own is Map && own['light'] == true),
       edited: sessions is List,
     );
+  }
+
+  /// Una semana con cambios propios guarda sus días, pero los kilómetros de la carrera son los de
+  /// ahora: el plan los ajusta con lo que se va corriendo.
+  static List<WeekSession> _current(List<WeekSession> own, WeekTemplate? template) {
+    if (template == null) return own;
+    final asked = {for (final s in template.sessions) if (s.race) s.id: s};
+    final next = [
+      for (final s in own)
+        if (!s.session.race)
+          s
+        else if (asked[s.id] case final now?)
+          s._with(session: now.copyWith(weekday: s.weekday, sharedDay: s.session.sharedDay)),
+    ];
+    final kept = {for (final s in own) s.id};
+    return [...next, for (final s in asked.values) if (!kept.contains(s.id)) WeekSession(s)]..sort((a, b) => byWeekday(a.session, b.session));
   }
 
   final String monday;
@@ -80,6 +112,9 @@ class PlanWeek {
   final int volume;
   final bool deload;
 
+  /// Más suave por el plan de carrera: un respiro o los días previos.
+  final bool light;
+
   /// Tiene cambios propios.
   final bool edited;
 
@@ -88,12 +123,13 @@ class PlanWeek {
   /// Las que se harían, con su duración ya ajustada al volumen de la semana.
   List<PlannedSession> get planned => [for (final s in sessions) if (!s.skipped) tuned(s)];
 
-  PlannedSession tuned(WeekSession s) => tunedSession(s.session, volume: volume, light: deload);
+  /// Las salidas de una semana que ya viene más suave no se acortan dos veces.
+  PlannedSession tuned(WeekSession s) => tunedSession(s.session, volume: volume, light: deload && !(light && s.session.race) || light && s.session.kind == SessionKind.strength);
 
   String dateOf(WeekSession s) => addDays(monday, s.weekday - 1);
 
   PlanWeek _copy({List<WeekSession>? sessions, bool? deload, bool? edited}) =>
-      PlanWeek(monday: monday, sessions: sessions ?? this.sessions, since: since, volume: volume, deload: deload ?? this.deload, edited: edited ?? this.edited);
+      PlanWeek(monday: monday, sessions: sessions ?? this.sessions, since: since, volume: volume, deload: deload ?? this.deload, light: light, edited: edited ?? this.edited);
 
   PlanWeek _put(List<WeekSession> next) {
     final shared = {for (final s in markShared([for (final s in next) if (!s.skipped) s.session])) s.id: s.sharedDay};
@@ -120,7 +156,7 @@ class PlanWeek {
 
   PlanWeek withDeload(bool on) => _copy(deload: on);
 
-  Map<String, dynamic> toMap() => {if (edited) 'sessions': [for (final s in sessions) s.toMap()], if (deload) 'deload': true};
+  Map<String, dynamic> toMap() => {if (edited) 'sessions': [for (final s in sessions) s.toMap()], if (deload) 'deload': true, if (light) 'light': true};
 }
 
 /// Semanas guardadas que se conservan: las viejas ya no se muestran.
@@ -147,9 +183,9 @@ Map<String, dynamic> saveWeek(Map<String, dynamic> saved, PlanWeek week, {Map<St
   };
 }
 
-/// Antes de cambiar el plan que se repite, las semanas que ya pasaron guardan cómo eran: si
-/// no, se compararían con un plan que entonces no existía.
-Map<String, dynamic> freezeWeeks(Map<String, dynamic> saved, WeeklyPlan plan, String today) {
+/// Antes de cambiar el plan que se repite o el de carrera, las semanas que ya pasaron guardan
+/// cómo eran: si no, se compararían con un plan que entonces no existía.
+Map<String, dynamic> freezeWeeks(Map<String, dynamic> saved, WeeklyPlan plan, String today, {WeekTemplates? templates}) {
   final monday = weekStart(today);
   final since = plan.createdAt;
   final out = {...saved};
@@ -161,7 +197,13 @@ Map<String, dynamic> freezeWeeks(Map<String, dynamic> saved, WeeklyPlan plan, St
       if (own['volume'] == null) out[m] = {...own, 'volume': plan.volume};
       continue;
     }
-    out[m] = {if (own is Map) ...own, 'sessions': [for (final s in plan.sessions) s.toMap()], 'volume': plan.volume};
+    final template = templates?.call(m);
+    out[m] = {
+      if (own is Map) ...own,
+      'sessions': [for (final s in template?.sessions ?? plan.sessions) s.toMap()],
+      'volume': plan.volume,
+      if (template?.light ?? false) 'light': true,
+    };
   }
   return out;
 }
@@ -171,6 +213,30 @@ Map<String, dynamic> forgetWeeks(Map<String, dynamic> saved, String today) => {
       for (final e in saved.entries)
         if (e.key.compareTo(weekStart(today)) < 0) e.key: e.value,
     };
+
+/// Las sesiones de las semanas con cambios propios desde `monday`, cambiadas por `change`.
+Map<String, dynamic> _changeFrom(Map<String, dynamic> saved, String monday, List<WeekSession> Function(List<WeekSession> own) change) => {
+      for (final e in saved.entries)
+        e.key: switch (e.value) {
+          {'sessions': final List<dynamic> own} when e.key.compareTo(monday) >= 0 => {
+              ...(e.value as Map),
+              'sessions': [for (final s in change([for (final s in own) if (s is Map) WeekSession.fromMap(s)])) s.toMap()],
+            }..remove('light'),
+          _ => e.value,
+        },
+    };
+
+/// Al empezar una carrera, sus salidas toman el lugar del cardio del plan. Lo demás que la persona
+/// había cambiado sigue igual, también lo que agregó.
+Map<String, dynamic> joinRace(Map<String, dynamic> saved, String monday) =>
+    _changeFrom(saved, monday, (own) => [for (final s in own) if (s.session.kind == SessionKind.strength || s.added && !s.session.race) s]);
+
+/// Al dejarla, vuelve el cardio del plan.
+Map<String, dynamic> leaveRace(Map<String, dynamic> saved, WeeklyPlan plan, String monday) => _changeFrom(saved, monday, (own) {
+      final rest = [for (final s in own) if (!s.session.race) s];
+      final ids = {for (final s in rest) s.id};
+      return [...rest, for (final s in plan.cardio) if (!ids.contains(s.id)) WeekSession(s)]..sort((a, b) => byWeekday(a.session, b.session));
+    });
 
 // ---------------------------------------------------------------------------
 // Qué rutina va en cada sesión
@@ -224,16 +290,18 @@ const lightShare = 0.7;
 
 int _round5(double minutes) => (minutes / 5).round() * 5;
 
-/// La sesión con el volumen de la semana. `light`: más suave, sin intervalos.
+/// La sesión con el volumen de la semana. `light`: más suave, sin intervalos. Las de un plan de
+/// carrera siguen sus propios kilómetros: el volumen no las toca, y la carrera misma no cambia.
 PlannedSession tunedSession(PlannedSession s, {int volume = 0, bool light = false}) {
   if (s.kind == SessionKind.strength) return light ? s.copyWith(minutes: _round5(s.minutes * 0.8), rpe: math.max(4, s.rpe - 2)) : s;
-  if (!light && volume == 0) return s;
+  if (!light && (volume == 0 || s.race) || s.intensity == CardioIntensity.race || s.runWalk) return s;
   final factor = light ? lightShare : 1 + _volumeStep * volume;
   final km = s.km;
   return s.copyWith(
     minutes: math.max(math.min(20, s.minutes), _round5(s.minutes * factor)),
     km: km == null ? null : (km * factor * 2).round() / 2,
     intensity: light && s.intensity == CardioIntensity.intervals ? CardioIntensity.easy : null,
+    dropGoal: light,
     rpe: light ? CardioIntensity.easy.rpe : null,
   );
 }
@@ -275,9 +343,10 @@ List<StrengthSet> _keep(List<StrengthSet> sets, int count) {
   return out;
 }
 
-/// La meta con que se graba una sesión de cardio: su distancia, su tiempo o unos intervalos de
-/// siempre.
+/// La meta con que se graba una sesión de cardio: sus bloques, su distancia, su tiempo o unos
+/// intervalos de siempre.
 RoutePlan outingGoal(PlannedSession s) {
+  if (s.goal case final goal?) return goal;
   if (s.intensity == CardioIntensity.intervals) return intervalPresets(s.discipline ?? Discipline.running).first;
   final km = s.km;
   return km == null ? RoutePlan.time(s.minutes * 60) : RoutePlan.distance((km * 1000).round());
@@ -417,6 +486,17 @@ class WeekProgress {
 /// diez minutos no es la salida larga.
 const _enoughShare = 0.6;
 
+/// Lo mismo para las que se miden en kilómetros. La carrera hay que terminarla, con el margen de
+/// error del GPS.
+const _enoughKm = 0.7;
+const wholeRace = 0.95;
+
+bool _longEnough(PlannedSession s, CardioActivity a) {
+  final km = s.km;
+  if (km == null) return a.stats.durationS / 60 >= s.minutes * _enoughShare;
+  return a.stats.distanceM / 1000 >= km * (s.intensity == CardioIntensity.race ? wholeRace : _enoughKm);
+}
+
 /// Compara lo registrado con la semana (R29.2). Cada entrenamiento cumple a lo más una sesión,
 /// la que mejor calza: primero el mismo día y la misma rutina o deporte y, si no, otra de la
 /// misma semana del mismo tipo.
@@ -437,10 +517,11 @@ WeekProgress weekProgress(PlanWeek week, {required Iterable<Workout> workouts, r
         (
           DoneBy(id: a.id, kind: SessionKind.cardio, date: a.date, name: a.title.isEmpty ? a.sportLabel : a.title),
           (s) {
-            if (s.kind != SessionKind.cardio || a.stats.durationS / 60 < s.minutes * _enoughShare) return null;
+            if (s.kind != SessionKind.cardio || !_longEnough(s, a)) return null;
             if (s.discipline == a.discipline) return 0;
-            // Una sesión suave se cumple con cualquier deporte; la larga y los intervalos, no.
-            return s.intensity == CardioIntensity.easy ? 1 : null;
+            // Una sesión suave se cumple con cualquier deporte; la larga, los intervalos y las de
+            // una carrera, no.
+            return s.intensity == CardioIntensity.easy && !s.race ? 1 : null;
           },
         ),
   ];

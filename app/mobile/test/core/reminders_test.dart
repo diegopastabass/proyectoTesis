@@ -28,7 +28,7 @@ void main() {
       expect((fresh.any, fresh.reminds, fresh.configured), (true, false, false));
       expect(fresh.copyWith(streak: true).configured, isTrue);
       // Quien los apagó todos ya decidió: no se le vuelve a invitar.
-      final off = ReminderSettings.fromJson(fresh.copyWith(fatigue: false, recap: false).toJson());
+      final off = ReminderSettings.fromJson(fresh.copyWith(fatigue: false, recap: false, groups: false).toJson());
       expect((off.any, off.configured), (false, true));
     });
 

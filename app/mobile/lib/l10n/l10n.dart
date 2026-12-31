@@ -18,6 +18,7 @@ import 'cardio.dart';
 import 'common.dart';
 import 'community.dart';
 import 'format.dart';
+import 'groups.dart';
 import 'gym.dart';
 import 'load.dart';
 import 'meals.dart';
@@ -30,6 +31,7 @@ import 'plan.dart';
 import 'programs.dart';
 import 'progress.dart';
 import 'quick.dart';
+import 'race.dart';
 import 'route.dart';
 import 'settings.dart';
 import 'strength.dart';
@@ -58,6 +60,8 @@ class L10n {
   TodayTexts get today => const TodayTexts();
   PaceTexts get pace => const PaceTexts();
   QuickTexts get quick => const QuickTexts();
+  RaceTexts get race => const RaceTexts();
+  GroupsTexts get groups => const GroupsTexts();
   WelcomeTexts get welcome => const WelcomeTexts();
   SettingsTexts get settings => const SettingsTexts();
   NoticesTexts get notices => const NoticesTexts();
@@ -101,6 +105,10 @@ class L10nEn implements L10n {
   PaceTexts get pace => const PaceTextsEn();
   @override
   QuickTexts get quick => const QuickTextsEn();
+  @override
+  RaceTexts get race => const RaceTextsEn();
+  @override
+  GroupsTexts get groups => const GroupsTextsEn();
   @override
   WelcomeTexts get welcome => const WelcomeTextsEn();
   @override

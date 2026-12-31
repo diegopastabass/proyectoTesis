@@ -12,6 +12,7 @@ library;
 
 import '../../l10n/l10n.dart';
 import '../cardio/activity.dart';
+import '../cardio/route_plan.dart';
 import '../common/numbers.dart';
 import '../strength/programs.dart';
 import 'profile.dart';
@@ -22,9 +23,15 @@ enum SessionKind { strength, cardio }
 enum CardioIntensity {
   easy(3),
   long(4),
-  intervals(7);
+  intervals(7),
+
+  /// La carrera para la que se prepara (ver `race.dart`): no se elige ni se mueve.
+  race(9);
 
   const CardioIntensity(this.rpe);
+
+  /// Las que se pueden elegir para una sesión.
+  static const choices = [easy, long, intervals];
 
   /// Esfuerzo planificado (escala CR-10), para estimar la carga de la semana.
   final int rpe;
@@ -45,6 +52,8 @@ class PlannedSession {
     this.discipline,
     this.intensity,
     this.km,
+    this.goal,
+    this.race = false,
     this.routineIndex,
     this.routineId,
     this.legHeavy = false,
@@ -64,6 +73,8 @@ class PlannedSession {
       discipline: m['discipline'] == null ? null : Discipline.from(m['discipline']),
       intensity: CardioIntensity.values.where((i) => i.name == m['intensity']).firstOrNull,
       km: (m['km'] as num?)?.toDouble(),
+      goal: RoutePlan.tryParse(m['goal']),
+      race: m['race'] == true,
       routineId: m['routineId'] as String?,
       routineIndex: (m['routineIndex'] as num?)?.toInt(),
       legHeavy: m['legHeavy'] == true,
@@ -88,6 +99,12 @@ class PlannedSession {
   /// Distancia que pide un plan de carrera; null si la sesión se mide solo en minutos.
   final double? km;
 
+  /// Sus bloques, si los trae el plan de carrera: intervalos o trote y caminata.
+  final RoutePlan? goal;
+
+  /// La puso el plan de carrera: sigue sus kilómetros y no el volumen del plan.
+  final bool race;
+
   /// Rutina del programa (índice en `Program.routines`).
   final int? routineIndex;
 
@@ -100,9 +117,16 @@ class PlannedSession {
   /// Ese día también hay una sesión del otro tipo (van separadas al menos 6 h).
   final bool sharedDay;
 
+  /// Alterna trote y caminata: el comienzo de quien parte de cero.
+  bool get runWalk => race && goal != null && intensity == CardioIntensity.easy;
+
   /// La de fuerza lleva el nombre de su rutina, tal como se guardó; la de cardio se nombra
   /// en el idioma de la app.
-  String get title => discipline != null && intensity != null ? l10n.plan.cardioTitle(discipline!, intensity!) : _title;
+  String get title => switch ((discipline, intensity)) {
+        (_, CardioIntensity.race) => l10n.race.event(km ?? 0),
+        (final d?, final i?) => runWalk ? l10n.race.runWalk : l10n.plan.cardioTitle(d, i),
+        _ => _title,
+      };
 
   /// Carga planificada en UA (RPE × minutos), la misma escala que la carga registrada.
   int get load => rpe * minutes;
@@ -110,7 +134,7 @@ class PlannedSession {
   /// Exigente para las piernas al día siguiente: pierna pesada, sesión larga o intervalos.
   bool get demanding => kind == SessionKind.cardio && intensity != CardioIntensity.easy;
 
-  PlannedSession copyWith({String? id, int? weekday, int? minutes, int? rpe, CardioIntensity? intensity, double? km, bool? sharedDay}) => PlannedSession(
+  PlannedSession copyWith({String? id, int? weekday, int? minutes, int? rpe, CardioIntensity? intensity, double? km, bool? sharedDay, bool dropGoal = false}) => PlannedSession(
         id: id ?? this.id,
         kind: kind,
         weekday: weekday ?? this.weekday,
@@ -120,6 +144,8 @@ class PlannedSession {
         discipline: discipline,
         intensity: intensity ?? this.intensity,
         km: km ?? this.km,
+        goal: dropGoal ? null : goal,
+        race: race,
         routineIndex: routineIndex,
         routineId: routineId,
         legHeavy: legHeavy,
@@ -136,6 +162,8 @@ class PlannedSession {
         'discipline': ?discipline?.name,
         'intensity': ?intensity?.name,
         'km': ?km,
+        'goal': ?goal?.toMap(),
+        if (race) 'race': true,
         'routineId': ?routineId,
         'routineIndex': ?routineIndex,
         if (legHeavy) 'legHeavy': true,
@@ -156,6 +184,7 @@ class WeeklyPlan {
     this.routineOffset = 0,
     this.volume = 0,
     this.edited = false,
+    this.forRace = false,
     this.createdAt,
   });
 
@@ -169,6 +198,7 @@ class WeeklyPlan {
       sessions: [for (final (i, s) in (data['sessions'] as List? ?? const []).indexed) PlannedSession.fromMap(s, fallbackId: 's$i')]..sort(byWeekday),
       volume: (data['volume'] as num?)?.toInt() ?? 0,
       edited: data['edited'] == true,
+      forRace: data['forRace'] == true,
       why: [for (final r in data['why'] as List? ?? const []) Reason.fromMap(r)],
       createdAt: data['createdAt'] as String?,
     );
@@ -194,6 +224,9 @@ class WeeklyPlan {
   /// La persona cambió sus sesiones para todas las semanas.
   final bool edited;
 
+  /// Lo creó un plan de carrera porque no había uno: se va con ella (ver `race.dart`).
+  final bool forRace;
+
   /// Cuándo se aceptó (YYYY-MM-DD).
   final String? createdAt;
 
@@ -218,6 +251,9 @@ class WeeklyPlan {
 
   WeeklyPlan withVolume(int volume) => _with(volume: volume);
 
+  /// Sin sus sesiones: solo queda el de carrera, que se va con ella.
+  WeeklyPlan onlyRace(Reason why) => WeeklyPlan(level: level, orientation: Orientation.endurance, sessions: const [], why: [why], forRace: true, createdAt: createdAt);
+
   WeeklyPlan _with({List<PlannedSession>? sessions, int? volume, bool? edited, String? createdAt}) => WeeklyPlan(
         level: level,
         orientation: orientation,
@@ -227,6 +263,7 @@ class WeeklyPlan {
         routineOffset: routineOffset,
         volume: volume ?? this.volume,
         edited: edited ?? this.edited,
+        forRace: forRace,
         createdAt: createdAt ?? this.createdAt,
       );
 
@@ -239,6 +276,7 @@ class WeeklyPlan {
         'why': [for (final r in why) r.toMap()],
         if (volume != 0) 'volume': volume,
         if (edited) 'edited': true,
+        if (forRace) 'forRace': true,
         'createdAt': ?createdAt,
       };
 }
@@ -347,7 +385,7 @@ Discipline _disciplineFor(CardioIntensity i, List<Discipline> ds, int n) {
       for (final d in const [Discipline.running, Discipline.cycling]) {
         if (ds.contains(d)) return d;
       }
-    case CardioIntensity.easy:
+    case CardioIntensity.easy || CardioIntensity.race:
       break;
   }
   return ds[n % ds.length];
@@ -532,12 +570,25 @@ bool _canonical(List<int> days, List<_Cardio> cardio) {
   return true;
 }
 
-/// Texto corto de la sesión: "45 min · zona cómoda, puedes conversar".
+/// Texto corto de la sesión: "45 min · zona cómoda, puedes conversar". Las de un plan de carrera
+/// parten por su distancia o sus bloques.
 String sessionDetail(PlannedSession s) {
   final t = l10n.plan;
-  final what = s.kind == SessionKind.strength ? (s.legHeavy ? t.withLegs : t.noHeavyLegs) : s.intensity!.hint;
-  return [formatDuration(s.minutes), what, if (s.sharedDay) t.apart].join(' · ');
+  final what = s.kind == SessionKind.strength
+      ? (s.legHeavy ? t.withLegs : t.noHeavyLegs)
+      : s.runWalk
+          ? l10n.race.runWalkHint
+          : s.intensity!.hint;
+  return [?sessionSize(s), formatDuration(s.minutes), what, if (s.sharedDay) t.apart].join(' · ');
 }
+
+/// "8 km" o "6 × 400 m"; null si la sesión se mide solo en minutos.
+String? sessionSize(PlannedSession s) => switch (s) {
+      PlannedSession(intensity: CardioIntensity.race) => null,
+      PlannedSession(:final goal?) => goal.summary(s.discipline ?? Discipline.running),
+      PlannedSession(:final km?) => l10n.race.km(km),
+      _ => null,
+    };
 
 /// Plan sugerido para el perfil. `program` permite fijar otro programa de fuerza.
 WeeklyPlan buildWeeklyPlan(AthleteProfile p, {Program? program}) {
@@ -554,7 +605,7 @@ WeeklyPlan buildWeeklyPlan(AthleteProfile p, {Program? program}) {
       () {
         final d = _disciplineFor(i, disciplines, i == CardioIntensity.easy ? easyCount++ : 0);
         final minutes = switch (i) {
-          CardioIntensity.easy => easyMinutes,
+          CardioIntensity.easy || CardioIntensity.race => easyMinutes,
           CardioIntensity.intervals => 45,
           CardioIntensity.long => _longMinutes(d, c.level, p.minutes),
         };

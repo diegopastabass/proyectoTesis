@@ -12,7 +12,7 @@ import '../common/date.dart';
 import '../nutrition/models.dart';
 import '../progress/period.dart';
 
-enum ReminderKind { meal, training, cardio, water, weigh, streak, fatigue, recap }
+enum ReminderKind { meal, training, cardio, water, weigh, streak, fatigue, recap, group }
 
 /// Hora del día en minutos desde medianoche.
 String formatClock(int minutes) => l10n.format.clock(minutes);
@@ -43,6 +43,7 @@ class ReminderSettings {
     this.streakAt = 21 * 60,
     this.fatigue = true,
     this.recap = true,
+    this.groups = true,
     this.configured = false,
   });
 
@@ -65,6 +66,7 @@ class ReminderSettings {
         streakAt: (j['streakAt'] as num?)?.toInt() ?? 21 * 60,
         fatigue: j['fatigue'] != false,
         recap: j['recap'] != false,
+        groups: j['groups'] != false,
         configured: true,
       );
 
@@ -97,11 +99,14 @@ class ReminderSettings {
   /// Avisar que ya está el resumen de la semana, el mes o el año (activado por defecto).
   final bool recap;
 
+  /// La víspera de que termine un reto en grupo.
+  final bool groups;
+
   /// El usuario ya eligió sus avisos en este teléfono (aunque los haya apagado todos).
   final bool configured;
 
   /// Hay algo que avisar.
-  bool get any => reminds || fatigue || recap;
+  bool get any => reminds || fatigue || recap || groups;
 
   /// Algún recordatorio para registrar o entrenar (los de fatiga y resúmenes vienen activados).
   bool get reminds => meals.isNotEmpty || training || cardio || water || weigh || streak;
@@ -131,6 +136,7 @@ class ReminderSettings {
     int? streakAt,
     bool? fatigue,
     bool? recap,
+    bool? groups,
   }) =>
       ReminderSettings(
         meals: meals ?? this.meals,
@@ -148,6 +154,7 @@ class ReminderSettings {
         streakAt: streakAt ?? this.streakAt,
         fatigue: fatigue ?? this.fatigue,
         recap: recap ?? this.recap,
+        groups: groups ?? this.groups,
         configured: true,
       );
 
@@ -170,6 +177,7 @@ class ReminderSettings {
         'streakAt': streakAt,
         'fatigue': fatigue,
         'recap': recap,
+        'groups': groups,
       };
 }
 
@@ -216,6 +224,7 @@ class ReminderContext {
     this.activeToday = false,
     this.restWeekdays = const {},
     this.recaps = const {},
+    this.groupEnds = const [],
   });
 
   final DateTime now;
@@ -245,6 +254,9 @@ class ReminderContext {
 
   /// Día en que se puede ver cada resumen por abrir.
   final Map<String, Period> recaps;
+
+  /// La víspera del final de cada reto en grupo.
+  final List<({String date, String code, String name})> groupEnds;
 }
 
 class PlannedReminder {
@@ -273,6 +285,9 @@ const maxReminders = 56;
 
 /// Hora en que se avisa de un resumen listo.
 const recapAt = 10 * 60;
+
+/// Hora en que se avisa que mañana termina un reto: queda tarde para sumar algo.
+const groupEndsAt = 18 * 60;
 
 /// Avisos de los próximos días, en orden.
 List<PlannedReminder> planReminders(ReminderSettings s, ReminderContext c, {int days = reminderDaysAhead}) {
@@ -341,6 +356,12 @@ List<PlannedReminder> planReminders(ReminderSettings s, ReminderContext c, {int 
 
     if (s.weigh && s.weighDays.contains(day.weekday) && !(isToday && c.weighedToday)) {
       out.add(PlannedReminder(kind: ReminderKind.weigh, at: at(s.weighAt), title: l10n.notices.weighTitle, body: l10n.notices.weighBody, route: '/progreso/cuerpo'));
+    }
+
+    if (s.groups) {
+      for (final g in c.groupEnds) {
+        if (g.date == date) out.add(PlannedReminder(kind: ReminderKind.group, at: at(groupEndsAt), title: l10n.groups.endsTomorrow(g.name), body: l10n.groups.endsBody, route: '/retos/${g.code}'));
+      }
     }
 
     if (c.recaps[date] case final period? when s.recap) {

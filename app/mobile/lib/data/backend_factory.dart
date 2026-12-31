@@ -60,5 +60,6 @@ Backend _firebase(BackendKind kind, FirebaseAuth auth, FirebaseFirestore db, Loo
       strength: FirestoreStrengthRepository(db),
       cardio: FirestoreCardioRepository(db),
       settings: FirestoreSettingsRepository(db),
+      groups: FirestoreGroupRepository(db),
       lookup: lookup,
     );

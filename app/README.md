@@ -71,6 +71,7 @@ El login con Google abre la ventana simulada del emulador ("Add new account" →
 | `npm run dev` / `npm run dev:emu` | Servidor de desarrollo (proyecto real / emulador) |
 | `npm run emulators` | Emuladores de Auth y Firestore |
 | `npm test` | Pruebas unitarias de `src/core` (Vitest) |
+| `npm run test:rules` | Prueba `firestore.rules` contra el emulador de este computador (necesita Java) |
 | `npm run build` | Typecheck + build de producción |
 | `npm run lint` | oxlint |
 | `npm run deploy` | Build y despliegue a Firebase Hosting + reglas |
@@ -85,8 +86,8 @@ src/
   features/    pantallas: diary, log, foods, recipes, goals, progress, barcode, strength, coming-soon
   ui/          componentes reutilizables (IconButton, MacroBar, ScoreRing…)
   data/        semilla de alimentos (foods.seed.json) y catálogo de ejercicios (exercises.json, exercisesEs.ts)
-scripts/       build-exercises.mjs: regenera el catálogo de ejercicios desde free-exercise-db
-firestore.rules  reglas: catálogo público, recetas y diario privados
+scripts/       build-exercises.mjs: regenera el catálogo de ejercicios desde free-exercise-db; reglas.test.mjs: prueba las reglas
+firestore.rules  reglas: catálogo público, recetas y diario privados, retos solo para su grupo
 ```
 
 ## Códigos de barras

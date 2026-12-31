@@ -2,8 +2,8 @@
 ///
 /// Parte de las rutas y campos de la versión web (`src/services/*.ts`, ya en
 /// desuso) y agrega el resumen por día (`users/{uid}/days/{fecha}`) y los datos
-/// corporales del perfil. Todo queda bajo `users/{uid}`, que `firestore.rules` ya
-/// cubre.
+/// corporales del perfil. Todo queda bajo `users/{uid}`, salvo lo que se comparte en
+/// un reto (`challenges/{código}`). Quién puede leer cada cosa está en `firestore.rules`.
 library;
 
 import 'dart:async';
@@ -20,6 +20,7 @@ import '../../core/body/measurements.dart';
 import '../../core/body/progress.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/common/date.dart';
+import '../../core/groups/group_challenge.dart';
 import '../../core/nutrition/models.dart';
 import '../../core/nutrition/goals.dart';
 import '../../core/strength/models.dart';
@@ -628,6 +629,83 @@ class FirestoreSettingsRepository implements SettingsRepository {
 
   @override
   Future<void> save(String uid, SettingsDoc doc, Map<String, dynamic> data) => _sent(_doc(uid, doc).set(data));
+}
+
+/// Retos entre personas: `challenges/{código}` (la invitación) y `challenges/{código}/members/{uid}`
+/// (nombre elegido y cifra). Quién lee y escribe lo decide `firestore.rules`.
+class FirestoreGroupRepository implements GroupRepository {
+  FirestoreGroupRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  DocumentReference<Map<String, dynamic>> _doc(String code) => _db.collection('challenges').doc(code);
+
+  CollectionReference<Map<String, dynamic>> _members(String code) => _doc(code).collection('members');
+
+  /// Una transacción no queda pendiente si no hay conexión: falla, y nada se guarda después sin que
+  /// la persona lo sepa.
+  Future<T> _online<T>(Future<T> Function(Transaction tx) action) async {
+    try {
+      return await _db.runTransaction(action, timeout: const Duration(seconds: 12), maxAttempts: 2);
+    } on FirebaseException catch (e) {
+      debugPrint('Reto rechazado por Firestore: ${e.code}');
+      throw e.code == 'permission-denied' ? GroupError.denied : GroupError.offline;
+    } on TimeoutException {
+      throw GroupError.offline;
+    }
+  }
+
+  @override
+  Future<GroupChallenge?> find(String code) => _online((tx) async => GroupChallenge.fromMap(code, (await tx.get(_doc(code))).data()));
+
+  // Sin señal y sin copia en el teléfono, Firestore responde «no existe»: solo se le cree al servidor.
+  @override
+  Stream<GroupChallenge?> watch(String code) =>
+      _doc(code).snapshots(includeMetadataChanges: true).where((s) => s.exists || !s.metadata.isFromCache).map((s) => GroupChallenge.fromMap(code, s.data()));
+
+  @override
+  Stream<List<GroupMember>?> watchMembers(String code) => _members(code)
+      .snapshots(includeMetadataChanges: true)
+      .where((s) => s.docs.isNotEmpty || !s.metadata.isFromCache)
+      .map<List<GroupMember>?>((s) => [for (final d in s.docs) GroupMember.fromMap(d.id, d.data())])
+      // Ya no está dentro: la base deja de responderle.
+      .transform(StreamTransformer.fromHandlers(handleError: (e, stack, sink) => e is FirebaseException && e.code == 'permission-denied' ? sink.add(null) : sink.addError(e, stack)));
+
+  @override
+  Future<void> create(GroupChallenge challenge, GroupMember me) => _online((tx) async {
+        if ((await tx.get(_doc(challenge.code))).exists) throw GroupError.denied;
+        tx
+          ..set(_doc(challenge.code), challenge.toMap())
+          ..set(_members(challenge.code).doc(me.id), me.toMap());
+      });
+
+  @override
+  Future<void> join(String code, GroupMember me) => _online((tx) async {
+        // Leerlo obliga a tener conexión y confirma que sigue existiendo.
+        if (!(await tx.get(_doc(code))).exists) throw GroupError.denied;
+        tx.set(_members(code).doc(me.id), me.toMap());
+      });
+
+  @override
+  Future<void> update(String code, GroupMember me) => _sent(_members(code).doc(me.id).update(me.toMap()));
+
+  @override
+  Future<void> remove(String code, String memberId, {String? heir}) {
+    final batch = _db.batch();
+    if (heir != null) batch.update(_doc(code), {'owner': heir});
+    batch.delete(_members(code).doc(memberId));
+    return _sent(batch.commit());
+  }
+
+  @override
+  Future<void> close(String code) async {
+    final batch = _db.batch();
+    for (final d in (await _members(code).get()).docs) {
+      batch.delete(d.reference);
+    }
+    batch.delete(_doc(code));
+    await _sent(batch.commit());
+  }
 }
 
 /// Actividades de cardio: `users/{uid}/activities/{id}` (resumen) y

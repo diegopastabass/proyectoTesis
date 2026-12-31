@@ -214,6 +214,15 @@ void main() {
       expect(list[1].routineId, 'A');
     });
 
+    test('el día de la carrera la alerta queda detrás; ya corrida, vuelve a ir primero', () {
+      final weekly = _plan([PlannedSession(kind: SessionKind.cardio, weekday: _now.weekday, title: 'Carrera de 10 km', minutes: 55, rpe: 9, discipline: Discipline.running, intensity: CardioIntensity.race, race: true)]);
+      final list = _suggest(weekly: weekly, alerts: [_alert]);
+      expect(list.take(2).map((s) => s.kind), [TodayKind.cardio, TodayKind.alert]);
+      final at = _now.subtract(const Duration(hours: 3)).millisecondsSinceEpoch;
+      final done = CardioActivity(id: 'c', discipline: Discipline.running, title: 'Carrera', startedAt: at, finishedAt: at + 3300000, updatedAt: at, stats: const CardioStats(distanceM: 10000, durationS: 3300, movingS: 3300));
+      expect(_suggest(weekly: weekly, alerts: [_alert], cardio: [done]).first.kind, TodayKind.alert);
+    });
+
     test('una alerta informativa no desplaza al entrenamiento', () {
       const info = FatigueAlert(id: 'i', kind: AlertKind.lowEnergy, severity: Severity.info, title: 'Comes poco', text: '', why: []);
       expect(_suggest(training: program, alerts: [info]).first.kind, TodayKind.strength);

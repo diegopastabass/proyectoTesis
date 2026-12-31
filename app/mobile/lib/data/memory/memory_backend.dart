@@ -16,6 +16,7 @@ import '../../core/body/progress.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/track.dart';
 import '../../core/common/date.dart';
+import '../../core/groups/group_challenge.dart';
 import '../../core/nutrition/macros.dart';
 import '../../core/nutrition/models.dart';
 import '../../core/nutrition/open_food_facts.dart';
@@ -445,6 +446,92 @@ class MemorySettingsRepository implements SettingsRepository {
   Future<void> save(String uid, SettingsDoc doc, Map<String, dynamic> data) async => _doc(uid, doc).value = data;
 }
 
+/// Un reto de ejemplo para entrar con su código en la demostración.
+const demoGroupCode = 'PRUEBA22';
+
+/// Retos en memoria. Aplica las mismas reglas que la base: quien no está dentro no ve al grupo, y
+/// cada persona cambia solo lo suyo (salvo quien está a cargo).
+class MemoryGroupRepository implements GroupRepository {
+  MemoryGroupRepository({this.uid = 'demo', Map<GroupChallenge, List<GroupMember>> initial = const {}}) {
+    for (final e in initial.entries) {
+      _groups[e.key.code] = _Live((challenge: e.key, members: e.value));
+    }
+  }
+
+  final String uid;
+  final _groups = <String, _Live<({GroupChallenge challenge, List<GroupMember> members})?>>{};
+
+  /// Como si no hubiera conexión (pruebas).
+  bool offline = false;
+
+  _Live<({GroupChallenge challenge, List<GroupMember> members})?> _group(String code) => _groups.putIfAbsent(code, () => _Live(null));
+
+  void _online() {
+    if (offline) throw GroupError.offline;
+  }
+
+  /// Lo que hay guardado, sin importar quién mira (pruebas).
+  ({GroupChallenge challenge, List<GroupMember> members})? peek(String code) => _group(code).value;
+
+  @override
+  Future<GroupChallenge?> find(String code) async {
+    _online();
+    return _group(code).value?.challenge;
+  }
+
+  @override
+  Stream<GroupChallenge?> watch(String code) => _group(code).stream.map((g) => g?.challenge).distinct();
+
+  @override
+  Stream<List<GroupMember>?> watchMembers(String code) async* {
+    await for (final g in _group(code).stream) {
+      final inside = g != null && g.members.any((m) => m.id == uid);
+      yield inside ? g.members : null;
+      // Como la base: a quien no está dentro no le vuelve a responder.
+      if (!inside) return;
+    }
+  }
+
+  @override
+  Future<void> create(GroupChallenge challenge, GroupMember me) async {
+    _online();
+    if (_group(challenge.code).value != null) throw GroupError.denied;
+    _group(challenge.code).value = (challenge: challenge, members: [me]);
+  }
+
+  @override
+  Future<void> join(String code, GroupMember me) async {
+    _online();
+    await update(code, me);
+  }
+
+  @override
+  Future<void> update(String code, GroupMember me) async {
+    final g = _group(code).value;
+    if (g == null || me.id != uid) throw GroupError.denied;
+    save(code, [for (final m in g.members) if (m.id != me.id) m, me]);
+  }
+
+  /// Deja así a las personas del reto; en las pruebas, también para mover a las demás.
+  void save(String code, List<GroupMember> members, {String? owner}) {
+    final c = _group(code).value!.challenge;
+    _group(code).value = (challenge: owner == null ? c : GroupChallenge.fromMap(code, {...c.toMap(), 'owner': owner})!, members: members);
+  }
+
+  @override
+  Future<void> remove(String code, String memberId, {String? heir}) async {
+    final g = _group(code).value;
+    if (g == null || (memberId != uid && g.challenge.owner != uid)) throw GroupError.denied;
+    save(code, [for (final m in g.members) if (m.id != memberId) m], owner: heir);
+  }
+
+  @override
+  Future<void> close(String code) async {
+    if (_group(code).value?.challenge.owner != uid) throw GroupError.denied;
+    _group(code).value = null;
+  }
+}
+
 /// "Nube" en memoria para el respaldo de cardio.
 class MemoryCardioRepository implements CardioRepository {
   MemoryCardioRepository({String uid = 'demo', List<({CardioActivity activity, CardioTrack track})> initial = const []}) {
@@ -653,6 +740,18 @@ Backend memoryBackend({
           : const [],
     ),
     settings: MemorySettingsRepository(),
+    groups: MemoryGroupRepository(
+      uid: demoUser.uid,
+      initial: withSampleData
+          ? {
+              GroupChallenge(code: demoGroupCode, name: 'Verano en movimiento', metric: GroupMetric.sessions, target: 40, from: addDays(today, -9), to: addDays(today, 18), owner: 'amiga-1'): const [
+                GroupMember(id: 'amiga-1', name: 'Cami', value: 6),
+                GroupMember(id: 'amigo-2', name: 'Nico', value: 4),
+                GroupMember(id: 'amiga-3', name: 'Vale', value: 7),
+              ],
+            }
+          : const {},
+    ),
     lookup: lookup,
   );
 }

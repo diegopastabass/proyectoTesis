@@ -171,7 +171,7 @@ class AdaptTexts {
   String get lighterRoutine => 'Versión suave';
   String lighterRoutineHint(int sets) => sets == 1 ? 'Una serie menos. Deja 3 o más repeticiones en reserva.' : '$sets series menos. Deja 3 o más repeticiones en reserva.';
   String volumeHint(int sets) => sets > 0 ? (sets == 1 ? 'Con una serie más, por tu ajuste semanal.' : 'Con $sets series más, por tu ajuste semanal.') : (sets == -1 ? 'Con una serie menos, por tu ajuste semanal.' : 'Con ${-sets} series menos, por tu ajuste semanal.');
-  String intensityName(CardioIntensity i) => switch (i) { CardioIntensity.easy => 'Suave', CardioIntensity.long => 'Larga', CardioIntensity.intervals => 'Intervalos' };
+  String intensityName(CardioIntensity i) => switch (i) { CardioIntensity.easy => 'Suave', CardioIntensity.long => 'Larga', CardioIntensity.intervals => 'Intervalos', CardioIntensity.race => 'Carrera' };
 
   // --- Fuentes ---
   String get sourceSelfReport => 'Saw et al., 2016 (cómo se siente la persona)';
@@ -463,7 +463,7 @@ class AdaptTextsEn implements AdaptTexts {
   @override
   String volumeHint(int sets) => sets > 0 ? (sets == 1 ? 'With one more set, from your weekly adjustment.' : 'With $sets more sets, from your weekly adjustment.') : (sets == -1 ? 'With one set fewer, from your weekly adjustment.' : 'With ${-sets} sets fewer, from your weekly adjustment.');
   @override
-  String intensityName(CardioIntensity i) => switch (i) { CardioIntensity.easy => 'Easy', CardioIntensity.long => 'Long', CardioIntensity.intervals => 'Intervals' };
+  String intensityName(CardioIntensity i) => switch (i) { CardioIntensity.easy => 'Easy', CardioIntensity.long => 'Long', CardioIntensity.intervals => 'Intervals', CardioIntensity.race => 'Race' };
 
   // --- Fuentes ---
   @override

@@ -9,16 +9,19 @@ import 'package:go_router/go_router.dart';
 import '../../app/navigation.dart';
 import '../../app/plan_providers.dart';
 import '../../app/providers.dart';
+import '../../app/race_providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
 import '../../core/common/normalize.dart';
 import '../../core/common/numbers.dart';
+import '../../core/suggestions/race.dart';
 import '../../core/suggestions/volume.dart';
 import '../../core/suggestions/week_plan.dart';
 import '../../core/suggestions/weekly_plan.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/widgets.dart';
 import '../cardio/cardio_widgets.dart';
+import '../race/race_widgets.dart' show RaceEntry;
 import '../strength/strength_home_page.dart' show confirmDeclineWeeklyPlan;
 import 'reason_tile.dart';
 import 'session_sheet.dart';
@@ -72,8 +75,9 @@ class _WeekPageState extends ConsumerState<WeekPage> {
           },
           itemBuilder: (_) => [
             PopupMenuItem(value: 'why', child: Text(t.whyThisPlan)),
-            PopupMenuItem(value: 'answers', child: Text(t.changeAnswers)),
-            PopupMenuItem(value: 'leave', child: Text(t.leavePlan)),
+            PopupMenuItem(value: 'answers', child: Text(weekly.forRace ? t.buildPlan : t.changeAnswers)),
+            // El que creó una carrera se deja desde ella.
+            if (!weekly.forRace) PopupMenuItem(value: 'leave', child: Text(t.leavePlan)),
           ],
         ),
       ]),
@@ -87,6 +91,7 @@ class _WeekPageState extends ConsumerState<WeekPage> {
           _Days(progress: progress, next: _next),
           if (progress.extra.isNotEmpty) _Extra(progress.extra),
           OutlinedButton.icon(onPressed: () => showAddSession(context, monday: monday), icon: const Icon(Icons.add, size: 20), label: Text(t.addSession)),
+          const RaceEntry(),
         ],
       ]),
     );
@@ -110,17 +115,18 @@ class _WhyPlan extends StatelessWidget {
 }
 
 /// Cuánto va de la semana, con sus siete días a la vista.
-class _Summary extends StatelessWidget {
+class _Summary extends ConsumerWidget {
   const _Summary({required this.progress, required this.next});
 
   final WeekProgress progress;
   final bool next;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final t = l10n.adapt;
     final week = progress.week;
+    final race = ref.watch(racePlanProvider)?.weekOf(week.monday);
     final planned = week.planned;
     final minutes = planned.fold(0, (a, s) => a + s.minutes);
     final complete = !next && progress.expected > 0 && progress.doneCount >= progress.expected;
@@ -144,7 +150,14 @@ class _Summary extends StatelessWidget {
             ),
           ),
         ],
-        if (week.deload) ...[
+        if (week.light) ...[
+          const SizedBox(height: 12),
+          _Tag(
+            Icons.flag_outlined,
+            switch (race?.phase) { RacePhase.taper => l10n.race.taperWeek, RacePhase.race => l10n.race.raceWeek, _ => l10n.race.breatherWeek },
+            l10n.race.lightHint,
+          ),
+        ] else if (week.deload) ...[
           const SizedBox(height: 12),
           _Tag(Icons.spa_outlined, t.deloadWeek, t.deloadWeekHint),
         ] else if (week.volume != 0) ...[

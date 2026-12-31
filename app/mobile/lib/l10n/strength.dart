@@ -213,7 +213,7 @@ class StrengthTexts {
   String get pauseRest => 'Pausar el descanso';
   String get skipRest => 'Saltar';
   String get replaceWorkout => 'Ya tienes un entrenamiento en curso. ¿Descartarlo y empezar otro?';
-  String leavePlanConfirm({required bool withProgram}) => 'Se quita el plan semanal sugerido${withProgram ? ' y su programa de fuerza' : ''}. Tus rutinas y entrenamientos se conservan.';
+  String leavePlanConfirm({required bool withProgram, bool withRace = false}) => 'Se quita el plan semanal sugerido${withProgram ? ' y su programa de fuerza' : ''}. Tus rutinas y entrenamientos se conservan.${withRace ? ' Las salidas de tu carrera siguen.' : ''}';
   String get leavePlan => 'Dejar el plan';
   String get planRemoved => 'Plan sugerido quitado';
   String get routineFromScratch => 'Rutina desde cero';
@@ -723,7 +723,7 @@ class StrengthTextsEn implements StrengthTexts {
   @override
   String get replaceWorkout => 'You already have a workout in progress. Discard it and start another one?';
   @override
-  String leavePlanConfirm({required bool withProgram}) => 'The suggested weekly plan${withProgram ? ' and its strength program' : ''} will be removed. Your routines and workouts are kept.';
+  String leavePlanConfirm({required bool withProgram, bool withRace = false}) => 'The suggested weekly plan${withProgram ? ' and its strength program' : ''} will be removed. Your routines and workouts are kept.${withRace ? ' The runs for your race stay.' : ''}';
   @override
   String get leavePlan => 'Leave plan';
   @override

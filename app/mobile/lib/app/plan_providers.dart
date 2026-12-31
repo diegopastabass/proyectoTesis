@@ -9,6 +9,7 @@ import '../core/strength/calendar.dart';
 import '../core/strength/models.dart';
 import '../core/strength/plan.dart';
 import '../core/strength/preview.dart';
+import '../core/suggestions/race.dart';
 import '../core/suggestions/readiness.dart';
 import '../core/suggestions/volume.dart';
 import '../core/suggestions/week_plan.dart';
@@ -22,6 +23,7 @@ import '../platform/platform_providers.dart';
 import 'cardio_providers.dart';
 import 'language.dart';
 import 'providers.dart';
+import 'race_providers.dart';
 
 // ---------------------------------------------------------------------------
 // La semana
@@ -36,7 +38,7 @@ final thisMondayProvider = Provider<String>((ref) => weekStart(ref.watch(todayPr
 /// La semana que parte en ese lunes; null sin plan.
 final planWeekProvider = Provider.family<PlanWeek?, String>((ref, monday) {
   final plan = ref.watch(weeklyPlanProvider).value;
-  return plan == null ? null : PlanWeek.of(plan, monday, ref.watch(savedWeeksProvider));
+  return plan == null ? null : PlanWeek.of(plan, monday, ref.watch(savedWeeksProvider), template: ref.watch(raceTemplateProvider(monday)));
 });
 
 /// Lo cumplido de esa semana; null sin plan o mientras cargan los registros.
@@ -161,6 +163,8 @@ final volumeProposalProvider = Provider<VolumeProposal?>((ref) {
   final cardio = ref.watch(cardioActivitiesProvider).value;
   if (plan == null || workouts == null || cardio == null) return null;
   final monday = ref.watch(thisMondayProvider);
+  // La carrera ya hace más suave esta semana.
+  if (ref.watch(raceTemplateProvider(monday))?.light ?? false) return null;
   final checkins = ref.watch(checkinsProvider);
   final weeks = <WeekSummary>[];
   for (var i = 1; i <= weeksBeforeDeload; i++) {
@@ -179,10 +183,10 @@ final volumeProposalProvider = Provider<VolumeProposal?>((ref) {
       expected: p.expected,
       averageRpe: rpe.isEmpty ? null : rpe.reduce((a, b) => a + b) / rpe.length,
       badDays: [for (final e in checkins.entries) if (inWeek(e.key) && Checkin.fromMap(e.value).feel == Feel.bad) e].length,
-      deload: p.week.deload,
+      deload: p.week.deload || p.week.light,
     ));
   }
-  return volumeProposal(weeks, ratio: ref.watch(loadRatioProvider(addDays(monday, -1))), ratioLimit: ref.watch(fatigueThresholdProvider), volume: plan.volume);
+  return volumeProposal(weeks, racing: ref.watch(raceTemplateProvider(monday)) != null, ratio: ref.watch(loadRatioProvider(addDays(monday, -1))), ratioLimit: ref.watch(fatigueThresholdProvider), volume: plan.volume);
 });
 
 // ---------------------------------------------------------------------------
@@ -231,7 +235,7 @@ final readinessProvider = Provider<Readiness?>((ref) {
 /// suaves, porque la persona lo eligió o es una semana de descarga.
 final tuningProvider = Provider<({int volume, bool deload, bool easier})>((ref) => (
       volume: ref.watch(weeklyPlanProvider).value?.volume ?? 0,
-      deload: ref.watch(planWeekProvider(ref.watch(thisMondayProvider)))?.deload ?? false,
+      deload: switch (ref.watch(planWeekProvider(ref.watch(thisMondayProvider)))) { final week? => week.deload || week.light, _ => false },
       easier: ref.watch(todayCheckinProvider).choice == DayChoice.easier,
     ));
 
@@ -294,29 +298,33 @@ class PlanActions {
 
   Future<void> _saveWeeks(Map<String, dynamic> weeks) => saveSettingsDoc(_ref, SettingsDoc.weeks, weeks);
 
-  /// Para deshacer: vuelve a dejar el plan y sus semanas como están ahora.
+  /// Para deshacer: vuelve a dejar el plan, sus semanas y la carrera como están ahora.
   Future<Future<void> Function()> snapshot() async {
     final plan = await _plan();
-    final weeks = await _weeks();
+    final race = await _ref.read(raceActionsProvider).snapshot();
     return () async {
-      await _saveWeeks(weeks);
+      await race();
       await _savePlan(plan);
     };
   }
 
-  /// Cambia una semana; con `everyWeek`, también el plan que se repite.
-  Future<void> _change(String monday, PlanWeek Function(PlanWeek w) week, {List<PlannedSession> Function(List<PlannedSession> all)? everyWeek}) async {
+  Future<WeekTemplates> _templates(WeeklyPlan plan, Map<String, dynamic> weeks) => _ref.read(raceActionsProvider).templates(plan, weeks);
+
+  /// Cambia una semana; con `everyWeek`, también el plan que se repite (o lo que diga `every`).
+  Future<void> _change(String monday, PlanWeek Function(PlanWeek w) week, {List<PlannedSession> Function(List<PlannedSession> all)? everyWeek, Future<void> Function()? every}) async {
     final plan = await _plan();
     var saved = await _weeks();
-    if (everyWeek == null) return _saveWeeks(saveWeek(saved, week(PlanWeek.of(plan, monday, saved))));
-    saved = freezeWeeks(saved, plan, _today);
+    final templates = await _templates(plan, saved);
+    if (everyWeek == null && every == null) return _saveWeeks(saveWeek(saved, week(PlanWeek.of(plan, monday, saved, template: templates(monday)))));
+    saved = freezeWeeks(saved, plan, _today, templates: templates);
     // Las semanas con cambios propios, de esta en adelante, reciben también este.
     for (final m in saved.keys.toList()) {
-      final own = PlanWeek.of(plan, m, saved);
+      final own = PlanWeek.of(plan, m, saved, template: templates(m));
       if (own.edited && m.compareTo(monday) >= 0) saved = saveWeek(saved, week(own));
     }
     await _saveWeeks(saved);
-    await _savePlan(plan.withSessions(everyWeek(plan.sessions)));
+    if (every != null) return every();
+    await _savePlan(plan.withSessions(everyWeek!(plan.sessions)));
   }
 
   /// Guarda el plan que se repite. Los días de fuerza del programa lo siguen: de ahí salen los
@@ -328,11 +336,16 @@ class PlanActions {
     if (training.hasProgram && training.programId == plan.programId) await profile.saveTrainingPlan(_uid, training.copyWith(weekdays: plan.strengthWeekdays));
   }
 
-  Future<void> move(String monday, String id, int weekday, {bool everyWeek = false}) => _change(
-        monday,
-        (w) => w.move(id, weekday),
-        everyWeek: !everyWeek ? null : (all) => [for (final s in all) s.id == id ? s.copyWith(weekday: weekday) : s],
-      );
+  Future<void> move(String monday, String id, int weekday, {bool everyWeek = false}) {
+    final run = RaceRun.owns(id);
+    return _change(
+      monday,
+      (w) => w.byId(id) == null ? w : w.move(id, weekday),
+      everyWeek: !everyWeek || run ? null : (all) => [for (final s in all) s.id == id ? s.copyWith(weekday: weekday) : s],
+      // El día de una salida de la carrera lo guarda su plan.
+      every: everyWeek && run ? () => _ref.read(raceActionsProvider).fixDay(id, weekday) : null,
+    );
+  }
 
   Future<void> skip(String monday, String id, {bool skipped = true}) => _change(monday, (w) => w.skip(id, skipped: skipped));
 
@@ -358,8 +371,10 @@ class PlanActions {
     final monday = weekStart(_today);
     final advice = accept ? proposal.advice : VolumeAdvice.keep;
     final step = switch (advice) { VolumeAdvice.raise => 1, VolumeAdvice.lower => -1, _ => 0 };
-    final saved = step == 0 ? await _weeks() : freezeWeeks(await _weeks(), plan, _today);
-    final week = PlanWeek.of(plan, monday, saved);
+    var saved = await _weeks();
+    final templates = await _templates(plan, saved);
+    if (step != 0) saved = freezeWeeks(saved, plan, _today, templates: templates);
+    final week = PlanWeek.of(plan, monday, saved, template: templates(monday));
     await _saveWeeks(saveWeek(saved, advice == VolumeAdvice.deload ? week.withDeload(true) : week, notes: VolumeAnswer(advice, [for (final r in proposal.why) r.text]).toMap()));
     if (step != 0) await _savePlan(plan.withVolume(plan.volume + step));
   }
@@ -371,7 +386,8 @@ class PlanActions {
     final saved = await _weeks();
     final answer = VolumeAnswer.fromMap(saved[monday]);
     if (answer == null) return;
-    await _saveWeeks(saveWeek(saved, PlanWeek.of(plan, monday, saved).withDeload(false), notes: VolumeAnswer.none));
+    final templates = await _templates(plan, saved);
+    await _saveWeeks(saveWeek(saved, PlanWeek.of(plan, monday, saved, template: templates(monday)).withDeload(false), notes: VolumeAnswer.none));
     final step = switch (answer.advice) { VolumeAdvice.raise => -1, VolumeAdvice.lower => 1, _ => 0 };
     if (step != 0) await _savePlan(plan.withVolume(plan.volume + step));
   }

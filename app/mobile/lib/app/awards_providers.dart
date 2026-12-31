@@ -41,7 +41,7 @@ final recoveryProvider = Provider<Map<String, MuscleRecovery>>((ref) {
     workouts: data.workouts,
     activities: ref.watch(cardioActivitiesProvider).value ?? const [],
     exercise: data.exercise,
-    now: DateTime.now(),
+    now: ref.watch(clockProvider)(),
     feels: ref.watch(muscleFeelsProvider),
   );
 });

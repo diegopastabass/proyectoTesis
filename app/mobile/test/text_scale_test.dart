@@ -1,6 +1,11 @@
 // RNF-18: con la letra normal y con la letra al doble (Ajustes de iOS › Texto más grande) ninguna
 // pantalla se desborda en el ancho de un iPhone, corta un nombre o una cifra, ni parte una
 // palabra en dos líneas.
+import 'package:asistente_deportivo/app/group_providers.dart';
+import 'package:asistente_deportivo/app/race_providers.dart';
+import 'package:asistente_deportivo/core/groups/group_challenge.dart';
+import 'package:asistente_deportivo/core/strength/calendar.dart';
+import 'package:asistente_deportivo/core/suggestions/race.dart';
 import 'package:asistente_deportivo/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -38,6 +43,37 @@ void main() {
         for (final route in realRoutes) {
           await visit(route);
         }
+      }
+      // Con una carrera en preparación: que alcanza el tiempo, que no y que es hoy.
+      for (final (distance, days) in const [(RaceDistance.k10, 69), (RaceDistance.marathon, 24), (RaceDistance.half, 0)]) {
+        await tester.runAsync(() => container.read(raceActionsProvider).accept(RaceGoal(
+              distance: distance,
+              date: addDays(todayKey(), days),
+              days: 4,
+              start: weekStart(todayKey()),
+              name: distance == RaceDistance.half ? '' : 'Corrida nocturna de Valparaíso',
+              timeMin: 510,
+            )));
+        await settle(tester);
+        for (final route in const ['/carrera', '/carrera/meta', '/carrera/dia', '/semana', '/']) {
+          await visit(route);
+        }
+      }
+      await tester.runAsync(() => container.read(raceActionsProvider).leave());
+      // En dos retos: el de la demostración, entre todos, y uno propio con meta por persona, ya cumplido.
+      final own = await tester.runAsync(() async {
+        final groups = container.read(groupActionsProvider);
+        await groups.join((await groups.find(demoGroupCode))!, 'Maximiliano');
+        final code = await groups.create(name: 'Corremos el puerto de punta a cabo', metric: GroupMetric.fullWeeks, target: 1, from: todayKey(), to: addDays(todayKey(), 27), together: false, myName: 'Maximiliano Sepúlveda');
+        (container.read(backendProvider).groups as MemoryGroupRepository).save(code, [
+          GroupMember(id: demoUser.uid, name: 'Maximiliano Sepúlveda', value: 1),
+          const GroupMember(id: 'x', name: 'María Fernanda del Río', value: 12),
+        ]);
+        return code;
+      });
+      await settle(tester);
+      for (final route in ['/', '/retos', '/retos/$demoGroupCode', '/retos/$own', '/progreso/logros', '/notificaciones']) {
+        await visit(route);
       }
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       // Una sesión y una ruta en curso, que se abren desde otra pantalla.

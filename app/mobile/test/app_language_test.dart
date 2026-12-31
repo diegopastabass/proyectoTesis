@@ -22,7 +22,7 @@ final _written = [
 final _shared = {
   'NutriApp', 'App Store', 'Open Food Facts', 'OpenStreetMap', 'FoodData Central', 'free-exercise-db', 'muscle_mapper', 'Ryan Graves', 'CC BY 4.0', 'ODbL', 'English',
   'Cardio', 'Running', 'Core', 'Premium', 'Snack', 'Total', 'Granola', 'Hummus', 'Kilos (kg)', 'KG', 'REPS',
-  'M', 'S', 'U', for (final u in simUsers) u.initials,
+  'M', 'S', 'U', 'ABCD-2345', for (final u in simUsers) u.initials,
 };
 
 /// Cantidades con su unidad ("232 pts", "10 reps").

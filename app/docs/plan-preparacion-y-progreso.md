@@ -8,6 +8,7 @@
 - Una sesión se puede mover, saltar, quitar o agregar, solo por esta semana o para todas. Si el cambio junta dos cargas exigentes, lo avisa y propone un día mejor.
 - Los cambios se guardan por semana en `settings/weeks`; el plan base sigue en `users/{uid}.weeklyPlan`.
 - La rutina de cada día de fuerza sigue la rotación del programa: si una sesión se atrasa, la siguiente toma su lugar.
+- Con una carrera en preparación, sus salidas reemplazan al cardio de siempre y se ordenan alrededor de la fuerza: ver [plan-de-carrera.md](plan-de-carrera.md).
 
 ## 2. Ajuste semanal (`core/suggestions/volume.dart`, RNF-14)
 

@@ -38,6 +38,7 @@ import '../core/strength/session.dart';
 import '../core/strength/unit_history.dart';
 import '../core/suggestions/alerts.dart';
 import '../core/suggestions/profile.dart';
+import '../core/suggestions/race.dart';
 import '../core/suggestions/reason.dart';
 import '../core/training/load.dart';
 import '../core/suggestions/week_plan.dart';
@@ -55,6 +56,7 @@ import '../platform/platform_providers.dart';
 import 'day_goal_providers.dart';
 import 'language.dart';
 import 'plan_providers.dart';
+import 'group_providers.dart';
 import 'progress_providers.dart';
 import 'cardio_providers.dart';
 import 'config.dart';
@@ -795,7 +797,7 @@ final fatigueAlertsProvider = Provider<AsyncValue<List<FatigueAlert>>>((ref) {
     final answered = responses.requireValue.values;
     return [
       for (final a in fatigueAlerts(AlertContext(
-        now: DateTime.now(),
+        now: ref.watch(clockProvider)(),
         workouts: workouts.requireValue,
         cardio: cardio.requireValue,
         plan: ref.watch(upcomingPlanProvider),
@@ -868,6 +870,7 @@ final reminderPlanProvider = Provider<List<PlannedReminder>?>((ref) {
       activeToday: streak.requireValue.activeToday,
       restWeekdays: ref.watch(streakRestDaysProvider).value ?? const {},
       recaps: settings.recap ? ref.watch(comingRecapsProvider) : const {},
+      groupEnds: settings.groups ? ref.watch(groupEndsProvider) : const [],
     ),
   );
   final all = [...reminders, ...fatigueReminders(alerts, now: now, trainingAt: settings.trainingAt)]..sort((a, b) => a.at.compareTo(b.at));
@@ -1299,7 +1302,9 @@ class StrengthActions {
   Future<void> declineWeeklyPlan() async {
     final weekly = _ref.read(weeklyPlanProvider).value;
     final training = _ref.read(trainingPlanProvider).value;
-    await _ref.read(backendProvider).profile.saveWeeklyPlan(_uid, null);
+    // Una carrera en preparación sigue sin él.
+    final racing = weekly != null && RaceGoal.fromMap(await readSettingsDoc(_ref, SettingsDoc.race)) != null;
+    await _ref.read(backendProvider).profile.saveWeeklyPlan(_uid, racing ? weekly.onlyRace(Reason(l10n.race.whyOnlyRace)) : null);
     if (weekly?.programId != null && training?.programId == weekly!.programId) await leaveProgram();
   }
 

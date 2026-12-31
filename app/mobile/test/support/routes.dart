@@ -15,6 +15,8 @@ const realRoutes = [
   '/progreso/logros', '/progreso/logros/rango/pecho', '/progreso/logros/rango/core', '/progreso/logros/medallas', '/progreso/logros/marcas',
   '/ajustes', '/ajustes/creditos', '/perfil', '/notificaciones', '/metas',
   '/bienvenida/terminos?estado=nuevo', '/bienvenida/cuestionario?nuevo=1', '/bienvenida/cuestionario?paso=2&ejemplo=1', '/bienvenida/plan', '/bienvenida/listo', '/semana', '/semana?semana=proxima',
+  '/carrera', '/carrera/meta', '/carrera/meta?corro=1', '/carrera/dia',
+  '/retos', '/retos/nuevo', '/retos/entrar', '/retos/NOEXISTE',
   '/ia/comida', '/ia/foto', '/ia/fuerza', '/pasos',
 ];
 

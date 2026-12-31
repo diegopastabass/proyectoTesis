@@ -35,7 +35,8 @@ void main() {
     // Una frase en español dentro de la clase inglesa es un texto sin traducir.
     test('el inglés no trae palabras en español', () {
       final spanish = RegExp('[áéíóúñ¿¡Ñ]| (de|la|el|los|las|para|con|tu|tus|una|que) ');
-      const allowed = ['Español'];
+      // Nombres propios.
+      const allowed = ['Español', 'Muñoz'];
       final found = <String>[];
       for (final f in Directory('lib/l10n').listSync().whereType<File>()) {
         var english = false;

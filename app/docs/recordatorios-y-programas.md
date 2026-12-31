@@ -14,6 +14,7 @@ Se configuran en **Ajustes → Notificaciones** (ruta `/notificaciones`). Tambi�
 | ¿Un vaso de agua? | Cada 2, 3 o 4 horas entre las 9:00 y las 21:00, solo si va por debajo de lo que tocaría a esa hora para llegar a la meta. Se programa para hoy y mañana | Diario |
 | Hoy toca pesarte | Los días elegidos, si aún no hay un peso ese día | Progreso, Cuerpo |
 | Resumen listo | A las 10:00 del día siguiente al cierre de una semana, un mes o un año con entrenamientos, si no se ha abierto. Viene activado | El resumen |
+| Mañana termina un reto | A las 18:00 de la víspera, si el grupo aún no llega a la meta y el reto no está silenciado. Viene activado; el interruptor aparece al entrar a un reto | El reto |
 | Racha en riesgo | Si hay racha y ese día aún no suma ("Tu racha de 12 días está en riesgo") | Calendario de actividad |
 
 - **Cómo funcionan:** las notificaciones locales no pueden revisar los datos al momento de sonar. Por eso la app programa los avisos de los próximos 7 días y los vuelve a calcular cada vez que cambia algo y cada vez que vuelve a primer plano. Registrar el almuerzo quita el aviso del almuerzo de hoy, y entrenar quita el de entrenamiento. iOS admite 64 avisos pendientes: se programan los 56 más cercanos y se reservan los del descanso entre series y los de una ruta en curso.

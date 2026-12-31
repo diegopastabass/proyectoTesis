@@ -18,6 +18,7 @@ import '../../platform/capability.dart';
 import '../../platform/platform_providers.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
+import '../race/race_widgets.dart';
 import 'cardio_widgets.dart';
 import 'outing_options.dart';
 
@@ -157,6 +158,7 @@ class _CardioHomePageState extends ConsumerState<CardioHomePage> {
                 label: Text(label, style: const TextStyle(fontSize: 13)),
               ),
           ]),
+        const RaceEntry(),
         if (recent.isNotEmpty) ...[
           SectionTitle(
             l10n.cardio.latestActivities,

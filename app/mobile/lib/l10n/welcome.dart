@@ -18,7 +18,7 @@ class WelcomeTexts {
   String get terms => 'Términos de uso';
   String get beforeStarting => 'Antes de empezar';
   String get termsUpdated => 'Actualizamos los términos';
-  String get termsUpdatedText => 'Revisa los cambios para seguir usando la app.';
+  String get termsUpdatedText => 'Ahora hay retos en grupo: en «Dónde quedan» dice qué ven las demás personas. Revísalo para seguir usando la app.';
 
   /// Título y texto de cada parte.
   List<(String, String)> get termsSections => const [
@@ -35,7 +35,8 @@ class WelcomeTexts {
           'Dónde quedan',
           'Tus registros se guardan en tu cuenta, en los servidores de Google Firebase. Las fotos de progreso quedan solo en tu teléfono. '
               'El asistente envía a Google Gemini el texto o la foto que le entregas, y solo cuando se lo pides. '
-              'El mapa y el buscador de productos usan servicios externos, que reciben la zona que miras o el producto que buscas.',
+              'El mapa y el buscador de productos usan servicios externos, que reciben la zona que miras o el producto que buscas. '
+              'Si entras a un reto en grupo, las demás personas ven el nombre que elijas y tu cifra, y nada más.',
         ),
         ('Tú decides', 'Puedes corregir o borrar cualquier registro cuando quieras.'),
       ];
@@ -176,7 +177,7 @@ class WelcomeTextsEn implements WelcomeTexts {
   @override
   String get termsUpdated => 'We updated the terms';
   @override
-  String get termsUpdatedText => 'Review the changes to keep using the app.';
+  String get termsUpdatedText => 'There are now group challenges: “Where it is kept” says what the others see. Review it to keep using the app.';
   @override
   List<(String, String)> get termsSections => const [
         ('What the app does', 'It logs your meals and your workouts, and shows how they relate. Its goals and suggestions are a guide.'),
@@ -192,7 +193,8 @@ class WelcomeTextsEn implements WelcomeTexts {
           'Where it is kept',
           'Your logs are stored in your account, on Google Firebase servers. Progress photos stay only on your phone. '
               'The assistant sends Google Gemini the text or photo you give it, and only when you ask. '
-              'The map and the product search use outside services, which receive the area you view or the product you look for.',
+              'The map and the product search use outside services, which receive the area you view or the product you look for. '
+              'If you join a group challenge, the others see the name you choose and your figure, and nothing else.',
         ),
         ('You decide', 'You can correct or delete any log whenever you want.'),
       ];

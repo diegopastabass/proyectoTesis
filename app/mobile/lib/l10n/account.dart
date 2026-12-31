@@ -31,7 +31,7 @@ class AccountTexts {
   String get notificationsHint => 'Alertas de fatiga y recordatorios.';
   String get yourAccount => 'Tu cuenta';
   String get terms => 'Términos de uso y aviso legal';
-  String get termsAccepted => 'Versión 1.0 aceptada';
+  String termsAccepted(String version) => 'Versión $version aceptada';
   String get deleteAccountHint => 'Borra todos tus datos de forma definitiva.';
   String get demoNothingDeleted => 'Modo demostración: no se eliminó ningún dato.';
   String get deleteForever => 'Eliminar definitivamente';
@@ -134,7 +134,7 @@ class AccountTextsEn implements AccountTexts {
   @override
   String get terms => 'Terms of use and legal notice';
   @override
-  String get termsAccepted => 'Version 1.0 accepted';
+  String termsAccepted(String version) => 'Version $version accepted';
   @override
   String get deleteAccountHint => 'Permanently deletes all your data.';
   @override

@@ -181,6 +181,7 @@ enum TodayCard {
   readiness,
   training,
   muscles,
+  groups,
   steps,
   water,
   streak,

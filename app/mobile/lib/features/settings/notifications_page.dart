@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/group_providers.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/activity/reminders.dart';
@@ -160,6 +161,16 @@ class NotificationsPage extends ConsumerWidget {
             onChanged: (on) => update(settings.copyWith(recap: on), enabling: on),
             trailing: const SizedBox.shrink(),
           ),
+          // Quien no está en ningún reto no necesita la opción.
+          if (ref.watch(joinedGroupsProvider).isNotEmpty)
+            _SwitchRow(
+              icon: Icons.groups_outlined,
+              title: l10n.groups.title,
+              subtitle: l10n.groups.noticeHint,
+              value: settings.groups,
+              onChanged: (on) => update(settings.copyWith(groups: on), enabling: on),
+              trailing: const SizedBox.shrink(),
+            ),
         ]),
         if (upcoming.isNotEmpty) ...[
           SectionTitle(l10n.settings.nextReminders),
@@ -176,6 +187,7 @@ class NotificationsPage extends ConsumerWidget {
                   ReminderKind.streak => Icons.local_fire_department_outlined,
                   ReminderKind.fatigue => Icons.speed,
                   ReminderKind.recap => Icons.auto_awesome,
+                  ReminderKind.group => Icons.groups_outlined,
                 }, size: 20, color: c.muted),
                 title: Text(r.title, style: TextStyle(fontSize: 13, color: c.fgStrong)),
                 subtitle: Text(

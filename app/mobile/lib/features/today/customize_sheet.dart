@@ -19,6 +19,7 @@ Future<void> showCustomizeToday(BuildContext context) => showSheet<void>(context
     TodayCard.readiness => (l10n.adapt.readiness, Icons.self_improvement),
     TodayCard.training => (t.training, Icons.fitness_center),
     TodayCard.muscles => (t.muscles, Icons.accessibility_new),
+    TodayCard.groups => (l10n.groups.title, Icons.groups_outlined),
     TodayCard.steps => (t.steps, Icons.directions_walk),
     TodayCard.water => (t.water, Icons.water_drop_outlined),
     TodayCard.streak => (t.streak, Icons.local_fire_department),

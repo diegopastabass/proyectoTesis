@@ -276,4 +276,5 @@ Ordenadas por valor para el usuario y para la tesis (lo hecho está en §3 a §5
 | 7 | **Exportar y borrar mis datos** | CU-21, R09 | Requisito legal (Ley 19.628) antes de pruebas con usuarios |
 | 8 | Pasos en la carga del día (como actividad baja) y en el gasto | — | Ya están los pasos y su estimación de energía |
 | 9 | Notas por ejercicio que se recuerdan, series de calentamiento sugeridas, superseries | — | Mejoras de uso en Fuerza |
-| 10 | Red social básica sin fotos | CU-09, 13, 14, 22, 23 | Más grande; conviene después de 6 y 7 |
+| 10 | Red social básica sin fotos | CU-09, 13, 14, 22, 23 | Más grande; conviene después de 6 y 7. Lo social más simple, los [retos privados con código](retos-privados.md), está hecho desde el 31-12-2026 |
+| 11 | ~~Plan hacia una carrera~~ | CU-46 | Hecho el 31-12-2026: ver [plan-de-carrera.md](plan-de-carrera.md) |

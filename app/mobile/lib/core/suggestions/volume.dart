@@ -12,6 +12,8 @@
 /// 4. **Subir** un escalón con dos semanas seguidas al 90 % o más, esfuerzo medio de 7 o menos
 ///    y la carga en su zona habitual.
 /// 5. Si no, **mantener**.
+///
+/// Con una carrera en preparación no propone subir: sus kilómetros ya suben cada semana.
 library;
 
 import '../../l10n/l10n.dart';
@@ -77,8 +79,8 @@ class VolumeAnswer {
 
 /// `weeks`: las semanas terminadas desde que empezó el plan, de la más reciente a la más
 /// antigua. `ratio`: carga reciente sobre la habitual, si ya es confiable. null si todavía no
-/// hay una semana completa que revisar.
-VolumeProposal? volumeProposal(List<WeekSummary> weeks, {double? ratio, double ratioLimit = defaultRatioThreshold, int volume = 0}) {
+/// hay una semana completa que revisar. `racing`: hay una carrera en preparación.
+VolumeProposal? volumeProposal(List<WeekSummary> weeks, {double? ratio, double ratioLimit = defaultRatioThreshold, int volume = 0, bool racing = false}) {
   final last = weeks.firstOrNull;
   final adherence = last?.adherence;
   if (last == null || adherence == null) return null;
@@ -107,7 +109,7 @@ VolumeProposal? volumeProposal(List<WeekSummary> weeks, {double? ratio, double r
   final before = weeks.length > 1 ? weeks[1].adherence ?? 0 : 0.0;
   final easy = rpe == null || rpe <= 7;
   final usual = ratio == null || (ratio >= 0.8 && ratio <= 1.3);
-  if (adherence >= 0.9 && before >= 0.9 && easy && usual && !last.deload && !weeks[1].deload && volume < maxVolume) {
+  if (adherence >= 0.9 && before >= 0.9 && easy && usual && !last.deload && !weeks[1].deload && volume < maxVolume && !racing) {
     return VolumeProposal(VolumeAdvice.raise, [
       done,
       Reason(rpe == null ? t.whyTwoWeeks : t.whyEasyEffort(formatNumber(rpe, maxFractionDigits: 1))),
@@ -116,5 +118,5 @@ VolumeProposal? volumeProposal(List<WeekSummary> weeks, {double? ratio, double r
   }
 
   // 5. Todo en orden.
-  return VolumeProposal(VolumeAdvice.keep, [done, Reason(last.deload ? t.whyAfterDeload : t.whyKeep)]);
+  return VolumeProposal(VolumeAdvice.keep, [done, Reason(last.deload ? t.whyAfterDeload : (racing ? l10n.race.whyNoRaise : t.whyKeep))]);
 }

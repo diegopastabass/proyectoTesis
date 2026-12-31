@@ -1,6 +1,6 @@
 /// Qué entrenar hoy: una sola sugerencia con su razón, y el resto en orden detrás (R17.3).
 ///
-/// 1. Una alerta de fatiga por ver: cambia lo que conviene hacer.
+/// 1. Una alerta de fatiga por ver: cambia lo que conviene hacer. El día de una carrera va después de ella.
 /// 2. Las sesiones de hoy del plan semanal que falten o, sin plan, la rutina que sigue en
 ///    el programa.
 /// 3. La rutina que la persona suele hacer este día.
@@ -160,7 +160,9 @@ List<TodaySuggestion> todaySuggestions(TodayContext c) {
   // Quien ya decidió bajar la exigencia no necesita que se lo adviertan primero.
   final alert = c.alerts.where((a) => a.severity != Severity.info).firstOrNull;
   final warning = alert == null ? null : TodaySuggestion(TodayKind.alert, title: alert.title, detail: alert.suggestion ?? alert.text, alert: alert);
-  if (warning != null && !resting && !easier) out.add(warning);
+  // Y el día de la carrera nada va antes que ella.
+  final racing = cardioToday.isEmpty && (c.weekly?.on(weekday).any((s) => s.intensity == CardioIntensity.race) ?? false);
+  if (warning != null && !resting && !easier && !racing) out.add(warning);
 
   // Lo planificado para hoy que falta.
   var due = false;
@@ -173,8 +175,7 @@ List<TodaySuggestion> todaySuggestions(TodayContext c) {
       if (s.kind == SessionKind.cardio) {
         // En una semana de descarga ya viene más corta.
         final asToday = easier && !c.deload ? tunedSession(s, light: true) : s;
-        final hint = asToday.intensity == null ? '' : ' · ${asToday.intensity!.hint}';
-        out.add(TodaySuggestion(TodayKind.cardio, title: asToday.title, detail: '${t.minutes(asToday.minutes)}$hint', reason: reason, discipline: s.discipline, session: asToday));
+        out.add(TodaySuggestion(TodayKind.cardio, title: asToday.title, detail: sessionDetail(asToday.copyWith(sharedDay: false)), reason: reason, discipline: s.discipline, session: asToday));
       } else if (routineToday != null) {
         planned(routineToday, reason);
       } else {

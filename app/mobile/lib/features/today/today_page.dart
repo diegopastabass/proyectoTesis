@@ -9,11 +9,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/awards_providers.dart';
 import '../../app/body_providers.dart';
+import '../../app/group_providers.dart';
 import '../../app/navigation.dart';
 import '../../app/plan_providers.dart';
 import '../../app/privacy.dart';
 import '../../app/progress_providers.dart';
 import '../../app/providers.dart';
+import '../../app/race_providers.dart';
 import '../../app/theme.dart';
 import '../../app/today_providers.dart';
 import '../../core/awards/ranks.dart';
@@ -29,10 +31,12 @@ import '../../ui/format.dart';
 import '../../ui/otter.dart';
 import '../../ui/widgets.dart';
 import '../awards/award_widgets.dart';
+import '../groups/group_widgets.dart';
 import '../muscles/muscles_page.dart';
 import '../nutrition/pace_card.dart';
 import '../nutrition/review_page.dart';
 import '../progress/recap_page.dart' show RecapCardInvite;
+import '../race/race_widgets.dart' show RaceCard;
 import '../nutrition/weight_sheet.dart';
 import 'customize_sheet.dart';
 import 'readiness_card.dart';
@@ -63,11 +67,13 @@ class TodayPage extends ConsumerWidget {
     for (final card in cards) {
       if (card == TodayCard.streak && !streak) continue;
       if (card == TodayCard.readiness && !ref.watch(readinessVisibleProvider)) continue;
+      if (card == TodayCard.groups && ref.watch(todayGroupsProvider).isEmpty) continue;
       final Widget child = switch (card) {
         TodayCard.food => _FoodCard(date: today),
         TodayCard.readiness => const ReadinessCard(),
         TodayCard.training => const TrainingCard(),
         TodayCard.muscles => const _MusclesCard(),
+        TodayCard.groups => const GroupsTodayCard(),
         TodayCard.steps => _StepsTile(date: today),
         TodayCard.water => _WaterTile(date: today),
         TodayCard.streak => const _StreakTile(),
@@ -104,6 +110,8 @@ class TodayPage extends ConsumerWidget {
         RecapCardInvite(period)
       else if (reviewWeekday(today) && ref.watch(reviewPendingProvider))
         const ReviewCard(),
+      if (ref.watch(raceNoticeProvider) case final notice?) RaceCard(notice),
+      if (ref.watch(groupDoneProvider) case final done?) GroupDoneCard(done, onTap: () => context.push('/retos/${done.challenge.code}')),
       ...blocks,
       if (blocks.isEmpty)
         AppCard(
@@ -126,12 +134,17 @@ class TodayHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final name = Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong));
     return Row(children: [
       Icon(icon, size: 18, color: c.primary),
       const SizedBox(width: 8),
-      Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong)),
-      const SizedBox(width: 8),
-      Expanded(child: note == null ? const SizedBox() : ShortText(note!, lines: 1, textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: c.muted))),
+      if (note == null)
+        Expanded(child: name)
+      else ...[
+        name,
+        const SizedBox(width: 8),
+        Expanded(child: ShortText(note!, lines: 1, textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: c.muted))),
+      ],
       if (link) Icon(Icons.chevron_right, size: 20, color: c.faint),
     ]);
   }

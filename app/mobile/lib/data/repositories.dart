@@ -14,6 +14,7 @@ import '../core/body/energy.dart';
 import '../core/cardio/activity.dart';
 import '../core/body/measurements.dart';
 import '../core/body/progress.dart';
+import '../core/groups/group_challenge.dart';
 import '../core/nutrition/models.dart';
 import '../core/nutrition/open_food_facts.dart';
 import '../core/strength/models.dart';
@@ -246,6 +247,12 @@ enum SettingsDoc {
 
   /// Cómo amaneció cada día y qué decidió hacer.
   checkins,
+
+  /// La carrera que se prepara y las que ya corrió.
+  race,
+
+  /// Los retos en grupo en que participa.
+  groups,
 }
 
 abstract interface class SettingsRepository {
@@ -254,6 +261,43 @@ abstract interface class SettingsRepository {
 
   /// Lo reemplaza completo.
   Future<void> save(String uid, SettingsDoc doc, Map<String, dynamic> data);
+}
+
+/// Por qué no se pudo crear un reto o entrar a él.
+enum GroupError implements Exception {
+  /// Hace falta conexión.
+  offline,
+
+  /// El servidor no lo permitió.
+  denied,
+}
+
+/// Retos entre personas (R36). Lo único que sale del teléfono es el nombre que la persona eligió y su
+/// cifra; las reglas de la base dejan leerla solo a quienes están en el reto.
+abstract interface class GroupRepository {
+  /// La invitación: lo que se ve con el código antes de entrar. null si no existe. Necesita conexión.
+  Future<GroupChallenge?> find(String code);
+
+  /// El reto, mientras exista; null cuando ya no está.
+  Stream<GroupChallenge?> watch(String code);
+
+  /// Quienes participan; null si la persona ya no está dentro.
+  Stream<List<GroupMember>?> watchMembers(String code);
+
+  /// Lo crea con la primera persona adentro. Necesita conexión.
+  Future<void> create(GroupChallenge challenge, GroupMember me);
+
+  /// Entra. Necesita conexión.
+  Future<void> join(String code, GroupMember me);
+
+  /// Cambia el nombre o la cifra de quien ya está dentro. Sin señal, se envía después.
+  Future<void> update(String code, GroupMember me);
+
+  /// Borra a una persona del grupo. `heir`: quien queda a cargo si se va quien lo estaba.
+  Future<void> remove(String code, String memberId, {String? heir});
+
+  /// Lo borra para todas las personas.
+  Future<void> close(String code);
 }
 
 /// Datos de terceros que no dependen del usuario.
@@ -284,6 +328,7 @@ class Backend {
     required this.strength,
     required this.cardio,
     required this.settings,
+    required this.groups,
     required this.lookup,
   });
 
@@ -296,6 +341,7 @@ class Backend {
   final StrengthRepository strength;
   final CardioRepository cardio;
   final SettingsRepository settings;
+  final GroupRepository groups;
   final LookupRepository lookup;
 }
 
