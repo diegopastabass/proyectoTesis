@@ -3,6 +3,7 @@
 import 'package:asistente_deportivo/app/day_goal_providers.dart';
 import 'package:asistente_deportivo/app/plan_providers.dart';
 import 'package:asistente_deportivo/app/today_providers.dart';
+import 'package:asistente_deportivo/core/progress/timeline.dart';
 import 'package:asistente_deportivo/core/strength/calendar.dart';
 import 'package:asistente_deportivo/core/strength/plan.dart';
 import 'package:asistente_deportivo/core/suggestions/readiness.dart';
@@ -10,6 +11,7 @@ import 'package:asistente_deportivo/core/suggestions/today.dart';
 import 'package:asistente_deportivo/core/suggestions/volume.dart';
 import 'package:asistente_deportivo/core/suggestions/weekly_plan.dart';
 import 'package:asistente_deportivo/data/repositories.dart';
+import 'package:asistente_deportivo/features/progress/day_timeline.dart';
 import 'package:flutter/material.dart' hide Orientation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -180,6 +182,8 @@ void main() {
       expect(find.text('Hoy descansas'), findsOneWidget);
       expect((await _doc(tester, container, SettingsDoc.checkins))[friday], {'feel': 'bad', 'choice': 'rest'});
       expect(container.read(todaySuggestionsProvider).value!.first.kind, TodayKind.rest);
+      // La respuesta también queda en la línea de tiempo del día.
+      expect(container.read(dayTimelineProvider(friday))!.whereType<FeelItem>().single.feel, Feel.bad);
 
       await tap(tester, find.textContaining(RegExp('Pasarla (a|al) ')).first);
       expect(container.read(planWeekProvider(monday))!.byId('b')!.weekday, isNot(5));

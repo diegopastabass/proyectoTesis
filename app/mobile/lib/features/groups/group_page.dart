@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/group_providers.dart';
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/date.dart';
@@ -32,7 +33,7 @@ class _GroupPageState extends ConsumerState<GroupPage> {
   var _leaving = false;
 
   /// Desde un aviso no hay nada detrás: vuelve a donde está su entrada.
-  void _back() => context.canPop() ? context.pop() : context.go('/progreso/logros');
+  void _back() => context.backOr('/progreso/logros');
 
   Future<void> _leave(Future<void> Function() action, String success) async {
     setState(() => _leaving = true);

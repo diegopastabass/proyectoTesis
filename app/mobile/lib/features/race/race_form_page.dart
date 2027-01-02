@@ -6,9 +6,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/cardio_providers.dart';
+import '../../app/navigation.dart';
 import '../../app/plan_providers.dart';
 import '../../app/providers.dart';
 import '../../app/race_providers.dart';
@@ -196,7 +196,7 @@ class _RaceFormPageState extends ConsumerState<RaceFormPage> {
     if (!ok) return;
     if (!mounted) return;
     // Al crearla se llega desde la portada de la carrera; al cambiarla, también.
-    context.canPop() ? context.pop() : context.go('/carrera');
+    context.backOr('/carrera');
   }
 }
 

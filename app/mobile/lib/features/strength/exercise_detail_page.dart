@@ -126,7 +126,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
     final actions = ref.read(strengthActionsProvider);
     if (!await runGuarded(context, () => actions.deleteCustomExercise(e.id))) return;
     showUndoOn(messenger, colors, l10n.gym.exerciseDeleted(e.name), () => actions.saveCustomExercise(e).ignore());
-    if (mounted) context.canPop() ? context.pop() : context.go('/fuerza/ejercicios');
+    if (mounted) context.backOr('/fuerza/ejercicios');
   }
 
   Future<void> _logMode() async {
@@ -203,7 +203,7 @@ class _ExerciseDetailState extends ConsumerState<_ExerciseDetail> {
     return PageBody(children: [
       PageHeader(
         title: widget.name,
-        onBack: () => context.canPop() ? context.pop() : context.go('/fuerza/ejercicios'),
+        onBack: () => context.backOr('/fuerza/ejercicios'),
         actions: [if (exercise != null) ...[FavoriteButton(exercise), _menu(exercise)]],
       ),
       UnitIssuesBanner(exerciseId: widget.id),

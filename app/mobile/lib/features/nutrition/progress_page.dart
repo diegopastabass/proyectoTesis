@@ -640,6 +640,7 @@ class _WeightFormState extends ConsumerState<_WeightForm> {
           );
           final kg = NumberField(
             controller: _kgField,
+            spoken: l10n.body.weightKg,
             width: large ? null : 100,
             hint: last != null && shown.weight ? plainNumber(round1(last.kg)) : 'kg',
             error: _invalid,

@@ -158,6 +158,7 @@ class _Pill extends StatelessWidget {
         child: Opacity(
           opacity: isSelected ? 1 : others,
           child: Semantics(
+            container: true,
             button: true,
             selected: isSelected,
             label: alert ? '${m.label}, ${l10n.nav.pendingAlert}' : m.label,
@@ -207,6 +208,7 @@ class _Pill extends StatelessWidget {
         if (!open)
           Positioned.fill(
             child: Semantics(
+              container: true,
               button: true,
               label: [l10n.nav.showBar(current.label), if (alerts.isNotEmpty) l10n.nav.pendingAlert].join(', '),
               child: GestureDetector(
@@ -278,6 +280,7 @@ class AddButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Semantics(
+      container: true,
       button: true,
       label: turned > 0.5 ? l10n.nav.close : l10n.nav.add,
       excludeSemantics: true,

@@ -2,6 +2,8 @@
 /// que se cambia aquí vale solo por hoy, y el tiempo corre desde «Empezar».
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,13 +68,19 @@ class _PreviewState extends ConsumerState<_Preview> {
 
   bool get _changed => _skipped.isNotEmpty || _extra.values.any((n) => n != 0);
 
-  /// Las series de hoy: las que se quitan son las últimas; las que se agregan copian la última.
+  /// Las series de hoy. Se suman y se quitan series de trabajo, desde la última: el calentamiento
+  /// se queda, y una bajada de peso se va con la serie a la que pertenece.
   List<StrengthSet> _setsOf(int i) {
     final sets = _base.exercises[i].sets;
     final n = _extra[i] ?? 0;
-    if (n >= 0) return [...sets, for (var k = 0; k < n; k++) sets.isEmpty ? const StrengthSet() : _plain(sets.last)];
-    return sets.take(sets.length + n).toList();
+    final work = [for (final (k, s) in sets.indexed) if (countsAsSet(s)) k];
+    if (n >= 0) return [...sets, for (var k = 0; k < n; k++) sets.isEmpty ? const StrengthSet() : _plain(sets[work.lastOrNull ?? sets.length - 1])];
+    // Siempre queda una, también al pasar a la versión más corta de la rutina.
+    final keep = math.max(1, work.length + n);
+    return keep >= work.length ? sets : sets.take(work[keep]).toList();
   }
+
+  int _workSets(int i) => _setsOf(i).where(countsAsSet).length;
 
   StrengthSet _plain(StrengthSet s) => s.type == SetType.normal ? s : StrengthSet(kg: s.kg, reps: s.reps, repsMax: s.repsMax);
 
@@ -82,7 +90,7 @@ class _PreviewState extends ConsumerState<_Preview> {
       ]);
 
   void _change(int i, int delta) {
-    if (_setsOf(i).length + delta < 1) return;
+    if (_workSets(i) + delta < 1) return;
     HapticFeedback.selectionClick();
     setState(() => _extra[i] = (_extra[i] ?? 0) + delta);
   }
@@ -108,7 +116,7 @@ class _PreviewState extends ConsumerState<_Preview> {
           PageHeader(
             title: r.name,
             subtitle: r.folder.isEmpty ? t.preview : r.folder,
-            onBack: () => context.canPop() ? context.pop() : context.go('/fuerza'),
+            onBack: () => context.backOr('/fuerza'),
             actions: [
               IconButton(
                 tooltip: l10n.strength.editRoutine,
@@ -157,7 +165,7 @@ class _PreviewState extends ConsumerState<_Preview> {
           if (reason != null)
             AppCard(
               padding: const EdgeInsets.all(12),
-              onTap: () => context.push('/progreso/musculos?capa=recovery'),
+              onTap: () => context.openDetail('/progreso/musculos?capa=recovery'),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Icon(Icons.battery_charging_full, size: 18, color: c.warning),
                 const SizedBox(width: 10),
@@ -171,7 +179,7 @@ class _PreviewState extends ConsumerState<_Preview> {
                 exercise: data.exercise(e.exerciseId),
                 name: data.nameOf(e.exerciseId),
                 line: _line(e, i, last),
-                sets: _setsOf(i).length,
+                sets: _workSets(i),
                 skipped: _skipped.contains(i),
                 onSkip: () {
                   HapticFeedback.selectionClick();
@@ -207,9 +215,11 @@ class _PreviewState extends ConsumerState<_Preview> {
         if (bestSetIn(w, e.exerciseId) case final s?) (w, s),
     ].firstOrNull;
     final factor = ref.watch(loadFactorProvider(e.exerciseId));
+    final warmups = e.sets.where((s) => s.type == SetType.warmup).length;
     return [
       if (target?.reps != null) l10n.common.reps(repsRangeLabel(target!.reps, target.repsMax)),
       if (best != null) l10n.gym.lastSet(formatStrengthSet(best.$2, unit: setup.unit, mode: setup.mode, factor: factor)),
+      if (warmups > 0) l10n.gym.plusWarmups(warmups),
     ].join(' · ');
   }
 }

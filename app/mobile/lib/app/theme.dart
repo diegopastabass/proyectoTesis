@@ -264,7 +264,8 @@ ThemeData buildTheme(Brightness brightness) {
       TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
       TargetPlatform.fuchsia: CupertinoPageTransitionsBuilder(),
     }),
-    cupertinoOverrideTheme: CupertinoThemeData(primaryColor: c.primary, brightness: brightness, scaffoldBackgroundColor: c.canvas),
+    // `applyThemeToAll`: los interruptores usan el color de la app y no el verde de iOS.
+    cupertinoOverrideTheme: CupertinoThemeData(primaryColor: c.primary, brightness: brightness, scaffoldBackgroundColor: c.canvas, applyThemeToAll: true),
     dividerTheme: DividerThemeData(color: c.border.withValues(alpha: 0.6), space: 1, thickness: 0.5),
     textTheme: text.copyWith(
       displaySmall: track(text.displaySmall, -0.8, FontWeight.w700),

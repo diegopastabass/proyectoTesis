@@ -5,7 +5,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/navigation.dart';
 import '../../app/providers.dart';
@@ -169,7 +168,7 @@ class _EditorState extends ConsumerState<_Editor> {
     final ok = await runGuarded(context, () => ref.read(strengthActionsProvider).restoreWorkout(w), success: l10n.gym.workoutSaved);
     if (!mounted) return;
     if (!ok) return setState(() => _saving = false);
-    context.canPop() ? context.pop() : context.go('/fuerza/historial/${w.id}');
+    context.backOr('/fuerza/historial/${w.id}');
   }
 
   Future<void> _switchUnit(DraftExercise ex, WeightUnit to) async {

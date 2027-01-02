@@ -160,7 +160,7 @@ class FilterMenu<T extends Object> extends StatelessWidget {
     final on = value != null;
     final text = options.where((o) => o.$1 == value).firstOrNull?.$2 ?? label;
     // Un menú no puede devolver null (es cerrar sin elegir): se elige por posición, 0 = todos.
-    return Semantics(button: true, child: PopupMenuButton<int>(
+    return Semantics(container: true, button: true, child: PopupMenuButton<int>(
       tooltip: text,
       onSelected: (i) => onSelected(i == 0 ? null : options[i - 1].$1),
       itemBuilder: (_) => [

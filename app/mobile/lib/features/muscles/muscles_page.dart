@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/awards_providers.dart';
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/today_providers.dart';
@@ -69,8 +70,8 @@ class _MusclesPageState extends ConsumerState<MusclesPage> {
       MapLayer.ranks => rankColors(c, ranks),
     };
     void open(String muscle) => layer == MapLayer.ranks
-        ? context.push('/progreso/logros/rango/${partOfMuscle(muscle)?.id ?? 'pecho'}')
-        : context.push('/progreso/musculos/${Uri.encodeComponent(muscle)}');
+        ? context.openDetail('/progreso/logros/rango/${partOfMuscle(muscle)?.id ?? 'pecho'}')
+        : context.openDetail('/progreso/musculos/${Uri.encodeComponent(muscle)}');
     final empty = layer == MapLayer.sets && sets.isEmpty;
     // Más grande donde hay espacio, sin pasar de lo que deja ver la lista.
     final height = math.min(330.0, MediaQuery.sizeOf(context).height * 0.4);
@@ -310,7 +311,7 @@ class _RanksList extends StatelessWidget {
               name: g.label,
               detail: p.missing == null || p.rank.next == null ? null : l10n.awards.missing(_n(p.missing!), p.rank.next!),
               value: '${p.rank.label} · ${l10n.awards.points(_n(p.score))}',
-              onTap: () => context.push('/progreso/logros/rango/${g.id}'),
+              onTap: () => context.openDetail('/progreso/logros/rango/${g.id}'),
             );
           }(),
       ]);
@@ -417,7 +418,7 @@ class GapNotice extends ConsumerWidget {
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
             style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(44, 44)),
-            onPressed: () => context.push('/progreso/musculos/${Uri.encodeComponent(group.muscles.first)}'),
+            onPressed: () => context.openDetail('/progreso/musculos/${Uri.encodeComponent(group.muscles.first)}'),
             child: Text(t.seeExercises),
           ),
         ),

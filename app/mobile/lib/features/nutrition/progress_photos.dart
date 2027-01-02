@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../app/pages.dart';
 import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
@@ -29,7 +30,7 @@ final galleryProvider = Provider<Future<Uint8List?> Function()>((ref) => () asyn
       return file?.readAsBytes();
     });
 
-void _push(BuildContext context, Widget page) => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => page));
+void _push(BuildContext context, Widget page) => Navigator.of(context, rootNavigator: true).push(AppPageRoute<void>(page));
 
 class ProgressPhotosCard extends ConsumerWidget {
   const ProgressPhotosCard({super.key});
@@ -97,6 +98,7 @@ class _Thumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final pose = photo.pose;
     return Semantics(
+      container: true,
       button: true,
       excludeSemantics: true,
       label: [l10n.body.photoFrom(shortDate(photo.date)), if (pose != null) l10n.tracking.pose(pose)].join(', '),
@@ -289,7 +291,7 @@ class _CurtainState extends State<_Curtain> with WidgetsBindingObserver {
 
 /// Cierra la pantalla si se vuelve a bloquear mientras estaba abierta.
 void _closeWhenLocked(BuildContext context, WidgetRef ref) => ref.listen(bodyLockProvider, (_, locked) {
-      if (locked) Navigator.of(context).popUntil((r) => r.isFirst || r is! MaterialPageRoute<void>);
+      if (locked) Navigator.of(context).popUntil((r) => r.isFirst || r is! AppPageRoute<void>);
     });
 
 /// Fotos a pantalla completa (deslizar para pasar), con la pose, borrar y «Deshacer».
@@ -338,7 +340,7 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
         foregroundColor: Colors.white,
         title: Text(capitalize(weekdayDateYear(photo.date)), style: const TextStyle(fontSize: 16, color: Colors.white)),
         actions: [
-          Semantics(button: true, child: PopupMenuButton<PhotoPose>(
+          Semantics(container: true, button: true, child: PopupMenuButton<PhotoPose>(
             tooltip: l10n.tracking.choosePose,
             initialValue: photo.pose,
             onSelected: (p) => ref.read(progressPhotosProvider.notifier).setPose(photo.id, p).ignore(),
@@ -463,6 +465,7 @@ class _PhotoSliderState extends State<PhotoSlider> {
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      container: true,
       slider: true,
       label: l10n.tracking.compareSlider,
       value: l10n.tracking.percentNow((100 - _at * 100).round()),

@@ -100,7 +100,7 @@ class _LogModeSheetState extends ConsumerState<_LogModeSheet> {
             const SizedBox(height: 12),
             AppCard(
               child: Column(children: [
-                SwitchListTile(
+                SwitchListTile.adaptive(
                   title: Text(t.twoDumbbells),
                   subtitle: Text(t.twoDumbbellsHint, style: TextStyle(fontSize: 12, height: 1.3, color: c.muted)),
                   value: _pair,

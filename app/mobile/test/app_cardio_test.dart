@@ -104,8 +104,10 @@ void main() {
     expect((route.fromRoute, route.activityId, route.meal, route.macros.kcal), (true, saved.id, MealSlot.snack, 60));
 
     // La meta del día sube con el gasto neto de la ruta (sobre todo en carbohidratos).
-    // (En la prueba el reloj no avanza, así que se agrega una hora de bici aparte.)
+    // La salida grabada dura lo que tarde el equipo en correr la prueba: se mide con una hora de
+    // bici aparte, y lo que ya sumaba esa salida se descuenta.
     await tester.runAsync(() => container.read(goalsProvider.future));
+    final recorded = container.read(routeBonusKcalProvider(today));
     final now = DateTime.now().millisecondsSinceEpoch;
     await tester.runAsync(() => container.read(cardioActivitiesProvider.notifier).add(
           CardioActivity(
@@ -123,8 +125,7 @@ void main() {
     await settle(tester);
     final bonus = container.read(routeBonusKcalProvider(today));
     // (MET 10,5 a 25 km/h − 1) × 70 kg × 1 h.
-    expect(bonus, 665);
-    expect(bonus, greaterThan(0));
+    expect(bonus - recorded, 665);
     final base = container.read(goalsProvider).value!;
     expect(container.read(dayGoalsProvider(today))!.range(MacroKey.kcal).min, base.range(MacroKey.kcal).min + bonus);
 

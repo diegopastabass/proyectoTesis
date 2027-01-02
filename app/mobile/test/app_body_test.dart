@@ -80,7 +80,7 @@ void main() {
       });
       await go(tester, container, '/progreso/revision');
       expect(find.text('Todavía no se puede medir'), findsOneWidget);
-      expect(find.text('Faltan 13 días con comida anotada'), findsOneWidget);
+      expect(find.text('Faltan 13 días con comida anotada: llevas 1 de 14 en las últimas 4 semanas'), findsOneWidget);
       expect(find.text('Faltan 2 pesajes'), findsOneWidget);
       expect(find.text('Usar las metas nuevas'), findsNothing);
     });

@@ -38,6 +38,16 @@ class GymTexts {
         LogMode.plates => 'PLACA',
       };
   String secondColumn(LogMode m) => switch (m) { LogMode.time => 'TIEMPO', LogMode.distance => 'METROS', _ => 'REPS' };
+
+  /// Lo mismo para VoiceOver, que lee cada campo suelto.
+  String firstField(String set, LogMode m, String units, {required bool pair, required bool sum}) =>
+      'Serie $set, ${switch (m) {
+        LogMode.weight => pair ? (sum ? '$units de las dos' : '$units de cada una') : units,
+        LogMode.bodyweight || LogMode.time || LogMode.distance => '$units extra',
+        LogMode.assisted => '$units de ayuda',
+        LogMode.plates => 'placa',
+      }}';
+  String secondField(String set, LogMode m) => 'Serie $set, ${switch (m) { LogMode.time => 'tiempo', LogMode.distance => 'metros', _ => 'repeticiones' }}';
   String plateN(String n) => 'Placa $n';
   String get plateNumber => 'Placa n.º';
   String bodyCounted(int percent, String weight) => 'De tu peso cuenta el $percent %: $weight por repetición. Con eso se calcula el volumen.';
@@ -154,6 +164,9 @@ class GymTexts {
   String get never => 'Aún no';
   String get onlyToday => 'Solo por hoy';
   String lastSet(String set) => 'la vez anterior $set';
+
+  /// Las de calentamiento no entran en la cuenta de series, así que se nombran aparte.
+  String plusWarmups(int n) => 'más $n de calentamiento';
   String get skippedToday => 'Hoy no';
   String lessSets(String name) => 'Una serie menos de $name';
   String moreSets(String name) => 'Una serie más de $name';
@@ -352,6 +365,16 @@ class GymTextsEn implements GymTexts {
   @override
   String secondColumn(LogMode m) => switch (m) { LogMode.time => 'TIME', LogMode.distance => 'METERS', _ => 'REPS' };
   @override
+  String firstField(String set, LogMode m, String units, {required bool pair, required bool sum}) =>
+      'Set $set, ${switch (m) {
+        LogMode.weight => pair ? (sum ? '$units for both' : '$units each') : units,
+        LogMode.bodyweight || LogMode.time || LogMode.distance => 'extra $units',
+        LogMode.assisted => '$units of assistance',
+        LogMode.plates => 'plate',
+      }}';
+  @override
+  String secondField(String set, LogMode m) => 'Set $set, ${switch (m) { LogMode.time => 'time', LogMode.distance => 'meters', _ => 'reps' }}';
+  @override
   String plateN(String n) => 'Plate $n';
   @override
   String get plateNumber => 'Plate no.';
@@ -539,6 +562,8 @@ class GymTextsEn implements GymTexts {
   String get onlyToday => 'Just for today';
   @override
   String lastSet(String set) => 'last time $set';
+  @override
+  String plusWarmups(int n) => n == 1 ? 'plus 1 warm-up' : 'plus $n warm-ups';
   @override
   String get skippedToday => 'Not today';
   @override

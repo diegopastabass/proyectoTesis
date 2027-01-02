@@ -116,6 +116,7 @@ class AwardsTexts {
       };
   String earnedOn(String date) => 'La ganaste el $date';
   String get seeSource => 'Ver la sesión';
+  String medalsWon(int n) => n == 1 ? 'Medalla ganada' : '$n medallas ganadas';
   String progress(String value, String target) => 'Llevas $value de $target';
 
   /// Medida de una medalla, para decir cuánto se lleva.
@@ -387,6 +388,8 @@ class AwardsTextsEn implements AwardsTexts {
   String earnedOn(String date) => 'You earned it on $date';
   @override
   String get seeSource => 'See the workout';
+  @override
+  String medalsWon(int n) => n == 1 ? 'Medal earned' : '$n medals earned';
   @override
   String progress(String value, String target) => '$value of $target so far';
 

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../app/cardio_providers.dart';
+import '../../app/pages.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/geo.dart';
@@ -103,6 +104,7 @@ class RoutePhotosCard extends ConsumerWidget {
               itemCount: photos.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (_, i) => Semantics(
+                container: true,
                 button: true,
                 label: t.photoAt(formatKm(kmAt(track, activity.startedAt + photos[i].atS * 1000) * 1000)),
                 excludeSemantics: true,
@@ -123,7 +125,7 @@ class RoutePhotosCard extends ConsumerWidget {
 }
 
 void openRoutePhoto(BuildContext context, CardioActivity activity, CardioTrack track, List<RoutePhoto> photos, int index) =>
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => _RoutePhotoViewer(activity: activity, track: track, photos: photos, initial: index)));
+    Navigator.of(context, rootNavigator: true).push(AppPageRoute<void>(_RoutePhotoViewer(activity: activity, track: track, photos: photos, initial: index)));
 
 /// Dónde se sacó una foto de la galería: se desliza por la ruta y el mapa muestra el lugar.
 class _PlacePhoto extends StatefulWidget {

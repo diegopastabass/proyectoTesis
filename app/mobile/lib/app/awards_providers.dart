@@ -130,6 +130,14 @@ final medalsProvider = Provider<AsyncValue<List<Medal>>>((ref) {
       ));
 });
 
+/// Las medallas que se ganaron con una sesión o una ruta, por su id. Los rangos van aparte, con los
+/// puntos de la sesión.
+final wonMedalsProvider = Provider.autoDispose.family<List<Medal>, String>((ref, sourceId) => [
+      if (ref.watch(ranksVisibleProvider))
+        for (final m in ref.watch(medalsProvider).value ?? const <Medal>[])
+          if (m.earned && m.kind != MedalKind.rank && (m.workoutId == sourceId || m.activityId == sourceId)) m,
+    ]);
+
 // ---------------------------------------------------------------------------
 // Desafío del mes
 // ---------------------------------------------------------------------------

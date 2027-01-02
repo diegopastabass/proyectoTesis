@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/cardio_providers.dart';
+import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
 import '../../core/cardio/geo.dart';
@@ -119,7 +120,7 @@ class _RecordingPageState extends ConsumerState<RecordingPage> {
               padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
               child: Row(
                 children: [
-                  IconButton(tooltip: l10n.cardio.minimizeRecording, onPressed: () => context.canPop() ? context.pop() : context.go('/cardio'), icon: const Icon(Icons.keyboard_arrow_down)),
+                  IconButton(tooltip: l10n.cardio.minimizeRecording, onPressed: () => context.backOr('/cardio'), icon: const Icon(Icons.keyboard_arrow_down)),
                   Expanded(
                     child: Center(
                       child: DisciplinePicker(value: r.discipline, onChanged: ctrl.setDiscipline, compact: true),

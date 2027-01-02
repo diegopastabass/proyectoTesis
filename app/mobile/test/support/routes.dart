@@ -24,4 +24,13 @@ const realRoutes = [
 const otherRoutes = [
   '/metas?dia=descanso', '/ajustes/datos', '/ajustes/datos/eliminar', '/carga/alerta', '/cardio/manual?ejemplo=1',
   '/cardio/reloj', '/cardio/reloj?estado=conectado', '/cardio/archivo', '/premium', '/premium/suscripcion', '/comunidad', '/comunidad/publicar', '/escaner',
+  '/ver/fuerza/ejercicios/Barbell_Bench_Press_-_Medium_Grip', '/ver/fuerza/historial/demo-w1', '/ver/cardio/historial/demo-running-1',
+  '/ver/progreso/musculos?capa=recovery', '/ver/progreso/musculos/chest', '/ver/progreso/logros/rango/pecho',
+  '/fuerza/entrenar', '/cardio/grabar', '/cardio/guardar', '/diario/comida/almuerzo?ejemplo=1',
+];
+
+/// Lo que publican las personas de la demostración: su contenido está en español en los dos idiomas.
+const peopleRoutes = [
+  '/comunidad/buscar', '/comunidad/perfil', '/comunidad/usuario/camila',
+  '/comunidad/post/p1', '/comunidad/post/p1/agregar', '/comunidad/post/p2/receta', '/comunidad/post/p3/reportar',
 ];

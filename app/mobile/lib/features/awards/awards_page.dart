@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/awards_providers.dart';
 import '../../app/group_providers.dart';
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/awards/medals.dart';
@@ -344,7 +345,7 @@ class PartRankPage extends ConsumerWidget {
     final hasWeight = ref.watch(weightsProvider).value?.isNotEmpty ?? false;
     final sex = ref.watch(comparedSexProvider);
     final unit = ref.watch(weightUnitProvider);
-    void back() => context.canPop() ? context.pop() : context.go('/progreso/logros');
+    void back() => context.backOr('/progreso/logros');
 
     return AsyncView(combineAsync([data, ranks], () => (data.requireValue, ranks.requireValue)), builder: (value) {
       final (data, ranks) = value;
@@ -393,7 +394,7 @@ class PartRankPage extends ConsumerWidget {
               const SizedBox(height: 6),
               if (p.lift case final lift?)
                 TapArea(
-                  onTap: () => context.push('/fuerza/historial/${lift.workoutId}'),
+                  onTap: () => context.openDetail('/fuerza/historial/${lift.workoutId}'),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 44),
                     child: Row(children: [
@@ -423,7 +424,7 @@ class PartRankPage extends ConsumerWidget {
                 title: ShortText(s.name),
                 subtitle: Text(t.sessionLine(capitalize(relativeDay(s.date)), l10n.muscles.sets(pointsText(s.sets)))),
                 trailing: Icon(Icons.chevron_right, color: c.faint),
-                onTap: () => context.push('/fuerza/historial/${s.workoutId}'),
+                onTap: () => context.openDetail('/fuerza/historial/${s.workoutId}'),
               ),
           ]),
         CardList(header: CardHeader(t.allRanks), children: [
@@ -467,7 +468,7 @@ class _ShowcasePageState extends ConsumerState<ShowcasePage> {
       final list = [for (final m in all) if (_group == null || m.kind.group == _group) m];
       final s = Showcase.of(list);
       return PageBody(children: [
-        PageHeader(title: t.showcase, subtitle: t.earnedOf(all.where((m) => m.earned).length, all.length), onBack: () => context.canPop() ? context.pop() : context.go('/progreso/logros')),
+        PageHeader(title: t.showcase, subtitle: t.earnedOf(all.where((m) => m.earned).length, all.length), onBack: () => context.backOr('/progreso/logros')),
         ChoicePills<MedalGroup?>(scrollable: true, options: const [null, ...MedalGroup.values], selected: _group, onSelected: (g) => setState(() => _group = g), label: (g) => g == null ? t.allGroups : t.group(g)),
         for (final (title, medals, progress) in [(t.earned, s.earned, false), (t.inProgress, s.inProgress, true), (t.toDiscover, s.toDiscover, false)])
           if (medals.isNotEmpty || title == t.earned)

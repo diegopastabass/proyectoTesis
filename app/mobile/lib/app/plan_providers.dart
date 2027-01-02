@@ -182,7 +182,7 @@ final volumeProposalProvider = Provider<VolumeProposal?>((ref) {
       done: p.doneCount,
       expected: p.expected,
       averageRpe: rpe.isEmpty ? null : rpe.reduce((a, b) => a + b) / rpe.length,
-      badDays: [for (final e in checkins.entries) if (inWeek(e.key) && Checkin.fromMap(e.value).feel == Feel.bad) e].length,
+      badDays: [for (final e in checkins.entries) if (inWeek(e.key) && e.value.feel == Feel.bad) e].length,
       deload: p.week.deload || p.week.light,
     ));
   }
@@ -194,9 +194,10 @@ final volumeProposalProvider = Provider<VolumeProposal?>((ref) {
 // ---------------------------------------------------------------------------
 
 /// Cómo amaneció cada día (fecha → respuesta).
-final checkinsProvider = Provider<Map<String, dynamic>>((ref) => ref.watch(settingsDocProvider(SettingsDoc.checkins)).value ?? const {});
+final checkinsProvider = Provider<Map<String, Checkin>>(
+    (ref) => {for (final e in (ref.watch(settingsDocProvider(SettingsDoc.checkins)).value ?? const {}).entries) e.key: Checkin.fromMap(e.value)});
 
-final todayCheckinProvider = Provider<Checkin>((ref) => Checkin.fromMap(ref.watch(checkinsProvider)[ref.watch(todayProvider)]));
+final todayCheckinProvider = Provider<Checkin>((ref) => ref.watch(checkinsProvider)[ref.watch(todayProvider)] ?? const Checkin());
 
 /// Noches que se leen: la última y las que dicen cuánto duerme normalmente.
 const _sleepNights = 15;

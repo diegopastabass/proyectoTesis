@@ -251,6 +251,7 @@ class _EntryRow extends StatelessWidget {
         child: Icon(Icons.delete_outline, color: c.onPrimary),
       ),
       child: Semantics(
+        container: true,
         button: true,
         hint: l10n.meals.editEntry,
         customSemanticsActions: {CustomSemanticsAction(label: l10n.nutrition.deleteEntry(e.name)): () => onDelete().ignore()},

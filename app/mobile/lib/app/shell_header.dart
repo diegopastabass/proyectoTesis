@@ -24,23 +24,37 @@ double _tabsHeight(BuildContext context) => 26 + 16 * MediaQuery.textScalerOf(co
 /// Alto del encabezado bajo la barra de estado.
 double shellHeaderHeight(BuildContext context, {required bool tabs}) => _titleHeight + (tabs ? _tabsHeight(context) : 0);
 
+Section _sectionAt(String path) => allSections.firstWhere((s) => s.path == path);
+
 /// Pantalla inicial de una sección: deja libre el espacio del encabezado. Las que se abren
 /// sobre ella no lo llevan (traen su propio título), así que no se reserva para todas.
 class SectionRoot extends StatelessWidget {
-  const SectionRoot({super.key, required this.tabs, required this.child});
+  const SectionRoot({super.key, required this.path, required this.child});
 
-  /// Su módulo tiene más de una sección.
-  final bool tabs;
+  final String path;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
+    final tabs = moduleOf(_sectionAt(path)).sections.length > 1;
     return MediaQuery(
       data: media.copyWith(padding: media.padding + EdgeInsets.only(top: shellHeaderHeight(context, tabs: tabs))),
       child: child,
     );
   }
+}
+
+/// La misma pantalla abierta encima de otra: como el encabezado del marco no es el suyo, trae su
+/// título y cómo volver.
+class StackedSection extends StatelessWidget {
+  const StackedSection({super.key, required this.path, required this.child});
+
+  final String path;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: BarTitle(_sectionAt(path).label)), body: child);
 }
 
 class ShellHeader extends ConsumerWidget {
@@ -237,6 +251,7 @@ class _SectionTabsState extends State<SectionTabs> {
         Row(key: _row, mainAxisSize: MainAxisSize.min, children: [
           for (final (i, s) in widget.sections.indexed)
             Semantics(
+              container: true,
               button: true,
               selected: s == widget.selected,
               label: s.label,
@@ -298,6 +313,7 @@ class StreakChip extends ConsumerWidget {
     final active = streak?.activeToday ?? false;
     final color = days == 0 ? c.faint : (active ? c.warning : c.muted);
     return Semantics(
+      container: true,
       button: true,
       label: l10n.nav.streak(days, active: active),
       excludeSemantics: true,

@@ -5,7 +5,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/awards_providers.dart';
 import '../../app/navigation.dart';
@@ -40,7 +39,7 @@ class MusclePage extends ConsumerWidget {
     final t = l10n.muscles;
     final today = ref.watch(todayProvider);
     final part = partOfMuscle(muscle);
-    void back() => context.canPop() ? context.pop() : context.go('/progreso/musculos');
+    void back() => context.backOr('/progreso/musculos');
 
     return AsyncView(ref.watch(strengthDataProvider), builder: (data) {
       final d = muscleDetail(muscle, data.workouts, data.exercise, today);

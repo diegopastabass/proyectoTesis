@@ -63,8 +63,24 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
       );
 }
 
-/// Aparece subiendo y aclarándose la primera vez que se muestra. `index` escalona
-/// la entrada; con "Reducir movimiento" solo se funde.
+/// La animación con que llega una pantalla. Mientras se desliza, sus bloques ya vienen puestos:
+/// dos movimientos a la vez se estorban (ver [Entrance]).
+class Arrival extends InheritedWidget {
+  const Arrival({super.key, required this.animation, required super.child});
+
+  /// La que mueve la pantalla (`ModalRoute.controller`). `ModalRoute.animation` no sirve: en el
+  /// primer cuadro figura como terminada, mientras se miden los elementos que vuelan.
+  final Animation<double> animation;
+
+  /// Se consulta sin quedar atento a ella: no hay que dibujar de nuevo cuando termina.
+  static bool isMoving(BuildContext context) => context.getInheritedWidgetOfExactType<Arrival>()?.animation.status == AnimationStatus.forward;
+
+  @override
+  bool updateShouldNotify(Arrival old) => false;
+}
+
+/// Aparece subiendo y aclarándose la primera vez que se muestra, si la pantalla no viene ya
+/// deslizándose. `index` escalona la entrada; con "Reducir movimiento" solo se funde.
 class Entrance extends StatefulWidget {
   const Entrance({super.key, required this.child, this.index = 0, this.offset = 14});
 
@@ -83,6 +99,10 @@ class _EntranceState extends State<Entrance> with SingleTickerProviderStateMixin
   @override
   void initState() {
     super.initState();
+    if (Arrival.isMoving(context)) {
+      _c.value = 1;
+      return;
+    }
     // Escalón corto y con tope: la pantalla completa aparece en menos de medio segundo.
     final delay = Duration(milliseconds: 35 * widget.index.clamp(0, 8));
     if (delay == Duration.zero) {
@@ -118,11 +138,15 @@ class _EntranceState extends State<Entrance> with SingleTickerProviderStateMixin
 /// Tarjeta sobre el fondo agrupado: esquinas continuas y, si se puede tocar, se
 /// achica al presionar.
 class AppCard extends StatelessWidget {
-  const AppCard({super.key, required this.child, this.padding = EdgeInsets.zero, this.onTap, this.borderColor});
+  const AppCard({super.key, required this.child, this.padding = EdgeInsets.zero, this.onTap, this.borderColor, this.label, this.selected});
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
+
+  /// Ver [TapArea].
+  final String? label;
+  final bool? selected;
 
   /// Borde de color para destacar (por ejemplo, la sesión en curso).
   final Color? borderColor;
@@ -138,24 +162,44 @@ class AppCard extends StatelessWidget {
       color: c.card,
       shape: shape,
       clipBehavior: Clip.antiAlias,
-      child: onTap == null ? Padding(padding: padding, child: child) : TapArea(onTap: onTap, child: Padding(padding: padding, child: child)),
+      child: onTap == null ? Padding(padding: padding, child: child) : TapArea(onTap: onTap, label: label, selected: selected, child: Padding(padding: padding, child: child)),
     );
-    return onTap == null ? card : Pressable(child: card);
+    // Cada tarjeta se lee por su cuenta: sin esto, VoiceOver junta los textos de toda la pantalla.
+    return onTap == null ? Semantics(container: true, child: card) : Pressable(child: card);
   }
+}
+
+/// Un título: VoiceOver lo anuncia como encabezado y permite saltar de uno a otro.
+class Heading extends StatelessWidget {
+  const Heading(this.child, {super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(container: true, header: true, child: child);
 }
 
 /// Zona que se toca: como [InkWell], y además VoiceOver la anuncia como botón.
 class TapArea extends StatelessWidget {
-  const TapArea({super.key, required this.onTap, this.onLongPress, this.borderRadius, required this.child});
+  const TapArea({super.key, required this.onTap, this.onLongPress, this.borderRadius, this.label, this.selected, required this.child});
 
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final BorderRadius? borderRadius;
+
+  /// Lo que se lee antes del contenido, si hace falta decir qué hace.
+  final String? label;
+
+  /// Para opciones: si es la elegida.
+  final bool? selected;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Semantics(
+        container: true,
         button: onTap != null,
+        label: label,
+        selected: selected,
         child: InkWell(onTap: onTap, onLongPress: onLongPress, borderRadius: borderRadius, child: child),
       );
 }
@@ -252,7 +296,7 @@ class CardHeader extends StatelessWidget {
     final c = context.colors;
     final title = Row(children: [
       if (icon != null) ...[Icon(icon, size: 17, color: c.primary), const SizedBox(width: 8)],
-      Expanded(child: Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: c.fgStrong))),
+      Expanded(child: Heading(Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: c.fgStrong)))),
       if (!largeText(context)) ?trailing,
     ]);
     return Padding(
@@ -274,7 +318,7 @@ class CardList extends StatelessWidget {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ?header,
-        for (var i = 0; i < children.length; i++) ...[if (i > 0 || header != null) const Divider(indent: 14), children[i]],
+        for (var i = 0; i < children.length; i++) ...[if (i > 0 || header != null) const Divider(indent: 14), Semantics(container: true, child: children[i])],
       ]),
     );
   }
@@ -291,7 +335,7 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 4, left: 2),
-      child: SideBySide(Text(text, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: context.colors.fgStrong)), trailing),
+      child: SideBySide(Heading(Text(text, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: context.colors.fgStrong))), trailing),
     );
   }
 }
@@ -418,7 +462,8 @@ class PageBody extends StatelessWidget {
       children: [
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0) SizedBox(height: gap),
-          Entrance(index: i, child: children[i]),
+          // Por fuera de la animación: así el bloque que lee VoiceOver no cambia en cada cuadro.
+          Semantics(container: true, child: Entrance(index: i, child: children[i])),
         ],
       ],
     );
@@ -432,7 +477,7 @@ class PageBody extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           // El inicio se conserva al alejarse: puede tener un buscador en uso.
-          child: i > 0 ? rowBuilder!(context, i - 1) : (rowCount == 0 ? top : _KeepAlive(child: top)),
+          child: i > 0 ? Semantics(container: true, child: rowBuilder!(context, i - 1)) : (rowCount == 0 ? top : _KeepAlive(child: top)),
         ),
       ),
     );
@@ -508,7 +553,7 @@ class PageHeader extends StatelessWidget {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           // Con botones al lado queda menos ancho: un nombre largo ocupa una línea más.
-          ShortText(title, lines: actions.isEmpty ? 2 : 3, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: c.fgStrong)),
+          Heading(ShortText(title, lines: actions.isEmpty ? 2 : 3, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: c.fgStrong))),
           if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 13, color: c.muted)),
         ]),
       ),
@@ -617,6 +662,7 @@ class ChoicePills<T> extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(right: 8),
           child: Semantics(
+            container: true,
             button: true,
             selected: o == selected,
             child: Pressable(
@@ -665,7 +711,8 @@ class AppSegmented<T extends Object> extends StatelessWidget {
     return CupertinoSlidingSegmentedControl<T>(
       groupValue: value,
       backgroundColor: c.surface2.withValues(alpha: 0.8),
-      thumbColor: c.card,
+      // Como en iOS, lo elegido queda más claro que la pista también con el tema oscuro.
+      thumbColor: Theme.of(context).brightness == Brightness.dark ? c.borderStrong : c.card,
       padding: const EdgeInsets.all(3),
       onValueChanged: (v) {
         if (v != null && onChanged != null) onChanged!(v);
@@ -717,6 +764,7 @@ class NumberField extends StatefulWidget {
     this.onSubmitted,
     this.hint,
     this.label,
+    this.spoken,
     this.decimal = true,
     this.allowRange = false,
     this.textAlign = TextAlign.start,
@@ -736,6 +784,9 @@ class NumberField extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
   final String? hint;
   final String? label;
+
+  /// Cómo se llama para VoiceOver cuando no lleva rótulo: el número solo no dice qué es.
+  final String? spoken;
   final bool decimal;
 
   /// Acepta un rango de enteros ("8-12").
@@ -814,7 +865,8 @@ class _NumberFieldState extends State<NumberField> {
         enabledBorder: w.error ? FieldBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.danger, width: 1.5)) : null,
       ),
     );
-    return w.width == null ? field : SizedBox(width: w.width, child: field);
+    final named = w.spoken == null ? field : Semantics(container: true, label: w.spoken, child: field);
+    return w.width == null ? named : SizedBox(width: w.width, child: named);
   }
 }
 
@@ -925,7 +977,7 @@ Future<T?> showSheet<T>(BuildContext context, {required String title, required W
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 8, 4),
           child: Row(children: [
-            Expanded(child: Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: context.colors.fgStrong))),
+            Expanded(child: Heading(Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: context.colors.fgStrong)))),
             IconButton(
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close_rounded),
@@ -953,7 +1005,7 @@ Future<T?> _wheelSheet<T>(BuildContext context, {required String title, required
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 12, 0),
             child: Row(children: [
-              Expanded(child: Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: c.fgStrong))),
+              Expanded(child: Heading(Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: c.fgStrong)))),
               TextButton(onPressed: () => Navigator.pop(sheet, value), child: Text(l10n.common.done)),
             ]),
           ),

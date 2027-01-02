@@ -31,6 +31,7 @@ class RpePicker extends StatelessWidget {
             if (i > from) const SizedBox(width: 4),
             Expanded(
               child: Semantics(
+                container: true,
                 button: true,
                 selected: v == i,
                 label: l10n.common.effortLevel(i, rpeLabel(i)),

@@ -74,24 +74,35 @@ import '../features/strength/workout_detail_page.dart';
 import '../features/strength/workout_page.dart';
 import '../features/today/today_page.dart';
 import 'modules.dart';
+import 'pages.dart';
 import 'providers.dart';
 import 'shell.dart';
 import 'shell_header.dart';
 import 'sim_providers.dart';
 
-/// Pantalla inicial de una sección: como en iOS, sin animación al cambiar. Lo que se abre
+/// Pantalla que se abre sobre otra: entra deslizándose, y se vuelve deslizando desde el borde.
+GoRoute _page(String path, Widget Function(GoRouterState s) build, {GoRouterRedirect? redirect, List<RouteBase> routes = const []}) =>
+    GoRoute(path: path, redirect: redirect, pageBuilder: (_, s) => AppPage.of(s, build(s)), routes: routes);
+
+/// Lo mismo dentro del marco, sobre una sección.
+GoRoute _detail(String path, Widget Function(GoRouterState s) build, {List<RouteBase> routes = const []}) =>
+    _page(path, (s) => Backdrop(child: build(s)), routes: routes);
+
+/// Ocupa toda la pantalla y sube desde abajo: no se cierra deslizando desde el borde.
+GoRoute _fullScreen(String path, Widget child) => GoRoute(path: path, pageBuilder: (_, s) => AppPage.of(s, child, fullScreen: true));
+
+/// Pantalla inicial de una sección. Cambiar de sección no se anima, como en iOS; lo que se abre
 /// encima (`routes`) se apila en ella y volver regresa aquí.
 ///
 /// `daily`: muestra cosas de hoy. Se arma de nuevo al cambiar el día, porque las secciones
 /// siguen vivas de un día para otro.
-GoRoute _tab(String path, Widget Function(GoRouterState s) build, {bool daily = false, List<RouteBase> routes = const []}) => GoRoute(
-      path: path,
-      pageBuilder: (_, s) => NoTransitionPage(
-        child: SectionRoot(
-          tabs: moduleOf(allSections.firstWhere((x) => x.path == path)).sections.length > 1,
-          child: daily ? _Daily(child: build(s)) : build(s),
-        ),
-      ),
+GoRoute _tab(String path, Widget Function(GoRouterState s) build, {bool daily = false, List<RouteBase> routes = const []}) => _page(
+      path,
+      (s) {
+        final child = daily ? _Daily(child: build(s)) : build(s);
+        // Con otra clave, se abrió encima de una pantalla (desde una sesión, «ver mis rangos»).
+        return s.pageKey.value == path ? SectionRoot(path: path, child: child) : StackedSection(path: path, child: child);
+      },
       routes: routes,
     );
 
@@ -104,13 +115,13 @@ class _Daily extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => KeyedSubtree(key: ValueKey(ref.watch(todayProvider)), child: child);
 }
 
-/// Ocupa toda la pantalla y sube desde abajo: no se cierra deslizando desde el borde.
-Page<void> _fullScreen(GoRouterState s, Widget child) => MaterialPage(key: s.pageKey, fullscreenDialog: true, child: child);
-
 /// Marca del salto (ver `newRequest`).
 int? _request(GoRouterState s) => s.extra is int ? s.extra! as int : null;
 
 MealSlot? _meal(GoRouterState s) => MealSlot.values.where((m) => m.name == s.uri.queryParameters['m']).firstOrNull;
+
+Widget _muscles(GoRouterState s) =>
+    MusclesPage(initialLayer: MapLayer.values.where((l) => l.name == s.uri.queryParameters['capa']).firstOrNull ?? MapLayer.sets);
 
 /// Rutas de cada sección de `modules.dart`: su pantalla y lo que se abre encima.
 final _tabs = {
@@ -130,29 +141,29 @@ final _tabs = {
     ),
     _tab('/alimentos', (_) => const FoodsPage()),
     _tab('/recetas', (_) => const RecipesPage(), routes: [
-      GoRoute(path: ':id', builder: (_, s) => RecipeEditorPage(id: s.pathParameters['id']!, example: s.uri.queryParameters['ejemplo'] == '1')),
+      _detail(':id', (s) => RecipeEditorPage(id: s.pathParameters['id']!, example: s.uri.queryParameters['ejemplo'] == '1')),
     ]),
     _tab('/objetivos', (_) => const GoalsPage()),
     // Fuerza
     _tab('/fuerza', (_) => const StrengthHomePage(), daily: true, routes: [
-      GoRoute(path: 'programas', builder: (_, _) => const ProgramsPage()),
-      GoRoute(path: 'rutinas/:id', builder: (_, s) => RoutineEditorPage(id: s.pathParameters['id']!)),
+      _detail('programas', (_) => const ProgramsPage()),
+      _detail('rutinas/:id', (s) => RoutineEditorPage(id: s.pathParameters['id']!)),
     ]),
     _tab('/fuerza/historial', (_) => const HistoryPage(), routes: [
-      GoRoute(
-        path: ':id',
-        builder: (_, s) => WorkoutDetailPage(id: s.pathParameters['id']!, isNew: s.uri.queryParameters['nuevo'] == '1', exampleNote: s.uri.queryParameters['nota']),
+      _detail(
+        ':id',
+        (s) => WorkoutDetailPage(id: s.pathParameters['id']!, isNew: s.uri.queryParameters['nuevo'] == '1', exampleNote: s.uri.queryParameters['nota']),
       ),
     ]),
     _tab('/fuerza/ejercicios', (_) => const ExercisesPage(), routes: [
-      GoRoute(path: ':id', builder: (_, s) => ExerciseDetailPage(id: s.pathParameters['id']!)),
+      _detail(':id', (s) => ExerciseDetailPage(id: s.pathParameters['id']!)),
     ]),
     // Cardio
     _tab('/cardio', (_) => const CardioHomePage()),
     _tab('/cardio/historial', (_) => const CardioHistoryPage(), daily: true, routes: [
-      GoRoute(
-        path: ':id',
-        builder: (_, s) => ActivityDetailPage(id: s.pathParameters['id']!),
+      _detail(
+        ':id',
+        (s) => ActivityDetailPage(id: s.pathParameters['id']!),
         routes: [GoRoute(path: 'exportar', redirect: (_, s) => sharePath(ShareKind.ruta, s.pathParameters['id']!))],
       ),
     ]),
@@ -163,14 +174,14 @@ final _tabs = {
     _tab('/progreso/cuerpo', (_) => const ProgressPage(), daily: true),
     _tab(
       '/progreso/musculos',
-      (s) => MusclesPage(initialLayer: MapLayer.values.where((l) => l.name == s.uri.queryParameters['capa']).firstOrNull ?? MapLayer.sets),
+      _muscles,
       daily: true,
-      routes: [GoRoute(path: ':id', builder: (_, s) => MusclePage(muscle: s.pathParameters['id']!))],
+      routes: [_detail(':id', (s) => MusclePage(muscle: s.pathParameters['id']!))],
     ),
     _tab('/progreso/logros', (_) => const AwardsPage(), daily: true, routes: [
-      GoRoute(path: 'rango/:part', builder: (_, s) => PartRankPage(part: s.pathParameters['part']!)),
-      GoRoute(path: 'medallas', builder: (_, _) => const ShowcasePage()),
-      GoRoute(path: 'marcas', builder: (_, _) => const RecordsPage()),
+      _detail('rango/:part', (s) => PartRankPage(part: s.pathParameters['part']!)),
+      _detail('medallas', (_) => const ShowcasePage()),
+      _detail('marcas', (_) => const RecordsPage()),
     ]),
     _tab('/progreso/fuerza', (_) => const StrengthProgressPage(), daily: true),
     _tab('/progreso/carga', (s) => TrainingLoadPage(showShortHistory: s.uri.queryParameters['estado'] == 'faltan'), daily: true),
@@ -216,121 +227,125 @@ final routerProvider = Provider<GoRouter>((ref) {
       return !preview && _previewPaths.any(state.matchedLocation.startsWith) ? '/' : null;
     },
     routes: [
-      GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
-      GoRoute(path: '/ajustes', builder: (_, _) => const SettingsPage()),
-      GoRoute(path: '/ajustes/gimnasios', builder: (_, _) => const GymsPage()),
-      GoRoute(path: '/ajustes/gimnasios/:id', builder: (_, s) => GymPage(id: s.pathParameters['id']!)),
-      GoRoute(path: '/pasos', builder: (_, s) => StepsPage(initialDate: s.uri.queryParameters['d'])),
-      GoRoute(path: '/perfil', builder: (_, _) => const BodyProfilePage()),
-      GoRoute(path: '/progreso/revision', builder: (_, _) => const WeeklyReviewPage()),
-      GoRoute(path: '/progreso/resumenes', builder: (_, _) => const RecapsPage()),
-      GoRoute(
-        path: '/progreso/resumen/:tipo/:desde',
+      _page('/login', (_) => const LoginPage()),
+      _page('/ajustes', (_) => const SettingsPage()),
+      _page('/ajustes/gimnasios', (_) => const GymsPage()),
+      _page('/ajustes/gimnasios/:id', (s) => GymPage(id: s.pathParameters['id']!)),
+      _page('/pasos', (s) => StepsPage(initialDate: s.uri.queryParameters['d'])),
+      _page('/perfil', (_) => const BodyProfilePage()),
+      _page('/progreso/revision', (_) => const WeeklyReviewPage()),
+      _page('/progreso/resumenes', (_) => const RecapsPage()),
+      _page(
+        '/progreso/resumen/:tipo/:desde',
+        (s) => RecapPage(key: ValueKey(s.uri.path), period: Period.of(PeriodKind.from(s.pathParameters['tipo'])!, s.pathParameters['desde']!)),
         redirect: (_, s) => PeriodKind.from(s.pathParameters['tipo']) == null || !isDateKey(s.pathParameters['desde']) ? '/progreso' : null,
-        builder: (_, s) => RecapPage(key: ValueKey(s.uri.path), period: Period.of(PeriodKind.from(s.pathParameters['tipo'])!, s.pathParameters['desde']!)),
       ),
-      GoRoute(path: '/progreso/comparar', builder: (_, s) => ComparePage(key: ValueKey(s.uri.query), workoutId: s.uri.queryParameters['sesion'], activityId: s.uri.queryParameters['ruta'])),
-      GoRoute(
-        path: '/compartir/:tipo/:id',
-        redirect: (_, s) => ShareKind.from(s.pathParameters['tipo']) == null ? '/' : null,
-        builder: (_, s) => SharePage(
+      _page('/progreso/comparar', (s) => ComparePage(key: ValueKey(s.uri.query), workoutId: s.uri.queryParameters['sesion'], activityId: s.uri.queryParameters['ruta'])),
+      _page(
+        '/compartir/:tipo/:id',
+        (s) => SharePage(
           key: ValueKey(s.uri.toString()),
           kind: ShareKind.from(s.pathParameters['tipo'])!,
           id: s.pathParameters['id']!,
           card: RecapCard.values.where((c) => c.name == s.uri.queryParameters['tarjeta']).firstOrNull,
         ),
+        redirect: (_, s) => ShareKind.from(s.pathParameters['tipo']) == null ? '/' : null,
       ),
-      GoRoute(path: '/semana', builder: (_, s) => WeekPage(key: ValueKey(s.uri.query), next: s.uri.queryParameters['semana'] == 'proxima')),
-      GoRoute(path: '/carrera', builder: (_, _) => const RacePage()),
-      GoRoute(path: '/carrera/meta', builder: (_, s) => RaceFormPage(fixing: s.uri.queryParameters['corro'] == '1')),
-      GoRoute(path: '/carrera/dia', builder: (_, _) => const RaceDayPage()),
-      GoRoute(path: '/retos', builder: (_, _) => const GroupsPage()),
-      GoRoute(path: '/retos/nuevo', builder: (_, _) => const GroupFormPage()),
-      GoRoute(path: '/retos/entrar', builder: (_, _) => const GroupJoinPage()),
-      GoRoute(path: '/retos/:codigo', builder: (_, s) => GroupPage(s.pathParameters['codigo']!, key: ValueKey(s.uri.path))),
-      GoRoute(path: '/notificaciones', builder: (_, _) => const NotificationsPage()),
+      _page('/semana', (s) => WeekPage(key: ValueKey(s.uri.query), next: s.uri.queryParameters['semana'] == 'proxima')),
+      _page('/carrera', (_) => const RacePage()),
+      _page('/carrera/meta', (s) => RaceFormPage(fixing: s.uri.queryParameters['corro'] == '1')),
+      _page('/carrera/dia', (_) => const RaceDayPage()),
+      _page('/retos', (_) => const GroupsPage()),
+      _page('/retos/nuevo', (_) => const GroupFormPage()),
+      _page('/retos/entrar', (_) => const GroupJoinPage()),
+      _page('/retos/:codigo', (s) => GroupPage(s.pathParameters['codigo']!, key: ValueKey(s.uri.path))),
+      _page('/notificaciones', (_) => const NotificationsPage()),
       // Entrenar, grabar y guardar ocupan toda la pantalla (sin barras), para no tocar nada
       // por error. Al minimizar se vuelve a donde se estaba.
-      GoRoute(path: '/fuerza/entrenar', pageBuilder: (_, s) => _fullScreen(s, const WorkoutPage())),
-      GoRoute(path: '/fuerza/previa/:id', builder: (_, s) => RoutinePreviewPage(id: s.pathParameters['id']!)),
-      GoRoute(path: '/fuerza/editar/:id', builder: (_, s) => EditWorkoutPage(id: s.pathParameters['id']!)),
-      GoRoute(path: '/fuerza/importar', builder: (_, _) => const ImportPage()),
-      // Lo que se consulta desde la sesión en curso se abre sobre ella (ver `openDetail`).
-      GoRoute(path: '/ver/fuerza/ejercicios/:id', builder: (_, s) => Scaffold(body: ExerciseDetailPage(id: s.pathParameters['id']!))),
-      GoRoute(path: '/ver/fuerza/historial/:id', builder: (_, s) => Scaffold(body: WorkoutDetailPage(id: s.pathParameters['id']!))),
-      GoRoute(path: '/ver/cardio/historial/:id', builder: (_, s) => Scaffold(body: ActivityDetailPage(id: s.pathParameters['id']!))),
-      GoRoute(path: '/cardio/grabar', pageBuilder: (_, s) => _fullScreen(s, const RecordingPage())),
-      GoRoute(path: '/cardio/guardar', pageBuilder: (_, s) => _fullScreen(s, const SaveActivityPage())),
+      _fullScreen('/fuerza/entrenar', const WorkoutPage()),
+      _page('/fuerza/previa/:id', (s) => RoutinePreviewPage(id: s.pathParameters['id']!)),
+      _page('/fuerza/editar/:id', (s) => EditWorkoutPage(id: s.pathParameters['id']!)),
+      _page('/fuerza/importar', (_) => const ImportPage()),
+      // Lo que se consulta desde una pantalla completa se abre sobre ella (ver `openDetail`).
+      _page('/ver/fuerza/ejercicios/:id', (s) => Scaffold(body: ExerciseDetailPage(id: s.pathParameters['id']!))),
+      _page('/ver/fuerza/historial/:id', (s) => Scaffold(body: WorkoutDetailPage(id: s.pathParameters['id']!))),
+      _page('/ver/cardio/historial/:id', (s) => Scaffold(body: ActivityDetailPage(id: s.pathParameters['id']!))),
+      _page('/ver/progreso/musculos', (s) => StackedSection(path: '/progreso/musculos', child: _muscles(s))),
+      _page('/ver/progreso/musculos/:id', (s) => Scaffold(body: MusclePage(muscle: s.pathParameters['id']!))),
+      _page('/ver/progreso/logros/rango/:part', (s) => Scaffold(body: PartRankPage(part: s.pathParameters['part']!))),
+      _fullScreen('/cardio/grabar', const RecordingPage()),
+      _fullScreen('/cardio/guardar', const SaveActivityPage()),
       // Pantallas de diseño con datos simulados (solo en modo demostración, ver _previewPaths).
-      GoRoute(path: '/escaner', builder: (_, _) => const BarcodeScannerPage(simulated: true)),
-      GoRoute(path: '/ia/fuerza', builder: (_, s) => AiStrengthPage(estado: s.uri.queryParameters['estado'])),
-      GoRoute(
-        path: '/ia/comida',
-        builder: (_, s) => AiMealTextPage(
+      _page('/escaner', (_) => const BarcodeScannerPage(simulated: true)),
+      _page('/ia/fuerza', (s) => AiStrengthPage(estado: s.uri.queryParameters['estado'])),
+      _page(
+        '/ia/comida',
+        (s) => AiMealTextPage(
           estado: s.uri.queryParameters['estado'],
           initialText: s.uri.queryParameters['texto'],
           target: (date: s.uri.queryParameters['d'], meal: _meal(s)),
         ),
       ),
-      GoRoute(
-        path: '/ia/foto',
-        builder: (_, s) => AiPhotoPage(estado: s.uri.queryParameters['estado'], target: (date: s.uri.queryParameters['d'], meal: _meal(s))),
+      _page(
+        '/ia/foto',
+        (s) => AiPhotoPage(estado: s.uri.queryParameters['estado'], target: (date: s.uri.queryParameters['d'], meal: _meal(s))),
       ),
-      GoRoute(path: '/carga/alerta', builder: (_, _) => const FatigueAlertPage()),
-      GoRoute(path: '/carga/alerta/:id', builder: (_, s) => FatigueAlertPage(key: ValueKey(s.pathParameters['id']), id: s.pathParameters['id'])),
-      GoRoute(path: '/metas', builder: (_, s) => DayTargetsPage(rest: s.uri.queryParameters['dia'] == 'descanso')),
-      GoRoute(
-        path: '/diario/comida/:slot',
-        builder: (_, s) => MealDetailPage(
+      _page('/carga/alerta', (_) => const FatigueAlertPage()),
+      _page('/carga/alerta/:id', (s) => FatigueAlertPage(key: ValueKey(s.pathParameters['id']), id: s.pathParameters['id'])),
+      _page('/metas', (s) => DayTargetsPage(rest: s.uri.queryParameters['dia'] == 'descanso')),
+      _page(
+        '/diario/comida/:slot',
+        (s) => MealDetailPage(
           slot: MealSlot.values.where((m) => m.name == s.pathParameters['slot']).firstOrNull ?? MealSlot.almuerzo,
           date: s.uri.queryParameters['d'],
           example: s.uri.queryParameters['ejemplo'] == '1',
         ),
       ),
-      GoRoute(path: '/cardio/manual', builder: (_, s) => ManualCardioPage(example: s.uri.queryParameters['ejemplo'] == '1', id: s.uri.queryParameters['id'])),
-      GoRoute(path: '/cardio/reloj', builder: (_, s) => WatchImportPage(connected: s.uri.queryParameters['estado'] == 'conectado')),
-      GoRoute(path: '/cardio/archivo', builder: (_, s) => FitUploadPage(estado: s.uri.queryParameters['estado'])),
-      GoRoute(
-        path: _termsPath,
-        builder: (_, s) => TermsPage(state: s.uri.queryParameters['estado']),
+      _page('/cardio/manual', (s) => ManualCardioPage(example: s.uri.queryParameters['ejemplo'] == '1', id: s.uri.queryParameters['id'])),
+      _page('/cardio/reloj', (s) => WatchImportPage(connected: s.uri.queryParameters['estado'] == 'conectado')),
+      _page('/cardio/archivo', (s) => FitUploadPage(estado: s.uri.queryParameters['estado'])),
+      _page(
+        _termsPath,
+        (s) => TermsPage(state: s.uri.queryParameters['estado']),
       ),
-      GoRoute(
-        path: '/bienvenida/cuestionario',
-        builder: (_, s) => OnboardingPage(
+      _page(
+        '/bienvenida/cuestionario',
+        (s) => OnboardingPage(
           step: (int.tryParse(s.uri.queryParameters['paso'] ?? '') ?? 0).clamp(0, 2),
           example: s.uri.queryParameters['ejemplo'] == '1',
           missing: s.uri.queryParameters['estado'] == 'falta',
           welcome: s.uri.queryParameters['nuevo'] == '1',
         ),
       ),
-      GoRoute(
-        path: '/bienvenida/plan',
-        builder: (_, s) => WeeklyPlanPage(accepted: s.uri.queryParameters['estado'] == 'listo', welcome: s.uri.queryParameters['nuevo'] == '1'),
+      _page(
+        '/bienvenida/plan',
+        (s) => WeeklyPlanPage(accepted: s.uri.queryParameters['estado'] == 'listo', welcome: s.uri.queryParameters['nuevo'] == '1'),
       ),
-      GoRoute(path: '/bienvenida/listo', builder: (_, _) => const FirstLogPage()),
-      GoRoute(path: '/ajustes/creditos', builder: (_, _) => const CreditsPage()),
-      GoRoute(path: '/ajustes/datos', builder: (_, _) => const PrivacyPage()),
-      GoRoute(path: '/ajustes/datos/eliminar', builder: (_, s) => DeleteAccountPage(example: s.uri.queryParameters['ejemplo'] == '1')),
-      GoRoute(path: '/premium', builder: (_, s) => PremiumPage(estado: s.uri.queryParameters['estado'])),
-      GoRoute(path: '/premium/suscripcion', builder: (_, s) => SubscriptionPage(canceled: s.uri.queryParameters['estado'] == 'cancelada')),
-      GoRoute(path: '/comunidad/publicar', builder: (_, s) => ComposePostPage(initialKind: s.uri.queryParameters['tipo'], example: s.uri.queryParameters['ejemplo'] == '1')),
-      GoRoute(path: '/comunidad/usuario/:id', builder: (_, s) => UserProfilePage(id: s.pathParameters['id']!)),
-      GoRoute(path: '/comunidad/post/:id', builder: (_, s) => PostDetailPage(id: s.pathParameters['id']!)),
-      GoRoute(
-        path: '/comunidad/post/:id/agregar',
-        builder: (_, s) => AddPostPage(id: s.pathParameters['id']!, done: s.uri.queryParameters['estado'] == 'listo', repeated: s.uri.queryParameters['estado'] == 'repetido'),
+      _page('/bienvenida/listo', (_) => const FirstLogPage()),
+      _page('/ajustes/creditos', (_) => const CreditsPage()),
+      _page('/ajustes/datos', (_) => const PrivacyPage()),
+      _page('/ajustes/datos/eliminar', (s) => DeleteAccountPage(example: s.uri.queryParameters['ejemplo'] == '1')),
+      _page('/premium', (s) => PremiumPage(estado: s.uri.queryParameters['estado'])),
+      _page('/premium/suscripcion', (s) => SubscriptionPage(canceled: s.uri.queryParameters['estado'] == 'cancelada')),
+      _page('/comunidad/publicar', (s) => ComposePostPage(initialKind: s.uri.queryParameters['tipo'], example: s.uri.queryParameters['ejemplo'] == '1')),
+      _page('/comunidad/usuario/:id', (s) => UserProfilePage(id: s.pathParameters['id']!)),
+      _page('/comunidad/post/:id', (s) => PostDetailPage(id: s.pathParameters['id']!)),
+      _page(
+        '/comunidad/post/:id/agregar',
+        (s) => AddPostPage(id: s.pathParameters['id']!, done: s.uri.queryParameters['estado'] == 'listo', repeated: s.uri.queryParameters['estado'] == 'repetido'),
       ),
-      GoRoute(
-        path: '/comunidad/post/:id/receta',
-        builder: (_, s) => AddRecipePage(id: s.pathParameters['id']!, done: s.uri.queryParameters['estado'] == 'listo', goalsMet: s.uri.queryParameters['estado'] == 'metas'),
+      _page(
+        '/comunidad/post/:id/receta',
+        (s) => AddRecipePage(id: s.pathParameters['id']!, done: s.uri.queryParameters['estado'] == 'listo', goalsMet: s.uri.queryParameters['estado'] == 'metas'),
       ),
-      GoRoute(
-        path: '/comunidad/post/:id/reportar',
-        builder: (_, s) => ReportPostPage(id: s.pathParameters['id']!, done: s.uri.queryParameters['estado'] == 'listo', selected: int.tryParse(s.uri.queryParameters['motivo'] ?? '')),
+      _page(
+        '/comunidad/post/:id/reportar',
+        (s) => ReportPostPage(id: s.pathParameters['id']!, done: s.uri.queryParameters['estado'] == 'listo', selected: int.tryParse(s.uri.queryParameters['motivo'] ?? '')),
       ),
       // Una rama por sección: al cambiar a otra conserva su pantalla, su posición y lo escrito.
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => AppShell(location: state.uri.path, shell: shell),
+      StatefulShellRoute(
+        navigatorContainerBuilder: (_, shell, sections) => SectionStack(open: shell.currentIndex, children: sections),
+        pageBuilder: (_, s, shell) => AppPage(key: s.pageKey, child: AppShell(location: s.uri.path, shell: shell)),
         branches: [
           for (final s in allSections) StatefulShellBranch(routes: [_tabs[s.path]!]),
         ],

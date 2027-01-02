@@ -25,7 +25,7 @@ Cada gimnasio guarda la unidad de sus discos, sus barras, los discos que tiene y
 
 ### 1.3 Antes, durante y después
 
-- **Vista previa:** muestra la última vez y cuánto dura. Con dos o más sesiones de esa rutina usa la mediana de las últimas cinco; si no, suma 40 s por serie, los descansos y 90 s por cambio de ejercicio. Siempre redondea a 5 minutos.
+- **Vista previa:** muestra la última vez y cuánto dura. Cuenta series de trabajo, como el resto de la app: el calentamiento se nombra aparte, y al sumar o quitar series no se toca. Con dos o más sesiones de esa rutina usa la mediana de las últimas cinco; si no, suma 40 s por serie, los descansos y 90 s por cambio de ejercicio. Siempre redondea a 5 minutos.
 - **Alternativas:** ejercicios con el mismo músculo principal, ordenados por músculos secundarios, equipo y si ya se hicieron. Se puede pedir solo los que permite el equipo disponible.
 - **Superseries, notas, deshacer:** las superseries se marcan entre ejercicios seguidos y el descanso corre al terminar la vuelta. Quitar una serie o un ejercicio se puede deshacer.
 - **Al terminar:** una hoja junta duración, esfuerzo y nota, y dice qué cambió respecto de la rutina (ejercicios, series, orden) para decidir si se actualiza.

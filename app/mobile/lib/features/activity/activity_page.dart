@@ -41,6 +41,7 @@ Future<Set<int>?> _pickRestDays(BuildContext context, Set<int> current) {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: Semantics(
+                    container: true,
                     label: l10n.format.weekdays[d - 1],
                     selected: selected.contains(d),
                     button: true,
@@ -370,6 +371,7 @@ class _DayCell extends StatelessWidget {
     ].join(', ');
 
     return Semantics(
+      container: true,
       button: !future,
       label: label,
       excludeSemantics: true,

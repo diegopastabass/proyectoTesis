@@ -393,6 +393,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
                       width: 44,
                       height: 44,
                       child: Semantics(
+                        container: true,
                         button: true,
                         label: p.label,
                         excludeSemantics: true,
@@ -442,6 +443,7 @@ class _MapAttribution extends StatelessWidget {
   Widget build(BuildContext context) => Align(
         alignment: Alignment.bottomRight,
         child: Semantics(
+          container: true,
           link: true,
           label: l10n.cardio.osmMap,
           excludeSemantics: true,

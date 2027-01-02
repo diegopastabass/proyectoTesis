@@ -363,6 +363,7 @@ class _MealReviewState extends ConsumerState<_MealReview> {
         children: [
           NumberField(
             initialValue: plainNumber(e.grams.round()),
+            spoken: l10n.common.gramsOf(e.name),
             width: 58,
             dense: true,
             textAlign: TextAlign.center,
@@ -524,7 +525,7 @@ class _AiPhotoPageState extends ConsumerState<AiPhotoPage> {
             // Se vuelve a la lista como quedó (o se abre, si se llegó por otro camino).
             if (_error != null)
               OutlinedButton(
-                onPressed: () => context.canPop() ? context.pop() : context.go(_logRoute(widget.target)),
+                onPressed: () => context.backOr(_logRoute(widget.target)),
                 child: Text(l10n.ai.logWithMyList),
               ),
           ],

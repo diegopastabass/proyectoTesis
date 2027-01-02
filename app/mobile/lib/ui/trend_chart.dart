@@ -217,6 +217,7 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
       final next = at < data.length - 1 ? at + 1 : null, before = at > 0 ? at - 1 : null;
       final open = widget.onSelect == null || active == null ? null : () => widget.onSelect!(data[active].data);
       final chart = Semantics(
+        container: true,
         label: summary,
         value: _spoken(at),
         increasedValue: next == null ? null : _spoken(next),
@@ -255,7 +256,7 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
                 ),
               ),
             ),
-            if (active != null) ExcludeSemantics(child: _tooltip(context, g, width, active)),
+            if (active != null) _tooltip(context, g, width, active),
           ]),
         ),
       );
@@ -295,25 +296,28 @@ class _TrendChartState<T> extends State<TrendChart<T>> with SingleTickerProvider
       left: left,
       top: 0,
       width: w,
-      child: IgnorePointer(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: c.surface,
-            border: Border.all(color: c.border),
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 12, offset: Offset(0, 4))],
+      // VoiceOver ya lee el punto elegido en el propio gráfico.
+      child: ExcludeSemantics(
+        child: IgnorePointer(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: c.surface,
+              border: Border.all(color: c.border),
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 12, offset: Offset(0, 4))],
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(capitalize(weekdayDateYear(p.date)), style: TextStyle(fontSize: 11, color: c.muted)),
+              Text('${widget.format(p.value)} ${widget.unit}',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: const [FontFeature.tabularFigures()])),
+              if (extra != null) Text(extra, style: TextStyle(fontSize: 11, color: c.muted)),
+              if (delta != null && delta != 0)
+                Text('${delta > 0 ? '+' : '−'}${widget.format(delta.abs())} ${widget.unit} ${widget.compareLabel ?? l10n.common.vsPrevious}',
+                    style: TextStyle(fontSize: 11, color: c.muted)),
+              if (widget.onSelect != null) Text(l10n.common.tapToOpen, style: TextStyle(fontSize: 10, color: c.faint)),
+            ]),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(capitalize(weekdayDateYear(p.date)), style: TextStyle(fontSize: 11, color: c.muted)),
-            Text('${widget.format(p.value)} ${widget.unit}',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.fgStrong, fontFeatures: const [FontFeature.tabularFigures()])),
-            if (extra != null) Text(extra, style: TextStyle(fontSize: 11, color: c.muted)),
-            if (delta != null && delta != 0)
-              Text('${delta > 0 ? '+' : '−'}${widget.format(delta.abs())} ${widget.unit} ${widget.compareLabel ?? l10n.common.vsPrevious}',
-                  style: TextStyle(fontSize: 11, color: c.muted)),
-            if (widget.onSelect != null) Text(l10n.common.tapToOpen, style: TextStyle(fontSize: 10, color: c.faint)),
-          ]),
         ),
       ),
     );

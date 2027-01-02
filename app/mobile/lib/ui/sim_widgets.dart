@@ -228,12 +228,10 @@ class RpePicker extends StatelessWidget {
                 color: value == i ? c.primary : c.surface2.withValues(alpha: 0.7),
                 shape: smoothShape(10),
                 clipBehavior: Clip.antiAlias,
-                child: Semantics(
+                child: TapArea(
                   selected: value == i,
-                  child: TapArea(
-                    onTap: () => onChanged(i),
-                    child: Center(child: Text('$i', style: TextStyle(fontWeight: FontWeight.w600, color: value == i ? c.onPrimary : c.fg, fontFeatures: tabular))),
-                  ),
+                  onTap: () => onChanged(i),
+                  child: Center(child: Text('$i', style: TextStyle(fontWeight: FontWeight.w600, color: value == i ? c.onPrimary : c.fg, fontFeatures: tabular))),
                 ),
               ),
             ),

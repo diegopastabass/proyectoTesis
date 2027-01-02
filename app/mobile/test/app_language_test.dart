@@ -82,6 +82,10 @@ void main() {
         ];
 
     final english = await walk();
+    for (final route in peopleRoutes) {
+      await go(tester, container, route);
+      silent.addAll([for (final p in voiceOverProblems().take(3)) '$route: $p']);
+    }
     expect(silent, isEmpty, reason: silent.join('\n'));
     expect(list(english, _spanish.hasMatch), isEmpty, reason: 'español en un iPhone en inglés');
 

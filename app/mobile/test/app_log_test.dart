@@ -53,6 +53,26 @@ void main() {
     expect(at(container), '/fuerza');
   });
 
+  testWidgets('vista previa: el calentamiento se nombra aparte y quitar series no lo toca', (tester) async {
+    final container = await bootApp(tester);
+    await go(tester, container, '/fuerza/previa/demo-pecho');
+    final first = container.read(routinesProvider).value!.firstWhere((r) => r.id == 'demo-pecho').exercises.first;
+    final name = container.read(strengthDataProvider).value!.nameOf(first.exerciseId);
+    expect(first.sets.map((s) => s.type), [SetType.warmup, SetType.normal, SetType.normal, SetType.normal]);
+    // Las series de cada ejercicio suman lo mismo que la cifra de arriba.
+    expect((find.text('3 series').evaluate().length, find.text('2 series').evaluate().length, find.text('5').evaluate().length), (1, 1, 1));
+    expect(find.textContaining('más 1 de calentamiento'), findsOneWidget);
+
+    final less = find.byTooltip('Una serie menos de $name');
+    await tap(tester, less);
+    await tap(tester, less);
+    expect(find.text('1 serie'), findsOneWidget);
+    expect(tester.widget<IconButton>(find.ancestor(of: find.byIcon(Icons.remove), matching: find.byType(IconButton)).first).onPressed, isNull, reason: 'queda al menos una');
+
+    await tap(tester, find.text('Empezar'));
+    expect(active(container).exercises.first.sets.map((s) => s.type), [SetType.warmup, SetType.normal]);
+  });
+
   testWidgets('guardar y empezar desde el editor abre la sesión y no la cierra', (tester) async {
     final container = await bootApp(tester);
     await go(tester, container, '/fuerza/rutinas/demo-pecho');

@@ -46,6 +46,7 @@ const _suggestUntilWorkouts = 10;
 /// Botón +: rutina desde cero, contar una sesión con el asistente o tomar un programa.
 Future<void> _showNewRoutine(BuildContext context, WidgetRef ref) {
   final ai = ref.read(aiServiceProvider).mode != AiMode.off;
+  final router = GoRouter.of(context);
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -58,7 +59,7 @@ Future<void> _showNewRoutine(BuildContext context, WidgetRef ref) {
             subtitle: Text(subtitle, style: TextStyle(fontSize: 12, color: c.muted)),
             onTap: () {
               Navigator.pop(sheet);
-              context.push(route);
+              router.push(route);
             },
           );
       return SafeArea(

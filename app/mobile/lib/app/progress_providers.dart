@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/awards/medals.dart' show Medal;
 import '../core/common/date.dart';
 import '../core/progress/period.dart';
 import '../core/progress/relations.dart';
@@ -24,7 +25,7 @@ final progressDataProvider = Provider<ProgressData?>((ref) {
     cardio: cardio,
     days: days,
     weights: ref.watch(weightTrendProvider),
-    medals: [for (final m in ref.watch(medalsProvider).value ?? const []) if (m.earned) m],
+    medals: [for (final m in ref.watch(medalsProvider).value ?? const <Medal>[]) if (m.earned) m],
     exercise: data.exercise,
   );
 });

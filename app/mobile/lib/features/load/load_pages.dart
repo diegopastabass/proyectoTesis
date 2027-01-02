@@ -636,7 +636,7 @@ class _FatigueAlertPageState extends ConsumerState<FatigueAlertPage> {
     return Scaffold(
       appBar: AppBar(title: BarTitle(alert.kind == AlertKind.crossFatigue ? l10n.load.fatigueAlert : l10n.load.notice)),
       bottomNavigationBar: _response != null
-          ? BottomActions(children: [FilledButton(onPressed: () => context.canPop() ? context.pop() : context.go('/progreso/carga'), child: Text(l10n.load.backToSummary))])
+          ? BottomActions(children: [FilledButton(onPressed: () => context.backOr('/progreso/carga'), child: Text(l10n.load.backToSummary))])
           : BottomActions(children: [
               if (hasPlanChoice) ...[
                 FilledButton(onPressed: () => _respond(alert, ResponseKind.followed), child: Text(l10n.load.followAdvice)),

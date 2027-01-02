@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
@@ -132,7 +133,7 @@ class _AddPostPageState extends ConsumerState<AddPostPage> {
             },
             child: Text(post.kind.addLabel),
           ),
-          OutlinedButton(onPressed: () => context.pop(), child: Text(l10n.common.cancel)),
+          OutlinedButton(onPressed: () => context.backOr('/comunidad'), child: Text(l10n.common.cancel)),
         ],
       ]),
       body: PageBody(children: [
@@ -312,7 +313,7 @@ class _ReportPostPageState extends ConsumerState<ReportPostPage> {
                   },
             child: Text(l10n.community.sendReport),
           ),
-          OutlinedButton(onPressed: () => context.pop(), child: Text(l10n.common.cancel)),
+          OutlinedButton(onPressed: () => context.backOr('/comunidad'), child: Text(l10n.common.cancel)),
         ],
       ]),
       body: PageBody(children: [

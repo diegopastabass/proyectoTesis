@@ -228,8 +228,8 @@ class _GoalsEditorState extends ConsumerState<_GoalsEditor> {
     final hasErrors = MacroKey.values.any(_invalid);
     final large = largeText(context);
     Widget row(MacroKey k) {
-      Widget field(TextEditingController controller) {
-        final input = NumberField(controller: controller, width: large ? null : MediaQuery.textScalerOf(context).scale(76), dense: true, textAlign: TextAlign.right, error: _invalid(k), onChanged: (_) => setState(() {}));
+      Widget field(TextEditingController controller, String name) {
+        final input = NumberField(controller: controller, spoken: name, width: large ? null : MediaQuery.textScalerOf(context).scale(76), dense: true, textAlign: TextAlign.right, error: _invalid(k), onChanged: (_) => setState(() {}));
         return large ? Expanded(child: input) : input;
       }
 
@@ -238,9 +238,9 @@ class _GoalsEditorState extends ConsumerState<_GoalsEditor> {
         Text(k.unit, style: TextStyle(fontSize: 12.5, color: c.muted)),
       ];
       final range = [
-        field(_draft[k]!.min),
+        field(_draft[k]!.min, l10n.common.lowest(k.label)),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text('–', style: TextStyle(color: c.faint))),
-        field(_draft[k]!.max),
+        field(_draft[k]!.max, l10n.common.highest(k.label)),
       ];
       return Padding(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/strength_providers.dart';
 import '../../app/theme.dart';
@@ -136,7 +137,7 @@ class GymsPage extends ConsumerWidget {
           ]),
         ),
         AppCard(
-          child: SwitchListTile(
+          child: SwitchListTile.adaptive(
             value: prefs.askReserve,
             onChanged: (v) => runGuarded(context, () => actions.setAskReserve(v)),
             title: Text(t.reserveSetting),
@@ -187,7 +188,7 @@ class _GymEditorState extends ConsumerState<_GymEditor> {
     setState(() => _saving = true);
     final ok = await runGuarded(context, () => ref.read(gymActionsProvider).saveGym(_gym.copyWith(name: _name.text.trim())), success: l10n.gym.gymSaved);
     if (!mounted) return;
-    ok ? context.pop() : setState(() => _saving = false);
+    ok ? context.backOr('/ajustes/gimnasios') : setState(() => _saving = false);
   }
 
   Future<void> _delete() async {
@@ -197,7 +198,7 @@ class _GymEditorState extends ConsumerState<_GymEditor> {
     final colors = context.colors;
     if (!await runGuarded(context, () => actions.removeGym(gym.id)) || !mounted) return;
     showUndoOn(messenger, colors, l10n.gym.gymDeleted(gym.name), () => actions.saveGym(gym).ignore());
-    context.pop();
+    context.backOr('/ajustes/gimnasios');
   }
 
   /// Agrega una barra o un disco que no está en la lista habitual.

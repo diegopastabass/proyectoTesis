@@ -235,6 +235,7 @@ class DayPicker extends StatelessWidget {
               final star = day == best && !off;
               final warn = !off && !star && joins(day);
               return Semantics(
+                container: true,
                 button: !off,
                 selected: on,
                 enabled: !off,

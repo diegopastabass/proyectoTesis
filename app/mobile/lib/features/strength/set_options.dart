@@ -153,6 +153,7 @@ class RestChip extends StatelessWidget {
     final c = context.colors;
     final off = seconds <= 0;
     return Semantics(
+      container: true,
       button: true,
       label: off ? l10n.strength.noRestTap : l10n.strength.restTap(formatRest(seconds)),
       excludeSemantics: true,

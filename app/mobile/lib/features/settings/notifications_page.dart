@@ -120,7 +120,7 @@ class NotificationsPage extends ConsumerWidget {
             subtitle: l10n.settings.waterHint,
             value: settings.water,
             onChanged: (on) => update(settings.copyWith(water: on), enabling: on),
-            trailing: Semantics(button: true, child: PopupMenuButton<int>(
+            trailing: Semantics(container: true, button: true, child: PopupMenuButton<int>(
               enabled: settings.water,
               tooltip: l10n.settings.howOften,
               initialValue: settings.waterEvery,
@@ -273,7 +273,7 @@ class _SwitchRow extends StatelessWidget {
         ),
         if (!large) trailing,
         // La hora va al lado y se toca aparte: el interruptor lleva su propio nombre.
-        MergeSemantics(child: Semantics(label: title, child: Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: c.primary))),
+        MergeSemantics(child: Semantics(label: title, child: Switch.adaptive(value: value, onChanged: onChanged))),
       ]),
     );
   }
@@ -323,6 +323,7 @@ class _DayToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Semantics(
+      container: true,
       button: true,
       selected: selected,
       label: name,

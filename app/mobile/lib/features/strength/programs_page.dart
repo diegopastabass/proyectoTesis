@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/strength/plan.dart';
@@ -80,7 +81,7 @@ class _ProgramsPageState extends ConsumerState<ProgramsPage> {
     return PageBody(
       gap: 16,
       children: [
-        PageHeader(title: l10n.plan.programsTitle, onBack: () => context.canPop() ? context.pop() : context.go('/fuerza')),
+        PageHeader(title: l10n.plan.programsTitle, onBack: () => context.backOr('/fuerza')),
         Text(
           profile == null ? l10n.plan.programsIntro : l10n.gym.fromProfile,
           style: TextStyle(fontSize: 13, color: c.muted, height: 1.4),

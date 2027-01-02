@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/activity/calendar.dart' show LoggedDay;
 import '../core/body/energy.dart';
 import '../core/common/date.dart';
 import '../core/nutrition/copy.dart';
@@ -110,7 +111,7 @@ final dayPaceProvider = Provider.autoDispose.family<DayPace?, String>((ref, date
 /// está en su rango; los días por venir quedan en null.
 final weekPaceProvider = Provider.autoDispose.family<List<PaceStatus?>, String>((ref, date) {
   final today = ref.watch(todayProvider);
-  final logged = {for (final d in ref.watch(loggedDaysProvider).value ?? const []) d.date: d};
+  final logged = {for (final d in ref.watch(loggedDaysProvider).value ?? const <LoggedDay>[]) d.date: d};
   final monday = weekStart(date);
   return [
     for (var i = 0; i < 7; i++)

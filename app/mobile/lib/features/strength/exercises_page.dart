@@ -91,6 +91,7 @@ class _ExercisesPageState extends ConsumerState<ExercisesPage> {
         Wrap(children: [
           Text(l10n.strength.catalogCredit(catalog.exercises.length), style: TextStyle(fontSize: 11, color: c.faint)),
           Semantics(
+            container: true,
             link: true,
             child: GestureDetector(
               onTap: () => launchUrl(Uri.parse('https://github.com/yuhonas/free-exercise-db'), mode: LaunchMode.externalApplication),

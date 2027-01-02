@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/awards_providers.dart';
 import '../../app/cardio_providers.dart';
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/cardio/activity.dart';
@@ -12,6 +14,7 @@ import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
 import '../../ui/rpe.dart';
 import '../../ui/widgets.dart';
+import '../awards/award_widgets.dart';
 import 'cardio_widgets.dart';
 import 'gear_page.dart';
 import 'route_charts.dart';
@@ -95,6 +98,7 @@ class ActivityDetailPage extends ConsumerWidget {
         if (a == null) return LoadingView(text: l10n.cardio.activityNotFound);
         final track = ref.watch(cardioTrackProvider(id)).value;
         final kg = ref.watch(weightsProvider).value?.lastOrNull?.kg;
+        final medals = ref.watch(wonMedalsProvider(id));
         final hasRoute = !a.manual && track != null && track.points.length > 1;
         final profile = track == null ? const <(double, double)>[] : elevationProfile(track);
         final start = DateTime.fromMillisecondsSinceEpoch(a.startedAt);
@@ -106,7 +110,7 @@ class ActivityDetailPage extends ConsumerWidget {
             PageHeader(
               title: a.title,
               subtitle: '${capitalize(weekdayDateYear(a.date))} · ${start.hour}:${start.minute.toString().padLeft(2, '0')}',
-              onBack: () => context.canPop() ? context.pop() : context.go('/cardio/historial'),
+              onBack: () => context.backOr('/cardio/historial'),
               actions: [
                 ShareButton(ShareKind.ruta, id),
                 PopupMenuButton<String>(
@@ -166,6 +170,7 @@ class ActivityDetailPage extends ConsumerWidget {
                 tooltip: l10n.cardio.loadHint,
               ),
             ]),
+            if (medals.isNotEmpty) MedalsWonCard(medals),
             if (a.efforts?.isNotEmpty ?? false) EffortsCard(activity: a),
             if (hasRoute) RoutePhotosCard(activity: a, track: track),
             if (GearTile.applies(ref, a)) GearTile(activity: a),

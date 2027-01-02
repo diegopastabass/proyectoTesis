@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/body_providers.dart';
+import '../../app/navigation.dart';
 import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
@@ -83,7 +84,7 @@ class _WeeklyReviewPageState extends ConsumerState<WeeklyReviewPage> {
     if (!ok) return;
     final messenger = ScaffoldMessenger.of(context);
     final colors = context.colors;
-    context.canPop() ? context.pop() : context.go('/progreso/cuerpo');
+    context.backOr('/progreso/cuerpo');
     if (change && previous != null) {
       showUndoOn(messenger, colors, t.goalsChanged, () {
         nutrition.saveGoals(previous).ignore();
@@ -199,10 +200,9 @@ class _Missing extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = l10n.tracking;
-    final food = minObservedDays - progress.loggedDays;
     final weights = 3 - progress.weighIns;
     final lines = [
-      if (food > 0) t.missingFood(food),
+      if (progress.loggedDays < minObservedDays) t.missingFood(progress.loggedDays, minObservedDays),
       if (weights > 0) t.missingWeights(weights) else if (progress.weightSpanDays < minWeightSpanDays) t.missingSpan(progress.weightSpanDays),
     ];
     // Hay registros, pero dan un gasto imposible: seguramente son días a medias.

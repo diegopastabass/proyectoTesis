@@ -202,6 +202,7 @@ class ExerciseRowInfo extends StatelessWidget {
 
 /// Ficha rápida de un ejercicio: animación, músculos y acceso a su progreso.
 Future<void> showExerciseInfo(BuildContext context, Exercise exercise) {
+  final openDetail = context.detailOpener;
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -221,7 +222,7 @@ Future<void> showExerciseInfo(BuildContext context, Exercise exercise) {
             child: OutlinedButton.icon(
               onPressed: () {
                 Navigator.pop(sheet);
-                context.openDetail('/fuerza/ejercicios/${Uri.encodeComponent(exercise.id)}');
+                openDetail('/fuerza/ejercicios/${Uri.encodeComponent(exercise.id)}');
               },
               icon: const Icon(Icons.show_chart),
               label: Text(l10n.nav.progress),

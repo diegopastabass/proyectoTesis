@@ -70,7 +70,7 @@ class _WeekPageState extends ConsumerState<WeekPage> {
               case 'answers':
                 context.push('/bienvenida/cuestionario');
               case 'leave':
-                if (await confirmDeclineWeeklyPlan(context, ref, weekly) && context.mounted) context.canPop() ? context.pop() : context.go('/');
+                if (await confirmDeclineWeeklyPlan(context, ref, weekly) && context.mounted) context.backOr('/');
             }
           },
           itemBuilder: (_) => [

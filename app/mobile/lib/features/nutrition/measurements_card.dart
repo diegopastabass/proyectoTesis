@@ -105,6 +105,7 @@ class _MeasurementsCardState extends ConsumerState<MeasurementsCard> {
     final sides = lastSides(entries, m);
     final change = s.change.abs() >= 0.05 ? l10n.body.sinceStart(_signedCm(s.change)) : null;
     return Semantics(
+      container: true,
       selected: selected,
       button: true,
       child: InkWell(
@@ -207,6 +208,7 @@ class _MeasureFormState extends State<_MeasureForm> {
           controller: _fields[k],
           width: k.$2 == null ? width : null,
           label: k.$2 == null ? null : l10n.tracking.side(k.$2!),
+          spoken: k.$1.label,
           hint: switch (_previous(k)) { final v? => plainNumber(round1(v)), null => 'cm' },
           textAlign: TextAlign.right,
         );

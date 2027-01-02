@@ -76,6 +76,7 @@ class PostAuthorRow extends StatelessWidget {
     return Row(children: [
       if (author != null)
         Semantics(
+          container: true,
           button: true,
           label: author.name,
           excludeSemantics: true,

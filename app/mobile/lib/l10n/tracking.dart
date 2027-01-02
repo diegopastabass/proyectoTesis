@@ -29,7 +29,11 @@ class TrackingTexts {
   String expenditureOf(String kcal) => 'Cerca de $kcal kcal';
   String expenditureWhy(int days) => 'Medido con tus registros de las últimas 4 semanas: lo que comiste en $days días y cómo se movió tu peso.';
   String get missing => 'Todavía no se puede medir';
-  String missingFood(int n) => n == 1 ? 'Falta 1 día con comida anotada' : 'Faltan $n días con comida anotada';
+  /// Lleva la cuenta de las cuatro semanas: la tarjeta de comida solo muestra la última.
+  String missingFood(int have, int needed) {
+    final n = needed - have;
+    return '${n == 1 ? 'Falta 1 día' : 'Faltan $n días'} con comida anotada: llevas $have de $needed en las últimas 4 semanas';
+  }
   String missingWeights(int n) => n == 1 ? 'Falta 1 pesaje' : 'Faltan $n pesajes';
   String missingSpan(int days) => 'Los pesajes deben abarcar al menos 14 días: llevas $days';
   String get missingWhole => 'Lo anotado no calza con cómo se movió tu peso: puede que falten comidas en varios días';
@@ -138,7 +142,10 @@ class TrackingTextsEn implements TrackingTexts {
   @override
   String get missing => "It can't be measured yet";
   @override
-  String missingFood(int n) => n == 1 ? '1 more day of logged food needed' : '$n more days of logged food needed';
+  String missingFood(int have, int needed) {
+    final n = needed - have;
+    return '${n == 1 ? '1 more day' : '$n more days'} of logged food needed: you have $have of $needed in the last 4 weeks';
+  }
   @override
   String missingWeights(int n) => n == 1 ? '1 more weigh-in needed' : '$n more weigh-ins needed';
   @override

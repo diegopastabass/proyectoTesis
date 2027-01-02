@@ -17,7 +17,19 @@ extension SectionNavigation on BuildContext {
   /// Abre el detalle de algo de Fuerza (una sesión, un ejercicio) y volver regresa aquí:
   /// dentro del marco se apila en la sección, y desde una pantalla completa se abre sobre
   /// ella. Así se puede consultar un ejercicio sin salir de la sesión en curso.
-  void openDetail(String route) => push(StatefulNavigationShell.maybeOf(this) == null ? '/ver$route' : route);
+  void openDetail(String route) => detailOpener(route);
+
+  /// Lo mismo, para usar más tarde: al cerrar una hoja, lo que se tocó para abrirla puede haber
+  /// cambiado y su contexto ya no sirve para saltar.
+  void Function(String route) get detailOpener {
+    final router = GoRouter.of(this);
+    final framed = StatefulNavigationShell.maybeOf(this) != null;
+    return (route) => router.push(framed ? route : '/ver$route');
+  }
+
+  /// Vuelve a la pantalla de abajo. Si no hay (se llegó por un aviso o un acceso directo), abre
+  /// `route`.
+  void backOr(String route) => canPop() ? pop() : go(route);
 
   /// Muestra el diario en ese día.
   void openDiary(String date) => go('/diario?d=$date', extra: newRequest());

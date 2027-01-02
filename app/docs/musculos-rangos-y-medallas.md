@@ -56,7 +56,7 @@ Con 1.000 sesiones, sumar un año toma menos de 200 ms (RNF-19, con prueba).
 
 ## 4. Medallas, marcas y desafío
 
-- **Medallas** (`core/awards/medals.dart`): rangos por parte, semana completa, marcas, toneladas, distancias, kilómetros, subida, días registrados, semanas híbridas y semanas activas. Ninguna premia comer menos, bajar de peso ni entrenar con dolor.
+- **Medallas** (`core/awards/medals.dart`): rangos por parte, semana completa, marcas, toneladas, distancias, kilómetros, subida, días registrados, semanas híbridas y semanas activas. Ninguna premia comer menos, bajar de peso ni entrenar con dolor. La sesión o la ruta que ganó una medalla la muestra en su página (`wonMedalsProvider`); los rangos van aparte, con los puntos.
 - **Dibujos** (`ui/otter.dart`): doce poses de la nutria hechas en código, con un borde y un número de puntos por nivel, para quien no distingue los colores.
 - **Marcas** (`core/strength/records.dart`): por ejercicio, el mejor peso por número de repeticiones, el 1RM estimado y el volumen; por disciplina, distancia, tiempo, subida y ritmo.
 - **Desafío del mes** (`core/awards/monthly.dart`): un poco más que el promedio de los meses anteriores. Se acepta, se cambia o se rechaza.

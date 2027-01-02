@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/providers.dart';
 import '../../app/strength_providers.dart';
 import '../../app/theme.dart';
@@ -43,8 +44,16 @@ class WorkoutPage extends ConsumerStatefulWidget {
 }
 
 class _WorkoutPageState extends ConsumerState<WorkoutPage> {
-  late final TextEditingController _name = TextEditingController(text: ref.read(activeWorkoutProvider)?.name ?? '');
+  late final TextEditingController _name;
   bool _saving = false;
+
+  // Aquí y no al declararlo: sin una sesión en curso se usaría por primera vez en `dispose`, donde
+  // ya no se puede leer `ref`.
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: ref.read(activeWorkoutProvider)?.name ?? '');
+  }
 
   @override
   void dispose() {
@@ -340,11 +349,15 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }));
   }
 
-  Widget _nameField() => TextField(
-        controller: _name,
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: context.colors.fgStrong),
-        decoration: const InputDecoration(filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, isDense: true),
-        onChanged: (v) => _ctrl.update((w) => w.copyWith(name: v)),
+  Widget _nameField() => Semantics(
+        container: true,
+        label: l10n.gym.workoutName,
+        child: TextField(
+          controller: _name,
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: context.colors.fgStrong),
+          decoration: const InputDecoration(filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, isDense: true),
+          onChanged: (v) => _ctrl.update((w) => w.copyWith(name: v)),
+        ),
       );
 
   /// Barra fija: minimizar, nombre, opciones y «Terminar». «Descartar» va en el menú, lejos
@@ -372,7 +385,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               Row(children: [
                 IconButton(
                   tooltip: l10n.strength.minimize,
-                  onPressed: () => context.canPop() ? context.pop() : context.go('/fuerza'),
+                  onPressed: () => context.backOr('/fuerza'),
                   icon: const Icon(Icons.keyboard_arrow_down),
                 ),
                 if (stats == null) const Spacer() else Expanded(child: _nameField()),

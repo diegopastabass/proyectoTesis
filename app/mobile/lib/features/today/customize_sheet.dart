@@ -75,7 +75,7 @@ class _CustomizeToday extends ConsumerWidget {
               Icon(icon, size: 20, color: c.primary),
               const SizedBox(width: 10),
               Expanded(child: Text(title, style: TextStyle(fontSize: 16, color: c.fgStrong))),
-              Switch(value: !layout.hidden.contains(card) && (card != TodayCard.streak || streak), onChanged: (on) => toggle(card, on)),
+              Switch.adaptive(value: !layout.hidden.contains(card) && (card != TodayCard.streak || streak), onChanged: (on) => toggle(card, on)),
               const SizedBox(width: 10),
             ]),
           ),

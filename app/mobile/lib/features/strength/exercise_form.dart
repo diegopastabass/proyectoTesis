@@ -110,6 +110,7 @@ class _CustomExerciseFormState extends ConsumerState<CustomExerciseForm> {
           () {
             final primary = _primary.contains(m.key), secondary = _secondary.contains(m.key);
             return Semantics(
+              container: true,
               button: true,
               enabled: true,
               label: '${m.value}. ${primary ? t.primaryMuscle : (secondary ? t.secondaryMuscle : t.notWorked)}',

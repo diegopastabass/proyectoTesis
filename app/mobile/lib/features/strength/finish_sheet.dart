@@ -222,7 +222,7 @@ class _FinishSheetState extends ConsumerState<_FinishSheet> {
     final r = widget.routine;
     if (r == null) {
       return AppCard(
-        child: SwitchListTile(
+        child: SwitchListTile.adaptive(
           value: _saveNew,
           onChanged: (v) => setState(() => _saveNew = v),
           title: Text(l10n.gym.saveAsRoutine),
@@ -244,7 +244,7 @@ class _FinishSheetState extends ConsumerState<_FinishSheet> {
     ];
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SwitchListTile(
+        SwitchListTile.adaptive(
           value: _update,
           onChanged: (v) => setState(() => _update = v),
           title: Text(t.updateRoutine(r.name)),

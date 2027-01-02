@@ -3,7 +3,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/cardio_providers.dart';
 import '../../app/navigation.dart';
@@ -76,7 +75,7 @@ class _RecordsPageState extends ConsumerState<RecordsPage> {
           child: _ExerciseRow(record: strength[i], exercise: data.exercise(strength[i].exerciseId), name: data.nameOf(strength[i].exerciseId, strength[i].name)),
         ),
         children: [
-          PageHeader(title: t.records, onBack: () => context.canPop() ? context.pop() : context.go('/progreso/logros')),
+          PageHeader(title: t.records, onBack: () => context.backOr('/progreso/logros')),
           if (empty)
             AppCard(child: EmptyState(icon: Icons.emoji_events_outlined, title: t.noRecords, message: t.noRecordsText))
           else ...[

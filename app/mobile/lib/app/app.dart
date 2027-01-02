@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ui/keyboard_bar.dart';
 import 'config.dart';
 import 'language.dart';
 import 'notification_host.dart';
@@ -38,7 +39,7 @@ class AsistenteApp extends ConsumerWidget {
       supportedLocales: [locale],
       localizationsDelegates: _delegates,
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => NotificationHost(child: child ?? const SizedBox()),
+      builder: (context, child) => NotificationHost(child: KeyboardBar(child: child ?? const SizedBox())),
     );
   }
 }

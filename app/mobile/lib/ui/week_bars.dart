@@ -41,6 +41,7 @@ class WeekBars extends StatelessWidget {
     if (select == null) return chart;
     final at = selected ?? values.length - 1;
     return Semantics(
+      container: true,
       onIncrease: at < values.length - 1 ? () => select(at + 1) : null,
       onDecrease: at > 0 ? () => select(at - 1) : null,
       child: LayoutBuilder(

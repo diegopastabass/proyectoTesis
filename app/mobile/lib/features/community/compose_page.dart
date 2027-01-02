@@ -171,12 +171,14 @@ class _ComposePostPageState extends ConsumerState<ComposePostPage> {
                 Expanded(
                   child: i < _photos
                       ? Semantics(
+                          container: true,
                           button: true,
                           label: l10n.community.removePhoto(i + 1),
                           child: GestureDetector(onTap: () => setState(() => _photos--), child: SimPhoto(icon: Icons.photo_outlined, tone: i, height: 66, radius: 10)),
                         )
                       : i == _photos
                           ? Semantics(
+                              container: true,
                               button: true,
                               label: l10n.community.addPhoto,
                               child: GestureDetector(

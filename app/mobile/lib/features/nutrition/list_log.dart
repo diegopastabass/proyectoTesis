@@ -312,7 +312,7 @@ class _ItemRow extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                _GramsInput(grams: item.grams, onCommit: onGrams),
+                _GramsInput(name: match.name, grams: item.grams, onCommit: onGrams),
                 Text(item.label, style: TextStyle(fontSize: 11, color: item.assumed ? c.warning : c.faint)),
                 MacroInline(item.macros, fontSize: 11, fiberMissing: fiberMissing),
               ]),
@@ -338,8 +338,9 @@ class _ItemRow extends StatelessWidget {
 
 /// Gramos editables; se aplican al salir del campo o con "listo".
 class _GramsInput extends StatefulWidget {
-  const _GramsInput({required this.grams, required this.onCommit});
+  const _GramsInput({required this.name, required this.grams, required this.onCommit});
 
+  final String name;
   final double grams;
   final ValueChanged<double> onCommit;
 
@@ -384,7 +385,7 @@ class _GramsInputState extends State<_GramsInput> {
   @override
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      NumberField(controller: _controller, focusNode: _focus, width: 64, dense: true, textAlign: TextAlign.right, onSubmitted: (_) => _commit()),
+      NumberField(controller: _controller, focusNode: _focus, spoken: l10n.common.gramsOf(widget.name), width: 64, dense: true, textAlign: TextAlign.right, onSubmitted: (_) => _commit()),
       const SizedBox(width: 4),
       Text('g', style: TextStyle(fontSize: 12, color: context.colors.faint)),
     ]);

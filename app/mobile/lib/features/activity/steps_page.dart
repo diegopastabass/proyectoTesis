@@ -287,6 +287,7 @@ class _PeriodBars extends StatelessWidget {
             for (final d in days)
               Expanded(
                 child: Semantics(
+                  container: true,
                   button: true,
                   label: l10n.activity.stepsOn(weekdayDate(d), _n(byDate[d] ?? 0)),
                   child: GestureDetector(

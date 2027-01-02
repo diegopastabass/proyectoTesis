@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/cardio_providers.dart';
 import '../../app/gear_providers.dart';
+import '../../app/navigation.dart';
 import '../../app/privacy.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
@@ -130,7 +131,7 @@ class _ManualCardioPageState extends ConsumerState<ManualCardioPage> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (!ok) return;
-    _old == null ? context.go('/cardio/historial/${a.id}') : context.pop();
+    _old == null ? context.go('/cardio/historial/${a.id}') : context.backOr('/cardio/historial/${a.id}');
   }
 
   Future<void> _pickDate() async {

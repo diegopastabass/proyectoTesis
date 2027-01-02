@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../app/pages.dart';
 import '../../app/theme.dart';
 import '../../core/nutrition/barcode.dart';
 import '../../l10n/l10n.dart';
 
 /// Abre la cámara y devuelve el primer código válido (EAN-13, EAN-8, UPC-A, UPC-E).
-Future<String?> scanBarcode(BuildContext context) => Navigator.of(context, rootNavigator: true)
-    .push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const BarcodeScannerPage()));
+Future<String?> scanBarcode(BuildContext context) =>
+    Navigator.of(context, rootNavigator: true).push(AppPageRoute<String>(const BarcodeScannerPage(), fullScreen: true));
 
 class BarcodeScannerPage extends StatefulWidget {
   const BarcodeScannerPage({super.key, this.simulated = false});
@@ -56,7 +57,17 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> {
         titleTextStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: Colors.white),
         title: Text(l10n.nutrition.scanCode),
         actions: [
-          IconButton(tooltip: l10n.nutrition.flashlight, onPressed: () => _controller.toggleTorch(), icon: const Icon(Icons.flashlight_on_outlined)),
+          // Sin cámara (o sin permiso) no hay linterna que encender.
+          ValueListenableBuilder(
+            valueListenable: _controller,
+            builder: (_, camera, _) => IconButton(
+              tooltip: l10n.nutrition.flashlight,
+              onPressed: widget.simulated ? () {} : (camera.torchState == TorchState.unavailable ? null : () => _controller.toggleTorch()),
+              isSelected: camera.torchState == TorchState.on,
+              selectedIcon: const Icon(Icons.flashlight_on),
+              icon: const Icon(Icons.flashlight_on_outlined),
+            ),
+          ),
         ],
       ),
       body: Column(children: [

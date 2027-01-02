@@ -41,16 +41,16 @@ Desde el 28-10-2026 la interfaz sigue los patrones de iOS y los principios de *D
 | Fondo agrupado | `canvas` de fondo y tarjetas `card` encima, con esquinas continuas (`RoundedSuperellipseBorder`) |
 | Barras translúcidas | El encabezado y la barra flotante desenfocan el contenido que pasa por debajo; `PageBody` deja el espacio con el padding que entrega el `Scaffold` |
 | Barra flotante | Cinco módulos con ícono y nombre, y el botón **+**; se recoge en un botón al bajar y vuelve al subir ([hoy-navegacion-e-idiomas.md](hoy-navegacion-e-idiomas.md) §1). Las secciones de cada módulo van arriba, con una línea que se desliza |
-| Navegación | Transiciones de iOS (deslizamiento y gesto para volver desde el borde) en todas las plataformas |
+| Navegación | Transiciones de iOS (deslizamiento y gesto para volver desde el borde) en todas las plataformas. Cada ruta usa `AppPage` (`app/pages.dart`), nunca `builder`: go_router 18 busca la `MaterialApp` de otro paquete y, sin ella, abre las pantallas de golpe y sin el gesto (`test/app_pages_test.dart` falla si queda una). Con `AppPage`, la pantalla de abajo no se dibuja de nuevo al taparse. Las secciones quedan vivas en `SectionStack`, que avisa a VoiceOver cuando una se esconde. Los detalles que se consultan desde una pantalla completa se abren con `openDetail`, y se vuelve con `backOr`. Lo que se abre después de cerrar una hoja usa `detailOpener` o el enrutador guardado antes, no el contexto de lo que se tocó |
 | Toque | Sin la onda de Material: lo tocable se ilumina y se achica al presionar (`Pressable`) y vuelve con un resorte |
-| Movimiento | Resortes con los parámetros de Apple, amortiguación y respuesta: `Motion.standard` sin rebote para la interfaz y `Motion.bouncy` solo para celebraciones y gestos con impulso. Los bloques de cada pantalla entran escalonados (`Entrance`) |
+| Movimiento | Resortes con los parámetros de Apple, amortiguación y respuesta: `Motion.standard` sin rebote para la interfaz y `Motion.bouncy` solo para celebraciones y gestos con impulso. Los bloques de cada pantalla entran escalonados (`Entrance`), salvo si la pantalla ya viene deslizándose (`Arrival`) |
 | Controles | Segmentados deslizantes (`AppSegmented`), interruptores, alertas y ruedas de fecha y hora nativas (`pickDate`, `pickTime`) |
 | Tipografía | Fuente del sistema; tracking negativo en títulos grandes y cercano a cero en el texto |
 | Letra grande | Desde el 150 % (`largeText`), lo que va lado a lado se apila (`SideBySide`, `ButtonRow`, `TileGrid`). Un nombre usa más líneas (`ShortText`), un rótulo o una cifra se achica lo justo (`FitText`, `BarTitle`), y nada se corta |
 | Hápticos | Solo en momentos con significado: elegir una opción, iniciar o pausar una grabación, guardar, errores y la celebración de un hito |
 | Accesibilidad | Con "Reducir movimiento" de iOS, las entradas y los cambios se funden sin desplazarse ni rebotar (`Motion.reduced`) |
-| VoiceOver | Lo que se toca dentro de una tarjeta usa `TapArea`, que se anuncia como botón. `test/support/voice_over.dart` revisa todas las pantallas: falla si algo que se toca no tiene nombre, no se anuncia como control o figura como desactivado. En los gráficos se pasa de un punto a otro deslizando hacia arriba o abajo |
-| Números | `NumberField` selecciona la cifra al tocarlo, para escribir encima sin borrar |
+| VoiceOver | Cada tarjeta y cada fila de `CardList` se lee por separado, y los títulos usan `Heading`, para saltar de uno a otro. Lo que se toca dentro de una tarjeta usa `TapArea`, que se anuncia como botón. Un campo sin rótulo lleva `spoken` («Serie 1, repeticiones»). `test/support/voice_over.dart` revisa todas las pantallas: falla si un control no tiene nombre, no se anuncia como tal o figura como desactivado, y si media pantalla se lee de corrido. En los gráficos se pasa de un punto a otro deslizando hacia arriba o abajo |
+| Números | `NumberField` selecciona la cifra al tocarlo, para escribir encima sin borrar. El teclado numérico del iPhone no trae tecla para cerrarse: `KeyboardBar` pone encima «Siguiente» y «Listo» en toda la app |
 
 ## 3. Funciones del sistema: cómo integrar cada una
 

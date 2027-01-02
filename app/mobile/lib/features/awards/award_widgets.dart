@@ -82,6 +82,7 @@ class _MedalCell extends StatelessWidget {
     final c = context.colors;
     final m = medal;
     return Semantics(
+      container: true,
       button: true,
       label: l10n.awards.medalLabel(m, m.date == null ? null : fullDate(m.date!)),
       excludeSemantics: true,
@@ -157,60 +158,94 @@ class NextRankBar extends StatelessWidget {
   }
 }
 
+/// Las medallas que trajo una sesión o una ruta, en su propia página.
+class MedalsWonCard extends StatelessWidget {
+  const MedalsWonCard(this.medals, {super.key});
+
+  final List<Medal> medals;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return CardList(
+      header: CardHeader(l10n.awards.medalsWon(medals.length), icon: Icons.military_tech_outlined),
+      children: [
+        for (final m in medals)
+          ListTile(
+            leading: MedalIcon(m, size: 52),
+            title: Text(m.title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.fgStrong)),
+            subtitle: Text(m.description, style: TextStyle(fontSize: 13, height: 1.3, color: c.muted)),
+            trailing: Icon(Icons.chevron_right, color: c.faint),
+            onTap: () => showMedal(context, m, withSource: false),
+          ),
+      ],
+    );
+  }
+}
+
 /// Una medalla en grande: qué es, cuándo se ganó y con qué sesión, o cuánto se lleva.
-Future<void> showMedal(BuildContext context, Medal m) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      useSafeArea: true,
-      builder: (sheet) {
-        final c = sheet.colors;
-        final t = l10n.awards;
-        final source = m.workoutId == null ? (m.activityId == null ? null : '/cardio/historial/${m.activityId}') : '/fuerza/historial/${m.workoutId}';
-        return SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Center(child: MedalIcon(m, size: 172)),
-              const SizedBox(height: 14),
-              Text(m.title, textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: c.fgStrong)),
+/// `withSource: false` cuando ya se está en esa sesión.
+Future<void> showMedal(BuildContext context, Medal m, {bool withSource = true}) {
+  final router = GoRouter.of(context);
+  final openDetail = context.detailOpener;
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useRootNavigator: true,
+    useSafeArea: true,
+    builder: (sheet) {
+      final c = sheet.colors;
+      final t = l10n.awards;
+      final source = !withSource
+          ? null
+          : m.workoutId == null
+              ? (m.activityId == null ? null : '/cardio/historial/${m.activityId}')
+              : '/fuerza/historial/${m.workoutId}';
+      return SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Center(child: MedalIcon(m, size: 172)),
+            const SizedBox(height: 14),
+            Text(m.title, textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: c.fgStrong)),
+            const SizedBox(height: 6),
+            Text(m.description, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: c.fg)),
+            const SizedBox(height: 14),
+            if (m.earned)
+              Text(t.earnedOn(fullDate(m.date!)), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.primary))
+            else ...[
+              _Bar(m.progress, height: 8),
               const SizedBox(height: 6),
-              Text(m.description, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: c.fg)),
-              const SizedBox(height: 14),
-              if (m.earned)
-                Text(t.earnedOn(fullDate(m.date!)), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.primary))
-              else ...[
-                _Bar(m.progress, height: 8),
-                const SizedBox(height: 6),
-                Text(t.progress(t.amount(m.kind, m.value), t.amount(m.kind, m.target)), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.muted)),
-              ],
-              if (m.earned) ...[
-                const SizedBox(height: 16),
-                ButtonRow(children: [
-                  if (source != null)
-                    OutlinedButton(
-                      onPressed: () {
-                        Navigator.pop(sheet);
-                        context.openDetail(source);
-                      },
-                      child: Text(t.seeSource),
-                    ),
-                  OutlinedButton.icon(
+              Text(t.progress(t.amount(m.kind, m.value), t.amount(m.kind, m.target)), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.muted)),
+            ],
+            if (m.earned) ...[
+              const SizedBox(height: 16),
+              ButtonRow(children: [
+                if (source != null)
+                  OutlinedButton(
                     onPressed: () {
                       Navigator.pop(sheet);
-                      context.push(sharePath(ShareKind.medalla, m.id));
+                      openDetail(source);
                     },
-                    icon: const Icon(Icons.ios_share, size: 19),
-                    label: Text(l10n.progress.share),
+                    child: Text(t.seeSource),
                   ),
-                ]),
-              ],
-            ]),
-          ),
-        );
-      },
-    );
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheet);
+                    router.push(sharePath(ShareKind.medalla, m.id));
+                  },
+                  icon: const Icon(Icons.ios_share, size: 19),
+                  label: Text(l10n.progress.share),
+                ),
+              ]),
+            ],
+          ]),
+        ),
+      );
+    },
+  );
+}
 
 /// Fila que lleva a otra pantalla: ícono o dibujo, nombre, dato y flecha.
 class LinkRow extends ConsumerWidget {

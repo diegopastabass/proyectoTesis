@@ -114,6 +114,7 @@ class _RecapTile extends StatelessWidget {
       PeriodKind.year => (c.warning, Icons.auto_awesome),
     };
     return Semantics(
+      container: true,
       button: true,
       label: [t.yours(period), t.periodName(period), if (fresh) t.fresh].join(', '),
       excludeSemantics: true,

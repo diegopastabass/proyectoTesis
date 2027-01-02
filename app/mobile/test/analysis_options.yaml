@@ -1,0 +1,6 @@
+# En las pruebas se revisa JSON a mano: si un dato no está, la prueba falla y se ve.
+include: ../analysis_options.yaml
+
+linter:
+  rules:
+    avoid_dynamic_calls: false

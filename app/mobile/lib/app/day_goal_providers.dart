@@ -10,6 +10,7 @@ import '../core/common/date.dart';
 import '../core/nutrition/models.dart';
 import '../core/nutrition/training_goals.dart';
 import '../core/strength/calendar.dart';
+import '../core/strength/models.dart' show Workout;
 import '../core/strength/stats.dart';
 import '../core/suggestions/week_plan.dart';
 import '../core/suggestions/weekly_plan.dart';
@@ -45,7 +46,7 @@ final dayTrainingProvider = Provider.family<List<DaySession>?, String>((ref, dat
   }
 
   final out = <DaySession>[
-    for (final w in ref.watch(workoutsProvider).value ?? const [])
+    for (final w in ref.watch(workoutsProvider).value ?? const <Workout>[])
       if (w.date == date)
         () {
           final minutes = workoutTotals(w).durationMin.clamp(10, _maxStrengthMinutes);

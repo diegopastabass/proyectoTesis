@@ -24,6 +24,7 @@ import '../../ui/format.dart';
 import '../../ui/rpe.dart';
 import '../../ui/sim_widgets.dart';
 import '../../ui/widgets.dart';
+import '../awards/award_widgets.dart';
 import '../awards/celebration.dart';
 import '../muscles/session_muscles.dart';
 import 'exercise_widgets.dart';
@@ -151,7 +152,7 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
     );
   }
 
-  void _back() => widget.isNew ? context.go('/fuerza') : (context.canPop() ? context.pop() : context.go('/fuerza/historial'));
+  void _back() => widget.isNew ? context.go('/fuerza') : context.backOr('/fuerza/historial');
 
   @override
   Widget build(BuildContext context) {
@@ -173,6 +174,7 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
       }
     }
 
+    final medals = ref.watch(wonMedalsProvider(w.id));
     return PageBody(children: [
       PageHeader(
         title: w.name,
@@ -253,6 +255,7 @@ class _WorkoutDetailState extends ConsumerState<_WorkoutDetail> {
       ]),
       SessionMuscles(sets: muscleSets([w], data.exercise)),
       SessionPointsCard(workoutId: w.id, fresh: _fresh),
+      if (medals.isNotEmpty) MedalsWonCard(medals),
       if (ref.watch(previewEnabledProvider)) FeelingNoteCard(noteKey: 'fuerza-${w.id}', initial: widget.exampleNote),
       if (insights.isNotEmpty)
         CardList(header: CardHeader(l10n.strength.yourProgress), children: [

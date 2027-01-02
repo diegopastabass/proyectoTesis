@@ -255,7 +255,7 @@ class _MealFormState extends ConsumerState<_MealForm> {
                 Expanded(child: Text(l.item.name, style: TextStyle(fontSize: 14, color: c.fg))),
                 const SizedBox(width: 8),
                 if (l.item.grams > 0) ...[
-                  NumberField(controller: l.grams, width: MediaQuery.textScalerOf(context).scale(66), dense: true, textAlign: TextAlign.right),
+                  NumberField(controller: l.grams, spoken: l10n.common.gramsOf(l.item.name), width: MediaQuery.textScalerOf(context).scale(66), dense: true, textAlign: TextAlign.right),
                   Padding(padding: const EdgeInsets.only(left: 4), child: Text('g', style: TextStyle(fontSize: 13, color: c.muted))),
                 ],
                 IconButton(

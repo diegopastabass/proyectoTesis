@@ -174,6 +174,39 @@ void main() {
       expect(_at(container), startsWith('/cardio/historial/'));
     });
 
+    testWidgets('una medalla abierta se puede compartir aunque la pantalla de abajo haya cambiado', (tester) async {
+      final container = await _boot(tester, weeks: 20);
+      await go(tester, container, '/progreso/logros');
+      final medal = find.byType(MedalView).last;
+      await tester.ensureVisible(medal);
+      await settle(tester);
+      await tester.tap(medal);
+      await settle(tester);
+      // Se guarda «ya vi cómo se calculan» y la lista de abajo se arma de nuevo.
+      container.read(localFlagProvider(UiFlag.ranksIntroSeen).notifier).set(true);
+      await settle(tester);
+      await tester.tap(find.text('Compartir').last);
+      await settle(tester);
+      expect(_at(container), startsWith('/compartir/medalla/'));
+    });
+
+    testWidgets('la sesión y la ruta muestran las medallas que ganaron, salvo que estén ocultas', (tester) async {
+      final container = await _boot(tester, samples: false);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await tester.runAsync(() => container.read(cardioActivitiesProvider.notifier).add(manualActivity(id: 'r1', discipline: Discipline.running, startedAt: now - 3600000, seconds: 1800, km: 5, rpe: 6, title: 'Trote', now: now)));
+      await go(tester, container, '/cardio/historial/r1');
+      expect(find.text('Medalla ganada'), findsOneWidget);
+      await tap(tester, find.text('Primeros 5 km'));
+      // Ya está en la ruta: no ofrece ir a verla.
+      expect(find.textContaining('La ganaste el '), findsOneWidget);
+      expect(find.text('Ver la sesión'), findsNothing);
+
+      await tester.runAsync(() => container.read(awardsActionsProvider).setShowRanks(false));
+      await go(tester, container, '/cardio');
+      await go(tester, container, '/cardio/historial/r1');
+      expect(find.text('Medalla ganada'), findsNothing);
+    });
+
     testWidgets('las marcas se buscan por ejercicio y se filtran por parte', (tester) async {
       final container = await _boot(tester, weeks: 20);
       await go(tester, container, '/progreso/logros/marcas');

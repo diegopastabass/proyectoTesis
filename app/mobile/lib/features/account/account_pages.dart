@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/navigation.dart';
 import '../../app/sim_providers.dart';
 import '../../app/theme.dart';
 import '../../core/account/consent.dart' show termsVersion;
@@ -131,12 +132,12 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
           onPressed: ready
               ? () {
                   showToast(context, l10n.account.demoNothingDeleted);
-                  context.pop();
+                  context.backOr('/ajustes/datos');
                 }
               : null,
           child: Text(l10n.account.deleteForever),
         ),
-        OutlinedButton(onPressed: () => context.pop(), child: Text(l10n.common.cancel)),
+        OutlinedButton(onPressed: () => context.backOr('/ajustes/datos'), child: Text(l10n.common.cancel)),
       ]),
       body: PageBody(children: [
         InfoNote(icon: Icons.warning_amber_rounded, color: c.danger, title: l10n.account.cantUndo, text: l10n.account.deletionLaw),
@@ -191,7 +192,7 @@ class _PremiumPageState extends ConsumerState<PremiumPage> {
           FilledButton(onPressed: () => context.push('/premium/suscripcion'), child: Text(l10n.account.seeSubscription))
         else ...[
           FilledButton(onPressed: _buy, child: Text(l10n.account.subscribeFor(simPremiumPrice))),
-          TextButton(onPressed: () => context.pop(), child: Text(l10n.account.stayFree)),
+          TextButton(onPressed: () => context.backOr('/ajustes'), child: Text(l10n.account.stayFree)),
         ],
       ]),
       body: PageBody(children: [

@@ -149,6 +149,7 @@ class FeelPicker extends StatelessWidget {
     Widget option(Feel f) {
       final on = f == selected;
       return Semantics(
+        container: true,
         button: true,
         selected: on,
         child: Pressable(

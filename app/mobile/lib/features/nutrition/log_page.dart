@@ -359,7 +359,7 @@ class _Target extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final slot = Semantics(button: true, child: PopupMenuButton<MealSlot>(
+    final slot = Semantics(container: true, button: true, child: PopupMenuButton<MealSlot>(
       tooltip: l10n.meals.target(meal.label.toLowerCase()),
       initialValue: meal,
       onSelected: onMeal,
@@ -457,6 +457,7 @@ class _SlotCard extends ConsumerWidget {
       children: [
         for (final e in items)
           Semantics(
+            container: true,
             button: true,
             label: l10n.meals.edit(e.name),
             child: InkWell(

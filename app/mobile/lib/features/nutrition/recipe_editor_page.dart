@@ -214,7 +214,7 @@ class _RecipeEditorState extends ConsumerState<_RecipeEditor> {
                       MacroInline(macrosForGrams(food.per100g, numOr(row.grams.text, 0)), fontSize: 11, fiberMissing: food.fiberMissing),
                   ]),
                 ),
-                NumberField(controller: row.grams, width: 70, dense: true, textAlign: TextAlign.right, onChanged: (_) => setState(() {})),
+                NumberField(controller: row.grams, width: 70, spoken: l10n.common.gramsOf(foods[row.foodId]?.name ?? l10n.nutrition.deletedFood), dense: true, textAlign: TextAlign.right, onChanged: (_) => setState(() {})),
                 const SizedBox(width: 4),
                 Text('g', style: TextStyle(fontSize: 12, color: c.faint)),
                 IconButton(

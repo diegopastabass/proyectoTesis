@@ -20,6 +20,7 @@ import '../../core/strength/models.dart';
 import '../../core/strength/muscles.dart';
 import '../../core/strength/preview.dart';
 import '../../core/strength/routine_rank.dart';
+import '../../core/strength/stats.dart';
 import '../../core/training/recovery.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/format.dart';
@@ -450,53 +451,50 @@ class _RoutineTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final r = rank.routine;
-    final count = r.exercises.fold<int>(0, (n, e) => n + e.sets.length);
+    final count = r.exercises.fold<int>(0, (n, e) => n + e.sets.where(countsAsSet).length);
     final detail = rank.reason ?? (last != null ? l10n.strength.lastTime(relativeDay(last!)) : l10n.strength.neverDone);
-    return Semantics(
-      button: true,
+    return AppCard(
       label: l10n.gym.openRoutine(r.name),
-      child: AppCard(
-        padding: const EdgeInsets.fromLTRB(10, 10, 0, 10),
-        borderColor: rank.likely ? c.primary.withValues(alpha: 0.5) : null,
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onTap();
-        },
-        child: Row(children: [
-          // Como la portada de una lista: el mapa dice de un vistazo qué trabaja, y la marca,
-          // cuál es la de hoy.
-          RoutineCover(sets: sets, likely: rank.likely, done: rank.doneToday),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              ShortText(r.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: rank.doneToday ? c.muted : c.fgStrong)),
-              ShortText(summary, lines: 1, largeLines: 3, style: TextStyle(fontSize: 12, color: c.muted)),
-              const SizedBox(height: 2),
-              ShortText(
-                l10n.strength.routineLine(detail, r.exercises.length, count, l10n.gym.about(formatDuration(minutes))),
-                style: TextStyle(fontSize: 11, fontWeight: rank.likely ? FontWeight.w600 : FontWeight.w400, color: rank.likely ? c.primary : c.faint),
-              ),
-              if (r.note.isNotEmpty) ShortText(r.note, lines: 1, largeLines: 3, style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.muted)),
-              if (recovering != null && !rank.doneToday) Text(recovering!, style: TextStyle(fontSize: 11.5, height: 1.3, color: c.warning)),
-            ]),
-          ),
-          PopupMenuButton<_Action>(
-            tooltip: l10n.strength.optionsOf(r.name),
-            icon: Icon(Icons.more_vert, color: c.muted),
-            onSelected: onAction,
-            itemBuilder: (_) => [
-              PopupMenuItem(value: _Action.start, child: ListTile(leading: const Icon(Icons.play_arrow), title: Text(l10n.gym.startNow), contentPadding: EdgeInsets.zero)),
-              PopupMenuItem(value: _Action.edit, child: ListTile(leading: const Icon(Icons.edit_outlined), title: Text(l10n.common.edit), contentPadding: EdgeInsets.zero)),
-              PopupMenuItem(value: _Action.duplicate, child: ListTile(leading: const Icon(Icons.copy_outlined), title: Text(l10n.strength.duplicate), contentPadding: EdgeInsets.zero)),
-              PopupMenuItem(value: _Action.folder, child: ListTile(leading: const Icon(Icons.folder_outlined), title: Text(l10n.gym.moveToFolder), contentPadding: EdgeInsets.zero)),
-              PopupMenuItem(
-                value: _Action.delete,
-                child: ListTile(leading: Icon(Icons.delete_outline, color: c.danger), title: Text(l10n.common.delete, style: TextStyle(color: c.danger)), contentPadding: EdgeInsets.zero),
-              ),
-            ],
-          ),
-        ]),
-      ),
+      padding: const EdgeInsets.fromLTRB(10, 10, 0, 10),
+      borderColor: rank.likely ? c.primary.withValues(alpha: 0.5) : null,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      child: Row(children: [
+        // Como la portada de una lista: el mapa dice de un vistazo qué trabaja, y la marca,
+        // cuál es la de hoy.
+        RoutineCover(sets: sets, likely: rank.likely, done: rank.doneToday),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ShortText(r.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: rank.doneToday ? c.muted : c.fgStrong)),
+            ShortText(summary, lines: 1, largeLines: 3, style: TextStyle(fontSize: 12, color: c.muted)),
+            const SizedBox(height: 2),
+            ShortText(
+              keepUnits(l10n.strength.routineLine(detail, r.exercises.length, count, l10n.gym.about(formatDuration(minutes)))),
+              style: TextStyle(fontSize: 11, fontWeight: rank.likely ? FontWeight.w600 : FontWeight.w400, color: rank.likely ? c.primary : c.faint),
+            ),
+            if (r.note.isNotEmpty) ShortText(r.note, lines: 1, largeLines: 3, style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.muted)),
+            if (recovering != null && !rank.doneToday) Text(recovering!, style: TextStyle(fontSize: 11.5, height: 1.3, color: c.warning)),
+          ]),
+        ),
+        PopupMenuButton<_Action>(
+          tooltip: l10n.strength.optionsOf(r.name),
+          icon: Icon(Icons.more_vert, color: c.muted),
+          onSelected: onAction,
+          itemBuilder: (_) => [
+            PopupMenuItem(value: _Action.start, child: ListTile(leading: const Icon(Icons.play_arrow), title: Text(l10n.gym.startNow), contentPadding: EdgeInsets.zero)),
+            PopupMenuItem(value: _Action.edit, child: ListTile(leading: const Icon(Icons.edit_outlined), title: Text(l10n.common.edit), contentPadding: EdgeInsets.zero)),
+            PopupMenuItem(value: _Action.duplicate, child: ListTile(leading: const Icon(Icons.copy_outlined), title: Text(l10n.strength.duplicate), contentPadding: EdgeInsets.zero)),
+            PopupMenuItem(value: _Action.folder, child: ListTile(leading: const Icon(Icons.folder_outlined), title: Text(l10n.gym.moveToFolder), contentPadding: EdgeInsets.zero)),
+            PopupMenuItem(
+              value: _Action.delete,
+              child: ListTile(leading: Icon(Icons.delete_outline, color: c.danger), title: Text(l10n.common.delete, style: TextStyle(color: c.danger)), contentPadding: EdgeInsets.zero),
+            ),
+          ],
+        ),
+      ]),
     );
   }
 }

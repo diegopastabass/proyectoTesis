@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/pages.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/common/normalize.dart';
@@ -19,9 +20,9 @@ import '../ai/photo_picker.dart';
 
 /// Abre el formulario de alimento a pantalla completa. Devuelve el alimento guardado.
 Future<Food?> openFoodForm(BuildContext context, {Food? food, String initialName = '', String initialBarcode = '', bool autoLookup = false, OffDraft? draft}) {
-  return Navigator.of(context, rootNavigator: true).push<Food>(MaterialPageRoute(
-    fullscreenDialog: true,
-    builder: (_) => FoodFormPage(food: food, initialName: initialName, initialBarcode: draft?.barcode ?? initialBarcode, autoLookup: autoLookup, draft: draft),
+  return Navigator.of(context, rootNavigator: true).push(AppPageRoute<Food>(
+    FoodFormPage(food: food, initialName: initialName, initialBarcode: draft?.barcode ?? initialBarcode, autoLookup: autoLookup, draft: draft),
+    fullScreen: true,
   ));
 }
 
@@ -340,6 +341,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
                 const SizedBox(width: 4),
                 Text(l10n.nutrition.offLoaded, style: TextStyle(fontSize: 11, color: c.muted)),
                 Semantics(
+                  container: true,
                   link: true,
                   child: GestureDetector(
                     onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
@@ -397,6 +399,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
                   const SizedBox(height: 2),
                   NumberField(
                     controller: _macros[key],
+                    spoken: '${key.label} (${key.unit})',
                     textAlign: TextAlign.center,
                     dense: true,
                     hint: switch (key) {
@@ -434,7 +437,7 @@ class _FoodFormPageState extends ConsumerState<FoodFormPage> {
                 SizedBox(width: 110, child: Text('1 ${l10n.terms.portion(row.name)}', style: TextStyle(fontSize: 14, color: c.fg))),
                 Text('=', style: TextStyle(color: c.faint)),
                 const SizedBox(width: 8),
-                NumberField(controller: row.grams, width: 90, hint: row.name == 'ml' ? '1' : '0', dense: true),
+                NumberField(controller: row.grams, width: 90, spoken: l10n.common.gramsOf('1 ${l10n.terms.portion(row.name)}'), hint: row.name == 'ml' ? '1' : '0', dense: true),
                 const SizedBox(width: 6),
                 Text('g', style: TextStyle(fontSize: 12, color: c.faint)),
                 const Spacer(),

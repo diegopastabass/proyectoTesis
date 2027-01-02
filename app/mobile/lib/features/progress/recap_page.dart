@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/body_providers.dart';
+import '../../app/navigation.dart';
 import '../../app/privacy.dart';
 import '../../app/progress_providers.dart';
 import '../../app/providers.dart';
@@ -98,7 +99,7 @@ class _RecapPageState extends ConsumerState<RecapPage> {
                           ]),
                         ),
                       ),
-                      IconButton(tooltip: l10n.nav.close, onPressed: () => context.canPop() ? context.pop() : context.go('/progreso'), icon: const Icon(Icons.close)),
+                      IconButton(tooltip: l10n.nav.close, onPressed: () => context.backOr('/progreso'), icon: const Icon(Icons.close)),
                     ]),
                   ),
                   Expanded(
@@ -136,7 +137,7 @@ class _RecapPageState extends ConsumerState<RecapPage> {
                           label: Text(t.share),
                         ),
                       FilledButton(
-                        onPressed: () => last ? (context.canPop() ? context.pop() : context.go('/progreso')) : _go(index + 1),
+                        onPressed: () => last ? context.backOr('/progreso') : _go(index + 1),
                         child: Text(last ? t.done : t.nextCard),
                       ),
                     ]),

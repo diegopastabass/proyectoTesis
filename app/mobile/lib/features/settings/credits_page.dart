@@ -48,6 +48,7 @@ class CreditsPage extends StatelessWidget {
             Wrap(spacing: 16, children: [
               for (final (name, url) in links)
                 Semantics(
+                  container: true,
                   link: true,
                   label: t.openLink(name),
                   excludeSemantics: true,

@@ -77,7 +77,7 @@ class ExerciseFilters extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Semantics(button: true, child: PopupMenuButton<String>(
+        Semantics(container: true, button: true, child: PopupMenuButton<String>(
           tooltip: t.filterEquipment,
           // '' = cualquiera (null cierra el menú sin elegir).
           onSelected: (v) => onFilter(filter.copyWith(equipment: () => v.isEmpty ? null : v)),

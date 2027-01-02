@@ -62,6 +62,14 @@ class CommonTexts {
   String get retry => 'Reintentar';
   String get gotIt => 'Entendido';
   String get done => 'Listo';
+
+  /// Pasar al próximo campo, sobre el teclado numérico.
+  String get nextField => 'Siguiente';
+
+  /// Nombres de campos para VoiceOver, donde el rótulo no está junto al número.
+  String gramsOf(String name) => 'Gramos de $name';
+  String lowest(String name) => '$name, mínimo';
+  String highest(String name) => '$name, máximo';
   String get undo => 'Deshacer';
   String get otherNames => 'Otros nombres';
   String get commaSeparated => 'Separados por coma';
@@ -217,6 +225,14 @@ class CommonTextsEn implements CommonTexts {
   String get gotIt => 'Got it';
   @override
   String get done => 'Done';
+  @override
+  String get nextField => 'Next';
+  @override
+  String gramsOf(String name) => 'Grams of $name';
+  @override
+  String lowest(String name) => '$name, minimum';
+  @override
+  String highest(String name) => '$name, maximum';
   @override
   String get undo => 'Undo';
   @override

@@ -422,6 +422,7 @@ class _ReserveRowState extends State<ReserveRow> {
             if (i > 0) const SizedBox(width: 6),
             Expanded(
               child: Semantics(
+                container: true,
                 button: true,
                 enabled: true,
                 selected: value == i,
@@ -536,6 +537,7 @@ class _SetTable extends StatelessWidget {
           key: ValueKey(rows[i].key),
           row: rows[i],
           label: labels[i],
+          kgName: l10n.gym.firstField(labels[i], mode, unit.plural, pair: pair, sum: sum),
           prev: i < previous.length ? previous[i] : null,
           mode: mode,
           cells: cells,
@@ -576,6 +578,7 @@ class _SetRowView extends StatefulWidget {
     super.key,
     required this.row,
     required this.label,
+    required this.kgName,
     required this.prev,
     required this.mode,
     required this.cells,
@@ -590,6 +593,9 @@ class _SetRowView extends StatefulWidget {
   final bool ranges;
   final SetRow row;
   final String label;
+
+  /// Qué se escribe en la primera columna, para VoiceOver.
+  final String kgName;
   final PreviousSet? prev;
   final LogMode mode;
   final Widget Function({required Widget serie, required Widget prev, required Widget kg, required Widget reps, Widget? check}) cells;
@@ -675,6 +681,7 @@ class _SetRowViewState extends State<_SetRowView> {
     return Align(
       alignment: Alignment.centerLeft,
       child: Semantics(
+        container: true,
         button: true,
         enabled: true,
         label: l10n.gym.copyPrevious(prev.label),
@@ -722,6 +729,7 @@ class _SetRowViewState extends State<_SetRowView> {
         serie: Tooltip(
           message: l10n.strength.setTypeHint(setTypeName(row.type)),
           child: Semantics(
+            container: true,
             button: true,
             enabled: true,
             label: l10n.strength.setOptions(widget.label),
@@ -755,6 +763,7 @@ class _SetRowViewState extends State<_SetRowView> {
             : _previous(c),
         kg: NumberField(
           controller: _kg,
+          spoken: widget.kgName,
           dense: true,
           decimal: widget.mode != LogMode.plates,
           textAlign: TextAlign.center,
@@ -769,6 +778,7 @@ class _SetRowViewState extends State<_SetRowView> {
               )
             : NumberField(
                 controller: _reps,
+                spoken: l10n.gym.secondField(widget.label, widget.mode),
                 dense: true,
                 decimal: false,
                 allowRange: widget.ranges && widget.mode.countsReps,
@@ -780,6 +790,7 @@ class _SetRowViewState extends State<_SetRowView> {
         check: widget.onToggleDone == null
             ? null
             : Semantics(
+                container: true,
                 button: true,
                 // Sin `enabled`, iOS lo anuncia como atenuado.
                 enabled: true,
