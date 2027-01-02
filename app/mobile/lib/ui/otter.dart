@@ -34,6 +34,16 @@ abstract final class _C {
   static const wood = Color(0xFF8A6B4F);
   static const night = Color(0xFF33403A);
   static const shell = Color(0xFFE7B99A);
+
+  /// El tono claro de los rayos del fondo.
+  static const ray = Color(0xFF4A6355);
+
+  /// Piedra, distinta del acero: en 3D el acero es metal y la piedra, esmalte.
+  static const stone = Color(0xFFB9AB93);
+  static const stoneDark = Color(0xFF877B69);
+  static const kelp = Color(0xFFB2923C);
+  static const snow = Color(0xFFDDE9E1);
+  static const gold = Color(0xFFE8BC4C);
 }
 
 /// Los trazos de SVG que usa el dibujo: M L H V C S Q Z y sus variantes relativas.
@@ -140,26 +150,38 @@ class _Pen {
     canvas.restore();
   }
 
-  void limb(List<(double, double)> pts, [double w = 13]) {
+  /// Brazo o pierna. En una nutria van cortos y gruesos: si se alargan, parece un mono.
+  void limb(List<(double, double)> pts, double w, {Color color = _C.body}) {
     final p = Path()..moveTo(pts.first.$1, pts.first.$2);
     for (final (x, y) in pts.skip(1)) {
       p.lineTo(x, y);
     }
     shape(p, line: _C.ink, w: w + 6);
-    shape(p, line: _C.body, w: w);
+    shape(p, line: color, w: w);
   }
 
-  void paw(double x, double y, {double r = 8, double degrees = 0}) => at(x, y, degrees: degrees, draw: () {
-        circle(0, 0, r, _C.body);
+  void paw(double x, double y, {double r = 8, double degrees = 0, Color color = _C.body}) => at(x, y, degrees: degrees, draw: () {
+        circle(0, 0, r, color);
         path('M-2.6,${-r + 1.5} v4 M2.6,${-r + 1.5} v4', w: 1.8);
       });
 
-  void foot(double x, double y, [double rx = 12]) => oval(x, y, rx, 6, _C.body);
+  /// Pie palmeado, apoyado en el piso.
+  void foot(double x, double y, double rx, {double degrees = 0, Color color = _C.body}) => at(x, y, degrees: degrees, draw: () {
+        oval(0, 0, rx, 6, color);
+        path('M${-rx * .34},1.2 v3.4 M${rx * .34},1.2 v3.4', w: 1.8);
+      });
 
-  void tail(String d) {
-    path(d, w: 19);
-    path(d, line: _C.body, w: 13);
-  }
+  /// Pata trasera de nutria marina: larga, plana y palmeada. El talón va en (x, y) y los
+  /// dedos apuntan hacia arriba.
+  void flipper(double x, double y, {double degrees = 0, double scale = 1, Color color = _C.body}) => at(x, y, degrees: degrees, scale: scale, draw: () {
+        path('M-6,2 C-8,-6 -12,-14 -11,-20 C-9,-25 -5,-24 -4,-21 C-2,-27 2,-27 4,-21 C5,-24 9,-25 11,-20 C12,-14 8,-6 6,2 C3,5 -3,5 -6,2 Z', fill: color);
+        path('M-4,-18 L-2.4,-9 M4,-18 L2.4,-9', w: 1.8);
+      });
+
+  /// Cola gruesa en la base que se afina; nace en (x, y) y apunta a la derecha.
+  void tail(double x, double y, {double degrees = 0, double scale = 1, Color color = _C.body}) => at(x, y, degrees: degrees, scale: scale, draw: () {
+        path('M0,-10 C16,-11 32,-9 46,-2 C53,2 52,9 45,10 C30,11 14,12 0,12 Z', fill: color);
+      });
 
   void head(double x, double y, {double degrees = 0, double scale = 1, bool asleep = false}) => at(x, y, degrees: degrees, scale: scale, draw: () {
         circle(-23, -3, 6, _C.light);
@@ -181,237 +203,322 @@ class _Pen {
         box(-26, -16, 52, 10, 5, _C.band);
       });
 
-  void torso(double x, double y, {double h = 58, double scale = 1}) => at(x, y, scale: scale, draw: () {
-        path('M-18,0 C-27,${h * .35} -29,${h * .8} -17,$h C-8,${h + 6} 8,${h + 6} 17,$h C29,${h * .8} 27,${h * .35} 18,0 Z', fill: _C.body);
-        oval(0, h * .56, 14.5, h * .36, _C.light, w: 0);
+  /// Tronco de nutria: una columna larga, con el cuello casi tan ancho como la cabeza y la
+  /// cadera más ancha que el pecho. `y` es la base del cuello y `h`, el largo.
+  void torso(double x, double y, {double h = 58, double scale = 1, double degrees = 0}) => at(x, y, degrees: degrees, scale: scale, draw: () {
+        path('M-19,-16 C-20,${h * .2} -30,${h * .5} -28,${h * .78} C-27,${h + 5} 27,${h + 5} 28,${h * .78} C30,${h * .5} 20,${h * .2} 19,-16 Z', fill: _C.body);
+        oval(0, h * .5, 14, h * .36, _C.light, w: 0);
       });
 
-  void plate(double x, double y, [double r = 21]) {
-    circle(x, y, r, _C.steelDark);
-    circle(x, y, r * .62, _C.steel, w: 2);
-    circle(x, y, 4, _C.ink, w: 0);
+  /// Disco de pesas en perspectiva: la cara mira hacia el eje x local y el grosor se aleja
+  /// hacia atrás.
+  void disc(double x, double y, double r, {double degrees = 0, double squash = 0.56, double thick = 5}) => at(x, y, degrees: degrees, draw: () {
+        final face = Rect.fromCenter(center: Offset.zero, width: r * squash * 2, height: r * 2);
+        shape(
+          Path()
+            ..arcTo(face, -math.pi / 2, math.pi, true)
+            ..arcTo(face.shift(Offset(-thick, 0)), math.pi / 2, math.pi, false)
+            ..close(),
+          fill: _C.night,
+        );
+        oval(0, 0, r * squash, r, _C.steelDark, w: 2);
+        oval(0, 0, r * squash * 0.62, r * 0.62, _C.steel, w: 1.6);
+      });
+
+  /// Barra vista de frente, con los discos de canto; `h` es el alto del grande. Con `pair`
+  /// lleva otro más chico por dentro.
+  void bar(double x1, double x2, double y, double h, {bool pair = true}) {
+    path('M$x1,$y H$x2', w: 9);
+    path('M$x1,$y H$x2', line: _C.steel, w: 4.6);
+    box(x1 + 5.5, y - h / 2, 9, h, 3, _C.steelDark);
+    box(x2 - 14.5, y - h / 2, 9, h, 3, _C.steelDark);
+    if (!pair) return;
+    box(x1 + 14.5, y - h * .36, 7, h * .72, 3, _C.steelDark);
+    box(x2 - 21.5, y - h * .36, 7, h * .72, 3, _C.steelDark);
   }
 
-  void bar(double x1, double x2, double y, {double h = 34, double w = 9}) {
-    path('M$x1,$y H$x2', w: w);
-    path('M$x1,$y H$x2', line: _C.steel, w: w - 5);
-    if (h <= 0) return;
-    for (final (s, x) in [(1, x1 + 10), (-1, x2 - 10)]) {
-      box(x - 4.5, y - h / 2, 9, h, 3, _C.steelDark);
-      box(x + s * 11 - 3.5, y - h * .36, 7, h * .72, 3, _C.steelDark);
-    }
+  /// Mancuerna centrada en el mango, que es donde va la mano.
+  void dumbbell(double x, double y, {double degrees = 0, double scale = 1}) => at(x, y, degrees: degrees, scale: scale, draw: () {
+        path('M-16,0 H16', w: 8.6);
+        path('M-16,0 H16', line: _C.steel, w: 4.6);
+        box(-24, -11, 10, 22, 3, _C.steelDark);
+        box(14, -11, 10, 22, 3, _C.steelDark);
+      });
+
+  /// Piso: una tarima con el fondo liso debajo.
+  void platform(double y) {
+    path('M0,$y H200 V210 H0 Z', fill: _C.night, line: null);
+    path('M0,$y H200 V${y + 12} H0 Z', fill: _C.water, w: 2.5);
   }
 
-  void dumbbell(double x, double y) {
-    path('M${x - 14},$y H${x + 14}', w: 8);
-    path('M${x - 14},$y H${x + 14}', line: _C.steel, w: 3.4);
-    box(x - 21, y - 10, 9, 20, 3, _C.steelDark);
-    box(x + 12, y - 10, 9, 20, 3, _C.steelDark);
-  }
-
-  void floor(double y) {
-    canvas.drawRect(Rect.fromLTRB(10, y, 190, 200), _fill(_C.water.withValues(alpha: 0.55)));
-    path('M10,$y H190', w: 2.5);
-  }
-
-  void waves() {
-    path('M10,122 C30,114 48,128 68,122 S106,114 124,122 S162,130 190,120 V200 H10 Z', fill: _C.water, line: null);
-    path('M20,124 C34,116 50,128 68,122 S106,114 124,122 S158,130 180,122');
-    path('M46,142 q10,-6 20,0 t20,0 M106,152 q10,-6 20,0 t20,0 M70,164 q8,-5 16,0 t16,0', line: _C.band);
-  }
-
-  /// De pie, con las piernas y la cola: la base de varias poses.
-  void standing(double top, double h) {
-    floor(160);
-    tail('M112,146 C128,154 138,154 146,146');
-    limb([(89, 136), (86, 158)], 14);
-    limb([(111, 136), (114, 158)], 14);
-    torso(100, top, h: h);
-  }
+  /// Agua en primer plano; `y` es la altura de la superficie.
+  void waves(double y) => at(0, y, draw: () {
+        path('M-4,0 C22,-8 46,6 68,0 S106,-8 124,0 S172,8 204,-2 V90 H-4 Z', fill: _C.water);
+        path('M44,20 q10,-6 20,0 t20,0 M108,30 q10,-6 20,0 t20,0 M68,42 q8,-5 16,0 t16,0', line: _C.band);
+      });
 }
 
 /// El dibujo en dos capas: la escena, que se recorta en el disco de la medalla, y la cabeza,
 /// que puede asomarse sobre el borde.
 ({VoidCallback scene, VoidCallback head}) _pose(_Pen p, OtterPose pose) => switch (pose) {
       OtterPose.bench => (
+          // La barra va en diagonal, hacia quien mira: el disco y el brazo lejanos quedan detrás
+          // del cuerpo y el disco cercano, por delante de las manos.
           scene: () {
             p
-              ..floor(150)
-              ..box(40, 120, 98, 10, 4, _C.wood)
-              ..path('M54,130 V150 M124,130 V150', w: 7)
-              ..limb([(126, 112), (146, 98), (150, 144)])
-              ..foot(155, 147)
-              ..path('M62,98 C80,88 114,88 132,102 C140,112 134,122 122,122 L62,122 Z', fill: _C.body)
-              ..path('M96,97 C104,92 112,93 121,99 C114,103 104,103 96,97 Z', fill: _C.light, line: null)
-              ..limb([(76, 106), (78, 64)])
-              ..limb([(92, 106), (94, 64)])
-              ..plate(86, 52, 25)
-              ..paw(78, 64)
-              ..paw(94, 64);
+              ..path('M62,132 H146 V153 H62 Z', fill: _C.night, line: null)
+              ..platform(152)
+              ..box(46, 128, 92, 10, 4, _C.wood)
+              ..path('M62,138 V152 M122,138 V152', w: 7)
+              ..limb([(130, 118), (149, 113), (148, 142)], 18)
+              ..foot(146, 147, 12)
+              ..disc(84, 58, 16, degrees: 22.2, thick: 5.5)
+              ..path('M83,57.6 L155,87', w: 8.6)
+              ..path('M83,57.6 L155,87', line: _C.steel, w: 4.6)
+              ..limb([(92, 104), (100, 67)], 15, color: _C.water)
+              ..paw(100.4, 64.7, r: 8.6, degrees: 22.2, color: _C.water)
+              ..path('M58,98 C76,84 118,82 138,98 C150,109 144,128 130,128 L58,128 Z', fill: _C.body)
+              ..path('M116,88 C130,90 139,100 141,110 C138,115 131,112 126,107 C121,101 118,96 116,88 Z', fill: _C.light, line: null)
+              ..limb([(112, 109), (121, 76)], 17)
+              ..paw(121.4, 73.3, r: 9.8, degrees: 22.2)
+              ..disc(155, 87, 23, degrees: 22.2, thick: 8)
+              ..path('M155,87 L162,89.9', w: 9.6)
+              ..path('M155,87 L162,89.9', line: _C.steel, w: 5.6);
           },
-          head: () => p.head(46, 102, degrees: -14, scale: .84),
+          head: () => p.head(55, 103, degrees: -12, scale: 1.02),
         ),
       OtterPose.pullUp => (
+          // Arriba del recorrido: el mentón pasa la rama, que queda delante del cuello.
           scene: () {
             p
-              ..tail('M108,138 C122,150 130,152 138,146')
-              ..limb([(90, 128), (84, 152), (98, 164)], 12)
-              ..limb([(110, 128), (116, 152), (102, 164)], 12)
-              ..torso(100, 80, h: 56)
-              ..bar(22, 178, 74, h: 0, w: 11)
-              ..limb([(82, 88), (54, 104), (58, 76)])
-              ..limb([(118, 88), (146, 104), (142, 76)])
-              ..paw(58, 72)
-              ..paw(142, 72);
+              ..waves(174)
+              ..tail(108, 134, degrees: 24, scale: .8)
+              ..foot(89, 149, 9.5, degrees: 76)
+              ..foot(111, 149, 9.5, degrees: 104)
+              ..limb([(86, 108), (71, 117), (70, 96)], 14)
+              ..limb([(114, 108), (129, 117), (130, 96)], 14)
+              ..torso(100, 100, h: 46, scale: .94)
+              ..path('M-4,-4 H32 C28,36 30,62 38,76 C44,83 50,84 58,84 H164 C171,84 171,97 164,97 H58 C48,97 40,104 37,118 C33,140 32,176 40,210 H-4 Z', fill: _C.wood)
+              ..path('M148,84 C144,70 152,62 163,62 C167,72 161,82 148,84 Z', fill: _C.band)
+              ..paw(70, 90, r: 8.8)
+              ..paw(130, 90, r: 8.8);
           },
-          head: () => p.head(100, 52),
+          head: () => p.head(100, 61, scale: .84),
         ),
       OtterPose.press => (
+          // Bloqueo arriba: los hombros suben hasta las orejas y acompañan la barra.
           scene: () {
             p
-              ..standing(94, 54)
-              ..bar(40, 160, 48, h: 32)
-              ..limb([(82, 102), (58, 88), (70, 52)])
-              ..limb([(118, 102), (142, 88), (130, 52)])
-              ..paw(70, 48)
-              ..paw(130, 48);
+              ..platform(150)
+              ..tail(114, 140, degrees: -24, scale: .8)
+              ..foot(87, 153, 12)
+              ..foot(113, 153, 12)
+              ..bar(47.5, 152.5, 52, 25, pair: false)
+              ..limb([(84, 110), (74, 57)], 17)
+              ..limb([(116, 110), (126, 57)], 17)
+              ..path('M78,92 C72,112 70,128 74,142 C78,153 122,153 126,142 C130,128 128,112 122,92 Z', fill: _C.body)
+              ..oval(100, 126, 15, 18, _C.light, w: 0)
+              ..paw(74, 52, r: 8.6)
+              ..paw(126, 52, r: 8.6);
           },
-          head: () => p.head(100, 86, scale: .92),
+          head: () => p.head(100, 93, scale: .74),
         ),
       OtterPose.curl => (
+          // Curl alternado: un brazo termina de subir y el otro va a medio camino.
           scene: () {
             p
-              ..standing(82, 62)
-              ..limb([(82, 94), (57, 122), (52, 88)], 15)
-              ..limb([(118, 94), (143, 122), (148, 88)], 15)
-              ..dumbbell(50, 80)
-              ..dumbbell(150, 80)
-              ..paw(52, 84)
-              ..paw(148, 84);
+              ..platform(150)
+              ..tail(112, 140, degrees: -6, scale: .8)
+              ..foot(86, 153, 12.5)
+              ..foot(114, 153, 12.5)
+              ..limb([(86, 104), (68, 122), (60, 104)], 15)
+              ..limb([(114, 104), (131, 120), (136, 121)], 15)
+              ..torso(100, 84, h: 64)
+              ..dumbbell(58, 99, scale: 1.05)
+              ..paw(58, 98, r: 9.2)
+              ..dumbbell(138, 121, scale: 1.12)
+              ..paw(138, 120, r: 9.8);
           },
-          head: () => p.head(100, 62),
+          head: () => p.head(100, 61, scale: .84),
         ),
       OtterPose.squat => (
           scene: () {
             p
-              ..floor(160)
-              ..tail('M100,136 C118,150 128,150 134,144')
-              ..bar(26, 174, 92, h: 36)
-              ..limb([(88, 128), (56, 126), (60, 154)], 15)
-              ..limb([(112, 128), (144, 126), (140, 154)], 15)
-              ..foot(57, 157)
-              ..foot(143, 157)
-              ..torso(100, 86, h: 50, scale: 1.08)
-              ..limb([(82, 98), (60, 112), (56, 92)], 12)
-              ..limb([(118, 98), (140, 112), (144, 92)], 12)
-              ..paw(56, 88)
-              ..paw(144, 88);
+              ..platform(148)
+              ..tail(118, 136, degrees: -10, scale: .9)
+              ..bar(33, 167, 94, 44)
+              ..limb([(84, 108), (71, 112), (71, 98)], 13)
+              ..limb([(116, 108), (129, 112), (129, 98)], 13)
+              ..torso(100, 86, h: 58)
+              ..limb([(84, 132), (65, 126), (64, 144)], 18)
+              ..limb([(116, 132), (135, 126), (136, 144)], 18)
+              ..foot(61, 149, 13.5)
+              ..foot(139, 149, 13.5)
+              ..paw(71, 94, r: 8.6)
+              ..paw(129, 94, r: 8.6);
           },
-          head: () => p.head(100, 68, scale: .98),
+          head: () => p.head(100, 65, scale: .88),
         ),
       OtterPose.hipThrust => (
+          // La espalda en una roca de la orilla y una piedra grande en vez del disco.
           scene: () {
             p
-              ..floor(152)
-              ..box(26, 110, 42, 42, 5, _C.wood)
-              ..path('M26,122 H68', w: 2)
-              ..path('M56,92 C78,84 106,80 122,86 C132,94 128,110 114,110 C92,108 76,112 58,110 Z', fill: _C.body)
-              ..path('M70,90 C86,85 102,83 114,87 C104,94 84,96 70,90 Z', fill: _C.light, line: null)
-              ..limb([(118, 98), (150, 98), (150, 146)], 15)
-              ..foot(155, 150, 13)
-              ..plate(116, 72, 22)
-              ..limb([(76, 102), (98, 92), (108, 76)], 11)
-              ..paw(110, 74);
+              ..path('M60,108 H150 V151 H60 Z', fill: _C.night, line: null)
+              ..platform(150)
+              ..limb([(104, 108), (123, 109), (121, 140)], 15, color: _C.water)
+              ..foot(123, 145, 11, color: _C.water)
+              ..path('M10,151 C14,130 26,118 44,114 C60,110 74,114 79,123 C84,133 85,141 85,151 Z', fill: _C.stone)
+              ..path('M34,136 C42,132 52,134 56,141', w: 2)
+              ..limb([(90, 100), (99, 70)], 14, color: _C.water)
+              ..path('M96,94 C90,78 96,58 116,55 C136,53 146,66 144,82 C143,90 140,95 132,98 Z', fill: _C.stoneDark)
+              ..path('M114,65 C122,62 130,65 133,72', line: _C.stone, w: 3.6)
+              ..paw(100, 67, r: 8.4, degrees: 40, color: _C.water)
+              ..path('M44,92 C70,86 108,88 130,92 C146,98 144,120 126,122 C104,125 86,130 66,125 C52,121 44,110 44,92 Z', fill: _C.body)
+              ..limb([(126, 108), (147, 111), (146, 140)], 19)
+              ..foot(148, 145, 11.5)
+              ..limb([(84, 112), (104, 92)], 16)
+              ..paw(108, 89, r: 9.4, degrees: 45);
           },
-          head: () => p.head(46, 82, degrees: -10, scale: .88),
+          head: () => p.head(52, 90, degrees: -14, scale: .9),
         ),
-      OtterPose.float || OtterPose.sleep => (
+      OtterPose.float => (
+          // Hollow hold: hombros y piernas arriba, apoyada en la zona lumbar.
           scene: () {
-            final asleep = pose == OtterPose.sleep;
             p
-              ..path('M10,112 C30,104 46,118 66,112 S104,104 122,112 S160,120 190,110 V200 H10 Z', fill: _C.water.withValues(alpha: 0.55), line: null)
-              ..limb([(140, 98), (160, 80)])
-              ..paw(163, 77, r: 9, degrees: 40)
-              ..limb([(132, 104), (154, 98)])
-              ..paw(158, 96, r: 9, degrees: 60)
-              ..path('M58,92 C84,80 124,82 144,98 C140,122 84,128 62,116 Z', fill: _C.body)
-              ..path('M72,94 C92,84 118,86 132,97 C116,106 88,106 72,94 Z', fill: _C.light, line: null);
-            if (!asleep) {
-              p
-                ..oval(100, 84, 15, 10, _C.steelDark)
-                ..path('M92,81 q6,-4 12,-2', line: _C.steel, w: 2.4);
-            }
-            p
-              ..limb([(74, 102), (88, asleep ? 94 : 88)], 11)
-              ..limb([(122, 106), (asleep ? 108 : 114, asleep ? 95 : 88)], 11)
-              ..paw(asleep ? 91 : 88, asleep ? 93 : 86, r: 7.5, degrees: 20)
-              ..paw(asleep ? 106 : 113, asleep ? 94 : 86, r: 7.5, degrees: -20)
-              ..waves();
-            if (asleep) {
-              // Las zetas del sueño.
-              p
-                ..path('M84,52 h10 l-10,12 h10', line: _C.light, w: 3)
-                ..path('M106,34 h13 l-13,15 h13', line: _C.light, w: 3.4);
-            }
+              ..limb([(116, 116), (136, 95)], 15, color: _C.water)
+              ..flipper(138, 93, degrees: 42, scale: 1.05, color: _C.water)
+              ..limb([(82, 92), (94, 74)], 13, color: _C.water)
+              ..path('M56,86 C72,92 84,100 98,102 C112,103 122,100 130,104 C138,118 122,144 98,144 C74,144 56,126 52,106 Z', fill: _C.body)
+              ..limb([(120, 121), (144, 106)], 18)
+              ..flipper(146, 105, degrees: 58, scale: 1.12)
+              ..path('M86,102 C80,88 88,72 106,71 C124,70 134,80 130,93 C128,101 122,105 112,106 C100,107 92,107 86,102 Z', fill: _C.stone)
+              ..path('M106,79 C114,78 120,81 122,86', line: _C.snow, w: 3.6)
+              ..paw(94, 73, r: 8, degrees: 20, color: _C.water)
+              ..limb([(74, 113), (94, 103)], 15)
+              ..paw(98, 101, r: 9.2, degrees: 60)
+              ..waves(131);
           },
-          head: () => p.head(48, 84, degrees: -12, scale: .92, asleep: pose == OtterPose.sleep),
+          head: () => p.head(57, 82, degrees: -12, scale: .88),
         ),
       OtterPose.deadlift => (
+          // Mitad del recorrido, en diagonal: brazos rectos y la barra pegada a las piernas.
           scene: () {
             p
-              ..standing(80, 62)
-              ..bar(24, 176, 134, h: 44)
-              ..limb([(82, 92), (68, 112), (70, 130)])
-              ..limb([(118, 92), (132, 112), (130, 130)])
-              ..paw(70, 134)
-              ..paw(130, 134);
+              ..platform(150)
+              ..disc(57, 106.6, 15, degrees: 21.8, thick: 5)
+              ..tail(134, 108, degrees: -40, scale: .8)
+              ..limb([(104, 124), (92, 142)], 15, color: _C.water)
+              ..foot(87, 146, 11.5, color: _C.water)
+              ..limb([(126, 122), (112, 136), (112, 148)], 18)
+              ..foot(107, 153, 13)
+              ..path('M68,80 C86,68 112,76 132,92 C150,106 146,130 126,132 C106,134 88,124 78,110 C70,98 66,90 68,80 Z', fill: _C.body)
+              ..path('M80,94 C88,92 96,96 101,104 C105,112 102,120 97,120 C88,116 80,106 80,94 Z', fill: _C.light, line: null)
+              ..path('M57,106.6 L143,141', w: 8.6)
+              ..path('M57,106.6 L143,141', line: _C.steel, w: 4.6)
+              ..limb([(79, 92), (79, 112)], 14, color: _C.water)
+              ..paw(79, 115.4, r: 8.4, degrees: 21.8, color: _C.water)
+              ..limb([(114, 99), (110, 124)], 17)
+              ..paw(109.6, 127.7, r: 9.6, degrees: 21.8)
+              ..disc(143, 141, 22, degrees: 21.8, thick: 8)
+              ..path('M143,141 L150,143.8', w: 9.6)
+              ..path('M143,141 L150,143.8', line: _C.steel, w: 5.6);
           },
-          head: () => p.head(100, 60),
+          head: () => p.head(82, 69, degrees: -6, scale: .9),
         ),
       OtterPose.run => (
+          // Corre sobre la nieve: brazo lejano y pierna cercana adelante.
           scene: () {
             p
-              ..floor(158)
-              ..path('M24,96 h22 M18,114 h20 M28,132 h16', line: _C.band)
-              ..tail('M84,118 C68,126 56,122 50,112')
-              ..limb([(92, 122), (74, 138), (54, 132)], 14)
-              ..paw(52, 130, r: 9, degrees: -100)
-              ..limb([(112, 72), (90, 84), (84, 104)], 12)
-              ..at(104, 76, degrees: 12, draw: () => p.torso(0, 0, h: 52))
-              ..limb([(102, 124), (128, 128), (126, 152)], 14)
-              ..foot(131, 154)
-              ..limb([(114, 86), (128, 104), (148, 94)], 12)
-              ..paw(150, 92, degrees: 40);
+              ..path('M0,154 C40,148 70,156 110,152 S170,148 200,152 V210 H0 Z', fill: _C.snow)
+              ..tail(96, 120, degrees: 204)
+              ..limb([(98, 128), (80, 140), (59, 130)], 15, color: _C.water)
+              ..foot(54, 125, 11.5, degrees: -66, color: _C.water)
+              ..limb([(120, 94), (139, 104), (150, 88)], 13, color: _C.water)
+              ..paw(151, 86, r: 8, degrees: 30, color: _C.water)
+              ..torso(113, 82, h: 54, scale: .94, degrees: 15)
+              ..limb([(108, 128), (132, 124), (138, 142)], 18)
+              ..foot(145, 145, 12.5, degrees: -14)
+              ..limb([(110, 99), (86, 103), (91, 120)], 15)
+              ..paw(92, 122, r: 9, degrees: 170);
           },
-          head: () => p.head(116, 58, degrees: 6, scale: .96),
+          head: () => p.head(116.5, 63, degrees: 6, scale: .82),
         ),
       OtterPose.cheer => (
           scene: () {
             p
-              ..standing(86, 60)
-              ..limb([(82, 98), (58, 84), (50, 52)], 14)
-              ..limb([(118, 98), (142, 84), (150, 52)], 14)
-              ..paw(49, 47, degrees: -14)
-              ..paw(151, 47, degrees: 14)
-              ..path('M30,74 l-8,-4 M28,90 h-9 M170,74 l8,-4 M172,90 h9', line: _C.band);
+              ..platform(150)
+              ..tail(114, 138, degrees: -24, scale: .84)
+              ..foot(86, 153, 12.5)
+              ..foot(114, 153, 12.5)
+              ..limb([(84, 106), (59, 76)], 16)
+              ..limb([(116, 106), (141, 76)], 16)
+              ..torso(100, 84, h: 64)
+              ..path('M87,84 L100,112 L113,84', w: 9)
+              ..path('M87,84 L100,112 L113,84', line: _C.snow, w: 4.6)
+              ..circle(100, 117, 10, _C.gold)
+              ..paw(57, 73, r: 9.4, degrees: -30)
+              ..paw(143, 73, r: 9.4, degrees: 30);
           },
-          head: () => p.head(100, 66),
+          head: () => p.head(100, 61, scale: .84),
         ),
       OtterPose.eat => (
+          // De espaldas en el agua y con las patas traseras hacia quien mira: golpea la almeja en
+          // una piedra que usa de yunque.
           scene: () {
             p
-              ..standing(86, 60)
-              ..limb([(82, 100), (64, 122), (88, 122)], 13)
-              ..limb([(118, 100), (136, 122), (112, 122)], 13)
-              // Una almeja, su plato favorito.
-              ..path('M82,118 C82,102 118,102 118,118 C112,127 88,127 82,118 Z', fill: _C.shell)
-              ..path('M91,117 L94,109 M100,118 V107 M109,117 L106,109', w: 2)
-              ..paw(84, 121)
-              ..paw(116, 121);
+              ..limb([(82, 102), (65, 118), (74, 117)], 15)
+              ..limb([(118, 102), (135, 118), (126, 117)], 15)
+              ..torso(100, 84, h: 76, scale: 1.1)
+              ..oval(100, 126, 27, 13, _C.stoneDark)
+              ..path('M85,133 C93,136.4 107,136.4 115,133', line: _C.stone, w: 3.6)
+              ..path('M78,113 C78,91 122,91 122,113 C114,123 86,123 78,113 Z', fill: _C.shell)
+              ..path('M90,114 L92,102 M100,115 V100 M110,114 L108,102', w: 2)
+              ..paw(75, 114, r: 9.4, degrees: 60)
+              ..paw(125, 114, r: 9.4, degrees: -60)
+              ..waves(142)
+              ..flipper(54, 151, degrees: -8, scale: 1.12)
+              ..flipper(146, 151, degrees: 8, scale: 1.12);
           },
-          head: () => p.head(100, 64),
+          head: () => p.head(100, 65, scale: .9),
+        ),
+      OtterPose.sleep => (
+          // Duerme envuelta en algas, para que no se la lleve la corriente.
+          scene: () {
+            p
+              ..flipper(56, 106, degrees: -56, color: _C.water)
+              ..flipper(52, 117, degrees: -70)
+              ..path('M140,90 C118,80 84,82 60,98 C48,108 50,130 66,138 H154 C158,122 154,102 140,90 Z', fill: _C.body)
+              ..path('M124,90 C108,86 94,88 84,94 C94,104 112,104 124,90 Z', fill: _C.light, line: null)
+              ..path('M52,136 C50,118 56,104 66,94 C72,91 76,89 80,88 C70,102 68,118 70,136 Z', fill: _C.kelp)
+              ..path('M82,136 C78,116 84,98 94,84 C99,83 104,83 110,84 C98,100 96,118 100,136 Z', fill: _C.kelp)
+              ..limb([(130, 116), (116, 105)], 13)
+              ..paw(114, 103, r: 8.6, degrees: -60)
+              ..waves(127)
+              ..path('M36,140 C46,128 62,130 76,140 C62,150 46,150 36,140 Z', fill: _C.kelp)
+              ..path('M80,146 C92,134 108,136 120,146 C108,156 92,156 80,146 Z', fill: _C.kelp)
+              ..path('M104,52 h11 l-11,13 h11', line: _C.light, w: 3.6)
+              ..path('M76,34 h15 l-15,17 h15', line: _C.light, w: 4);
+          },
+          head: () => p.head(138, 95, degrees: 14, scale: .94, asleep: true),
         ),
     };
+
+/// De dónde nacen los rayos del fondo: un punto tapado por la nutria, para que no se vea
+/// dónde se juntan. Los mismos valores van en `RAY_ORIGIN` de tool/medals/medal_mesh.py.
+const _rayOrigin = {
+  OtterPose.bench: Offset(100, 106),
+  OtterPose.pullUp: Offset(100, 116),
+  OtterPose.press: Offset(100, 124),
+  OtterPose.curl: Offset(100, 106),
+  OtterPose.squat: Offset(100, 112),
+  OtterPose.hipThrust: Offset(100, 102),
+  OtterPose.float: Offset(96, 108),
+  OtterPose.deadlift: Offset(98, 96),
+  OtterPose.run: Offset(104, 102),
+  OtterPose.cheer: Offset(100, 110),
+  OtterPose.eat: Offset(100, 102),
+  OtterPose.sleep: Offset(104, 102),
+};
 
 /// La nutria sola, sin medalla: estados vacíos y descansos.
 class Otter extends StatelessWidget {
@@ -515,6 +622,18 @@ class _MedalPainter extends CustomPainter {
 
   static Offset _around(double degrees, double r) => Offset(100 + r * math.sin(degrees * math.pi / 180), 100 - r * math.cos(degrees * math.pi / 180));
 
+  /// 26 rayos parejos que alternan el color del fondo, ya pintado, con uno más claro.
+  void _rays(Canvas canvas) {
+    final from = _rayOrigin[pose]!;
+    const count = 26;
+    Offset edge(double k) => from + Offset.fromDirection(2 * math.pi * k / count - math.pi / 2, 200);
+    final light = Path();
+    for (var k = 1; k < count; k += 2) {
+      light.addPolygon([from, edge(k + 0.5), edge(k + 1.5)], true);
+    }
+    canvas.drawPath(light, _Pen._fill(_C.ray));
+  }
+
   void _frame(Canvas canvas, _Pen pen) {
     final (main, dark) = _metal[rank]!;
     Paint ring() => _Pen._stroke(dark, 1.8);
@@ -560,6 +679,7 @@ class _MedalPainter extends CustomPainter {
     canvas
       ..save()
       ..clipPath(Path()..addOval(Rect.fromCircle(center: const Offset(100, 100), radius: 79.5)));
+    _rays(canvas);
     parts.scene();
     canvas.restore();
     canvas.drawCircle(const Offset(100, 100), 81, _Pen._stroke(_C.ink, 3));
